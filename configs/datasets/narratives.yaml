@@ -1,0 +1,44 @@
+# Narratives Dataset Configuration
+# Reference: Nastase et al. (2021) "Narratives fMRI dataset"
+
+dataset_id: DS-NARRATIVES
+name: "Narratives (Nastase et al. 2021)"
+modality: fmri
+paradigm: naturalistic
+
+# Dataset statistics
+n_subjects: 345
+n_stories: 27
+total_duration_hours: 4.6
+tr_seconds: 1.5
+
+# Data paths (set via environment variable or override)
+data_path: "${BEACON_DATA_ROOT}/ds002345"
+derivatives_path: "${BEACON_DATA_ROOT}/ds002345/derivatives"
+
+# Preprocessing variants
+preprocessing:
+  - name: afni-smooth
+    description: "6mm FWHM smoothed (recommended for ISC, temporal alignment)"
+  - name: afni-nosmooth
+    description: "Non-smoothed (recommended for MVPA)"
+
+# Available annotations
+annotations:
+  - word_onset      # from Gentle forced-alignment
+  - transcript      # story transcripts
+  - surprisal       # GPT-2 surprisal (derivatives)
+  - acoustic        # acoustic features
+
+# Metadata columns
+metadata_columns:
+  - participant_id
+  - age
+  - sex
+  - story_id
+
+# Notes
+notes: |
+  Primary dataset for BEACON.
+  60+ derivative studies available.
+  ISC: ~0.55 (EAC left), ~0.49 (EAC right)
