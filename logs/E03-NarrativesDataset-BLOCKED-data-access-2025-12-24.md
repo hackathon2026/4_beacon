@@ -1,7 +1,8 @@
 # E03. NarrativesDataset 구현
 
-> Status: 🔴 BLOCKED
-> 블로커: 데이터 경로 확인 필요
+> Status: 🔴 BLOCKED → ⏸️ DEFERRED
+> 블로커: 전처리 안됨 (fMRIPrep 필요)
+> 대안: **Le Petit Prince (ds003643)로 먼저 진행**
 > 마지막 업데이트: 2025-12-24
 
 ---
@@ -88,11 +89,32 @@ cat participants.tsv
 
 ---
 
-## 블로커 해결 후 할 일
+## 조사 결과 (2025-12-24)
 
-1. `beacon/datasets/narratives.py` 작성
-2. 테스트: 1 subject 로딩
-3. E05 (Scalar Task) 진행
+**랩서버 데이터 전처리 현황**:
+
+| Dataset | 설명 | Subjects | Derivatives |
+|---------|------|----------|-------------|
+| ds002345 | Narratives | 345명 | ❌ 없음 |
+| **ds003643** | Le Petit Prince | 112명 | ✅ 있음 |
+| ds002837 | NNDB | 86명 | ✅ 있음 |
+| ds003020 | - | - | ❌ 없음 |
+| ds004592 | - | - | ❌ 없음 |
+
+**결정**: ds003643 (Le Petit Prince)로 먼저 파이프라인 구축
+- 전처리 완료 (`*_desc-preproc_bold.nii.gz`)
+- participants.tsv에 age, sex 있음
+- Narratives와 동일한 Audio Story paradigm
+- 나중에 Narratives에 fMRIPrep 돌리면 동일 코드 재사용
+
+---
+
+## 블로커 해결 후 할 일 (Narratives용)
+
+1. Narratives 데이터에 fMRIPrep 전처리 실행
+2. `beacon/datasets/narratives.py` 작성
+3. 테스트: 1 subject 로딩
+4. E05 (Scalar Task) 진행
 
 ---
 
