@@ -16,15 +16,31 @@ The key challenge is aligning different temporal resolutions:
 
 This module handles the alignment automatically.
 
+HRF (Hemodynamic Response Function) Correction:
+-----------------------------------------------
+fMRI measures BOLD signal, which lags behind neural activity by ~5 seconds.
+Two methods are available:
+
+1. 'shift' (default): Simple time shift
+   - Fast and simple
+   - Assumes fixed delay for all voxels
+   - Good for quick experiments
+
+2. 'convolve': Convolve stimulus with HRF kernel (GLM-style)
+   - More accurate modeling of hemodynamic response
+   - Uses canonical HRF (SPM double-gamma or Glover)
+   - Better for publication-quality analysis
+
 Example:
     >>> from beacon.datasets import LePetitPrinceDataset
     >>> from beacon.tasks import TimeseriesTask
     >>>
-    >>> dataset = LePetitPrinceDataset(data_dir='/path/to/data', language='EN')
-    >>> task = TimeseriesTask(dataset, target='f0')
-    >>> X, y = task.prepare_data()
-    >>> # X: (n_subjects, n_timepoints, n_features)
-    >>> # y: (n_subjects, n_timepoints)
+    >>> # Simple shift method (fast)
+    >>> task = TimeseriesTask(dataset, target='f0', hrf_method='shift')
+    >>>
+    >>> # GLM-style convolution (accurate)
+    >>> task = TimeseriesTask(dataset, target='f0', hrf_method='convolve',
+    ...                       hrf_model='spm', include_derivative=True)
 """
 
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -46,6 +62,16 @@ from beacon.evaluation.metrics import correlation, mse, mae
 # Available timeseries targets for Le Petit Prince
 PROSODY_TARGETS = {'f0', 'intensity'}  # From prosody.csv
 LINGUISTIC_TARGETS = {'logfreq'}  # From word_information.csv
+
+
+# HRF correction methods
+HRF_METHODS = {'shift', 'convolve'}
+
+# Aggregation methods for downsampling annotation to TR resolution
+AGGREGATION_METHODS = {'mean', 'max', 'median', 'sum'}
+
+# HRF models for convolution
+HRF_MODELS = {'spm', 'glover', 'fir'}
 
 
 @Registry.register_task("timeseries")
@@ -73,19 +99,48 @@ class TimeseriesTask(BaseTask):
             - 'flatten': Use all voxels at each TR (default)
             - 'pca': Apply PCA first (requires n_components)
 
+        hrf_method: How to correct for hemodynamic delay
+            - 'shift': Simple time shift by hrf_delay seconds (default, fast)
+            - 'convolve': Convolve with HRF kernel (GLM-style, accurate)
+
         hrf_delay: Hemodynamic delay in seconds (default: 5.0)
+            - Used when hrf_method='shift'
             - Brain response lags behind stimulus by ~5 seconds
-            - We shift the target backward to account for this
+
+        hrf_model: HRF model for convolution (default: 'spm')
+            - 'spm': SPM canonical double-gamma HRF
+            - 'glover': Glover HRF (similar to SPM)
+            - 'fir': Finite Impulse Response (data-driven)
+            - Only used when hrf_method='convolve'
+
+        include_derivative: Include temporal derivative of HRF (default: False)
+            - Helps capture timing variations across brain regions
+            - Only used when hrf_method='convolve'
+
+        aggregation: How to aggregate annotation values within each TR
+            - 'mean': Average (default, good for continuous signals)
+            - 'max': Maximum (good for peak detection)
+            - 'median': Median (robust to outliers)
+            - 'sum': Sum (good for event counts)
 
     Example:
+        >>> # Simple shift method (fast, default)
         >>> task = TimeseriesTask(
         ...     dataset=dataset,
         ...     target='f0',
-        ...     annotation_dir='/path/to/annotation/EN'
+        ...     hrf_method='shift',
+        ...     hrf_delay=5.0,
+        ...     aggregation='mean'
         ... )
-        >>> X, y = task.prepare_data()
-        >>> print(X.shape)  # (n_subjects, n_TRs, n_voxels)
-        >>> print(y.shape)  # (n_subjects, n_TRs)
+        >>>
+        >>> # GLM-style convolution (accurate)
+        >>> task = TimeseriesTask(
+        ...     dataset=dataset,
+        ...     target='f0',
+        ...     hrf_method='convolve',
+        ...     hrf_model='spm',
+        ...     include_derivative=True
+        ... )
     """
 
     def __init__(
@@ -94,14 +149,49 @@ class TimeseriesTask(BaseTask):
         target: str = 'f0',
         annotation_dir: Optional[Union[str, Path]] = None,
         feature_method: str = 'flatten',
+        # HRF correction options
+        hrf_method: str = 'shift',
         hrf_delay: float = 5.0,
+        hrf_model: str = 'spm',
+        include_derivative: bool = False,
+        # Aggregation options
+        aggregation: str = 'mean',
         **kwargs,
     ):
         super().__init__(dataset, **kwargs)
 
         self.target = target
         self.feature_method = feature_method
+
+        # HRF correction settings
+        self.hrf_method = hrf_method
         self.hrf_delay = hrf_delay
+        self.hrf_model = hrf_model
+        self.include_derivative = include_derivative
+
+        # Aggregation settings
+        self.aggregation = aggregation
+
+        # Validate hrf_method
+        if hrf_method not in HRF_METHODS:
+            raise ValueError(
+                f"Unknown hrf_method '{hrf_method}'. "
+                f"Available: {HRF_METHODS}"
+            )
+
+        # Validate hrf_model
+        if hrf_model not in HRF_MODELS:
+            raise ValueError(
+                f"Unknown hrf_model '{hrf_model}'. "
+                f"Available: {HRF_MODELS}"
+            )
+
+        # Validate aggregation
+        if aggregation not in AGGREGATION_METHODS:
+            raise ValueError(
+                f"Unknown aggregation '{aggregation}'. "
+                f"Available: {AGGREGATION_METHODS}"
+            )
 
         # Determine annotation directory
         if annotation_dir is not None:
@@ -119,6 +209,9 @@ class TimeseriesTask(BaseTask):
 
         # Cache for loaded annotations
         self._annotation_cache = {}
+
+        # Cache for HRF kernel (computed once)
+        self._hrf_kernel = None
 
     def _find_annotation_dir(self) -> Path:
         """Try to find annotation directory from dataset."""
@@ -278,10 +371,17 @@ class TimeseriesTask(BaseTask):
     ) -> Optional[np.ndarray]:
         """Align annotation to fMRI TRs.
 
-        Process:
-        1. Filter annotation by section
-        2. For each TR, average annotation values within that time window
-        3. Apply HRF delay shift
+        HRF 보정 방법:
+        1. 'shift': 단순 시간 이동 (빠름)
+           - hrf_delay만큼 자극 시간을 shift
+        2. 'convolve': HRF kernel과 convolution (정확)
+           - nilearn의 GLM 방식처럼 HRF와 convolve
+
+        집계 방법:
+        - 'mean': 평균 (연속 신호에 적합)
+        - 'max': 최댓값 (피크 검출)
+        - 'median': 중앙값 (이상치 robust)
+        - 'sum': 합계 (이벤트 카운트)
 
         Args:
             annotation: Loaded annotation dict
@@ -300,39 +400,325 @@ class TimeseriesTask(BaseTask):
         if len(times) == 0:
             return None
 
-        # Create TR-aligned target
+        # Choose alignment method
+        if self.hrf_method == 'shift':
+            return self._align_with_shift(times, values, n_trs, tr)
+        elif self.hrf_method == 'convolve':
+            return self._align_with_convolution(times, values, n_trs, tr)
+        else:
+            raise ValueError(f"Unknown hrf_method: {self.hrf_method}")
+
+    def _align_with_shift(
+        self,
+        times: np.ndarray,
+        values: np.ndarray,
+        n_trs: int,
+        tr: float,
+    ) -> np.ndarray:
+        """Align using simple time shift method.
+
+        단순 shift 방식:
+        - fMRI 시점 t의 데이터는 자극 시점 (t - hrf_delay)에 대응
+        - 빠르고 직관적이지만, HRF shape를 고려하지 않음
+
+        Args:
+            times: Annotation time points
+            values: Annotation values
+            n_trs: Number of TRs
+            tr: Repetition time
+
+        Returns:
+            Aligned values at TR resolution
+        """
         aligned = np.zeros(n_trs)
 
-        # Account for HRF delay: shift stimulus time forward
-        # (or equivalently, shift fMRI backward)
-        hrf_shift_trs = int(self.hrf_delay / tr)
-
         for t in range(n_trs):
-            # Time window for this TR
-            # Shift by HRF delay: fMRI at time t corresponds to stimulus at time t - delay
+            # fMRI 시점 t에서 HRF delay를 빼서 자극 시점 계산
             stim_time = t * tr - self.hrf_delay
 
-            # Don't go before stimulus start
+            # 자극 시작 전이면 0부터 시작
             if stim_time < 0:
                 stim_time = 0
 
             tr_start = stim_time
             tr_end = stim_time + tr
 
-            # Find annotation values in this window
+            # 해당 시간 구간의 annotation 값들 찾기
             mask = (times >= tr_start) & (times < tr_end)
 
             if mask.sum() > 0:
-                # Average values in this TR
-                aligned[t] = values[mask].mean()
+                # 선택된 집계 방법으로 값 계산
+                aligned[t] = self._aggregate(values[mask])
             else:
-                # No data in this window - use previous value or 0
+                # 데이터 없으면 이전 값 사용
                 if t > 0:
                     aligned[t] = aligned[t - 1]
                 else:
                     aligned[t] = 0.0
 
         return aligned
+
+    def _align_with_convolution(
+        self,
+        times: np.ndarray,
+        values: np.ndarray,
+        n_trs: int,
+        tr: float,
+    ) -> np.ndarray:
+        """Align using HRF convolution method (GLM-style).
+
+        Convolution 방식:
+        1. 고해상도 자극 신호 생성 (annotation → continuous signal)
+        2. HRF kernel과 convolution
+        3. TR 해상도로 downsampling
+
+        Temporal Derivative (include_derivative=True):
+        - HRF와 derivative 둘 다 convolve
+        - 뇌 영역별 HRF 타이밍 변동 보정
+        - 반환: (n_trs, 2) - [HRF_convolved, derivative_convolved]
+
+        이 방식은 HRF의 전체 shape를 고려하므로 더 정확함.
+
+        Args:
+            times: Annotation time points
+            values: Annotation values
+            n_trs: Number of TRs
+            tr: Repetition time
+
+        Returns:
+            - include_derivative=False: (n_trs,) aligned values
+            - include_derivative=True: (n_trs, 2) [HRF, derivative]
+        """
+        # 1. 고해상도 신호 생성 (100Hz, 10ms resolution)
+        oversampling = 50  # samples per TR
+        dt = tr / oversampling  # time step for high-res signal
+        total_time = n_trs * tr
+        n_samples = int(total_time / dt)
+
+        # 고해상도 시간축
+        high_res_times = np.arange(n_samples) * dt
+
+        # 고해상도 자극 신호 (annotation을 interpolate)
+        high_res_signal = self._interpolate_to_high_res(
+            times, values, high_res_times
+        )
+
+        # 2. HRF kernel 생성
+        hrf_kernel = self._get_hrf_kernel(tr, oversampling)
+
+        if self.include_derivative:
+            # HRF와 derivative 둘 다 사용
+            hrf, derivative = hrf_kernel
+
+            # 3. Convolution (HRF + derivative)
+            convolved_hrf = np.convolve(high_res_signal, hrf, mode='full')[:n_samples]
+            convolved_deriv = np.convolve(high_res_signal, derivative, mode='full')[:n_samples]
+
+            # 4. TR 해상도로 downsampling (2채널)
+            aligned = np.zeros((n_trs, 2))
+            for t in range(n_trs):
+                start_idx = t * oversampling
+                end_idx = (t + 1) * oversampling
+                if end_idx <= len(convolved_hrf):
+                    aligned[t, 0] = self._aggregate(convolved_hrf[start_idx:end_idx])
+                    aligned[t, 1] = self._aggregate(convolved_deriv[start_idx:end_idx])
+                else:
+                    if start_idx < len(convolved_hrf):
+                        aligned[t, 0] = convolved_hrf[start_idx:].mean()
+                        aligned[t, 1] = convolved_deriv[start_idx:].mean()
+        else:
+            # HRF만 사용
+            hrf = hrf_kernel
+
+            # 3. Convolution
+            convolved = np.convolve(high_res_signal, hrf, mode='full')[:n_samples]
+
+            # 4. TR 해상도로 downsampling
+            aligned = np.zeros(n_trs)
+            for t in range(n_trs):
+                start_idx = t * oversampling
+                end_idx = (t + 1) * oversampling
+                if end_idx <= len(convolved):
+                    aligned[t] = self._aggregate(convolved[start_idx:end_idx])
+                else:
+                    aligned[t] = convolved[start_idx:].mean() if start_idx < len(convolved) else 0.0
+
+        return aligned
+
+    def _interpolate_to_high_res(
+        self,
+        times: np.ndarray,
+        values: np.ndarray,
+        high_res_times: np.ndarray,
+    ) -> np.ndarray:
+        """Interpolate annotation to high-resolution time grid.
+
+        Args:
+            times: Original annotation times
+            values: Original annotation values
+            high_res_times: Target high-resolution time grid
+
+        Returns:
+            Interpolated values at high resolution
+        """
+        from scipy import interpolate
+
+        # 시간 범위 밖은 0으로 처리
+        if len(times) == 0:
+            return np.zeros_like(high_res_times)
+
+        # Linear interpolation
+        f = interpolate.interp1d(
+            times, values,
+            kind='linear',
+            bounds_error=False,
+            fill_value=0.0
+        )
+        return f(high_res_times)
+
+    def _get_hrf_kernel(self, tr: float, oversampling: int = 50) -> Union[np.ndarray, Tuple[np.ndarray, np.ndarray]]:
+        """Get HRF kernel for convolution.
+
+        HRF 모델:
+        - 'spm': SPM의 canonical double-gamma HRF
+        - 'glover': Glover HRF (비슷하지만 약간 다른 파라미터)
+        - 'fir': Finite Impulse Response (추후 구현 - R07)
+
+        Temporal Derivative:
+        - include_derivative=True면 HRF의 시간 미분도 반환
+        - 뇌 영역마다 HRF 타이밍이 다를 수 있는데, derivative가 이를 보정
+        - derivative가 양수면 HRF가 예상보다 빠름, 음수면 느림
+
+        Args:
+            tr: Repetition time
+            oversampling: Samples per TR for high-resolution kernel
+
+        Returns:
+            - include_derivative=False: HRF kernel (1D array)
+            - include_derivative=True: (HRF, derivative) tuple
+        """
+        # 캐시된 kernel 사용
+        if self._hrf_kernel is not None:
+            return self._hrf_kernel
+
+        dt = tr / oversampling
+        time_length = 32.0  # HRF duration in seconds
+        t = np.arange(0, time_length, dt)
+
+        if self.hrf_model == 'spm':
+            hrf = self._spm_hrf(t)
+        elif self.hrf_model == 'glover':
+            hrf = self._glover_hrf(t)
+        elif self.hrf_model == 'fir':
+            # FIR은 데이터 기반이라 여기서는 기본 HRF 사용
+            # TODO: R07에서 FIR 구현
+            hrf = self._spm_hrf(t)
+        else:
+            hrf = self._spm_hrf(t)
+
+        # Normalize HRF
+        hrf = hrf / np.abs(hrf).sum()
+
+        if self.include_derivative:
+            # Temporal derivative: dHRF/dt
+            # 뇌 영역별 HRF 타이밍 변동을 보정
+            derivative = np.gradient(hrf, dt)
+            # Normalize derivative
+            derivative = derivative / np.abs(derivative).sum()
+            self._hrf_kernel = (hrf, derivative)
+        else:
+            self._hrf_kernel = hrf
+
+        return self._hrf_kernel
+
+    def _spm_hrf(self, t: np.ndarray) -> np.ndarray:
+        """SPM canonical double-gamma HRF.
+
+        SPM의 canonical HRF:
+        - 첫 번째 gamma: positive peak at ~6s
+        - 두 번째 gamma: negative undershoot at ~16s
+
+        Parameters (SPM defaults):
+        - peak delay: 6s
+        - undershoot delay: 16s
+        - peak dispersion: 1
+        - undershoot dispersion: 1
+        - peak/undershoot ratio: 6
+
+        Args:
+            t: Time points in seconds
+
+        Returns:
+            HRF values at each time point
+        """
+        from scipy.stats import gamma as gamma_dist
+
+        # SPM default parameters
+        peak_delay = 6.0
+        undershoot_delay = 16.0
+        peak_dispersion = 1.0
+        undershoot_dispersion = 1.0
+        ratio = 6.0
+
+        # Double gamma function
+        peak = gamma_dist.pdf(t, peak_delay / peak_dispersion, scale=peak_dispersion)
+        undershoot = gamma_dist.pdf(t, undershoot_delay / undershoot_dispersion, scale=undershoot_dispersion)
+
+        hrf = peak - undershoot / ratio
+
+        return hrf
+
+    def _glover_hrf(self, t: np.ndarray) -> np.ndarray:
+        """Glover HRF model.
+
+        Glover (1999)의 HRF 모델:
+        - SPM과 비슷하지만 약간 다른 파라미터
+        - 더 빠른 peak (~5s)
+
+        Args:
+            t: Time points in seconds
+
+        Returns:
+            HRF values at each time point
+        """
+        from scipy.stats import gamma as gamma_dist
+
+        # Glover parameters
+        peak_delay = 5.4
+        undershoot_delay = 10.8
+        peak_dispersion = 0.9
+        undershoot_dispersion = 0.9
+        ratio = 6.0
+
+        peak = gamma_dist.pdf(t, peak_delay / peak_dispersion, scale=peak_dispersion)
+        undershoot = gamma_dist.pdf(t, undershoot_delay / undershoot_dispersion, scale=undershoot_dispersion)
+
+        hrf = peak - undershoot / ratio
+
+        return hrf
+
+    def _aggregate(self, values: np.ndarray) -> float:
+        """Aggregate values using the configured method.
+
+        Args:
+            values: Array of values to aggregate
+
+        Returns:
+            Single aggregated value
+        """
+        if len(values) == 0:
+            return 0.0
+
+        if self.aggregation == 'mean':
+            return values.mean()
+        elif self.aggregation == 'max':
+            return values.max()
+        elif self.aggregation == 'median':
+            return np.median(values)
+        elif self.aggregation == 'sum':
+            return values.sum()
+        else:
+            return values.mean()  # fallback
 
     def _extract_features(self, fmri: np.ndarray) -> np.ndarray:
         """Extract features from 4D fMRI for each timepoint.
@@ -420,7 +806,13 @@ class TimeseriesTask(BaseTask):
         config.update({
             'target': self.target,
             'feature_method': self.feature_method,
+            # HRF correction settings
+            'hrf_method': self.hrf_method,
             'hrf_delay': self.hrf_delay,
+            'hrf_model': self.hrf_model,
+            'include_derivative': self.include_derivative,
+            # Aggregation settings
+            'aggregation': self.aggregation,
             'annotation_dir': str(self.annotation_dir),
         })
         return config
