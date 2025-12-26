@@ -1,16 +1,17 @@
-# E16. Foundation Model Wrappers - Brain-JEPA 구현 완료
+# E16. Foundation Model Wrappers - Brain-JEPA & SwiFT 구현 완료
 
-> Status: ✅ DONE (Phase 1: Brain-JEPA)
+> Status: ✅ DONE (Phase 1: Brain-JEPA, Phase 2: SwiFT)
 > 작성일: 2025-12-26
 > 완료일: 2025-12-26
 > 목적: Brain-JEPA, SwiFT 입력 형태 비교 및 통합 Wrapper 설계
 
 ---
 
-## 0. 구현 완료 (Phase 1)
+## 0. 구현 완료
 
-### 산출물
+### Phase 1: Brain-JEPA (완료)
 
+**산출물:**
 ```
 beacon/
 ├── models/
@@ -22,6 +23,73 @@ beacon/
     ├── __init__.py          # ROIExtractor export
     └── roi.py               # ROIExtractor (Schaefer400 + Tian50)
 ```
+
+### Phase 2: SwiFT (완료)
+
+**산출물:**
+```
+beacon/
+├── models/
+│   └── foundation/
+│       ├── __init__.py      # SwiFTModel 추가
+│       └── swift.py         # SwiFTModel wrapper
+└── preprocessing/
+    ├── __init__.py          # VoxelResampler export
+    └── voxel.py             # VoxelResampler (96x96x96 resampling)
+scripts/
+└── test_swift_e2e.py        # SwiFT E2E 테스트
+```
+
+**E2E 테스트 결과 (SwiFT):**
+```bash
+$ python scripts/test_swift_e2e.py
+
+=== Testing VoxelResampler ===
+Dataset: 49 subjects
+fMRI shape: (282, 73, 90, 74)
+Resampled voxel shape: (1, 96, 96, 96, 74)
+✓ VoxelResampler test passed
+
+=== Testing SwiFT Sex Classification ===
+Train: 4, Test: 2
+Loaded SwiFT SwinTransformer4D successfully
+Balanced Accuracy: 0.5000
+✓ SwiFT Sex Classification test passed
+```
+
+**SwiFT 사용법:**
+```python
+from beacon.datasets import LePetitPrinceDataset
+from beacon.preprocessing import VoxelResampler
+from beacon.models import SwiFTModel
+
+# 1. Dataset
+ds = LePetitPrinceDataset(data_dir='/storage/...', language='EN')
+
+# 2. Voxel Resampling
+resampler = VoxelResampler(target_shape=(96, 96, 96))
+X = resampler.transform(fmri_data, affine=affine)  # (1, 96, 96, 96, T)
+
+# 3. SwiFT Model (Sex Classification)
+model = SwiFTModel(
+    task_type="classification",
+    num_classes=2,
+    img_size=(96, 96, 96, 20),
+    sequence_length=20,
+)
+model.fit(X_train, y_train)
+predictions = model.predict(X_test)
+```
+
+### Brain-JEPA vs SwiFT 비교
+
+| 항목 | Brain-JEPA | SwiFT |
+|------|------------|-------|
+| **입력 형태** | `(B, 1, 450, T)` | `(B, 1, 96, 96, 96, T)` |
+| **입력 유형** | ROI 시계열 | 4D Voxel |
+| **전처리** | `ROIExtractor` | `VoxelResampler` |
+| **메모리** | 작음 | 큼 |
+| **Wrapper** | `BrainJEPAModel` | `SwiFTModel` |
 
 ### E2E 테스트 결과
 
@@ -438,17 +506,38 @@ class BrainJEPAModel(BaseModel):
 
 ## 9. 다음 단계
 
-context 새로 시작할 때 이 파일 읽고:
+### 완료된 작업
+- [x] Phase 1: Brain-JEPA Wrapper 구현
+- [x] Phase 2: SwiFT Wrapper 구현
 
+### 남은 작업
+- [ ] Pretrained checkpoint 로딩 테스트 (실제 학습된 모델 필요)
+- [ ] NeuroMamba Wrapper 구현 (Phase 3)
+- [ ] 전체 벤치마크 실행 및 성능 비교
+- [ ] **.pt 파일 캐싱** - 학습 속도 최적화를 위해 전처리된 .pt 파일 저장/로드 지원
+
+### 완료된 추가 작업 (2025-12-26)
+- [x] **VoxelResampler 정규화 개선** - SwiFT v2 원본과 동일하게:
+  - [x] brain mask 적용 (`_get_brain_mask()`)
+  - [x] `swift_znorm`: brain voxels만으로 mean/std 계산
+  - [x] `background_mode="minback"`: background를 min(z-value)로 채움
+  - [x] `swift_minmax`: minmax 스케일링 옵션 추가
+
+**VoxelResampler 사용법 (SwiFT 호환):**
+```python
+resampler = VoxelResampler(
+    normalization_method="swift_znorm",  # SwiFT default
+    background_mode="minback",
+)
+```
+
+### 테스트 명령어
 ```bash
-# 1. 이 파일 읽기
-cat logs/E16-FoundationModelWrappers-RESEARCH-2025-12-26.md
+# Brain-JEPA E2E 테스트
+PYTHONPATH=~/.local/lib/python3.7/site-packages:$PYTHONPATH python scripts/test_brain_jepa_e2e.py
 
-# 2. ROIExtractor 구현 시작
-# beacon/preprocessing/roi.py
-
-# 3. Brain-JEPA Wrapper 구현
-# beacon/models/foundation/brain_jepa.py
+# SwiFT E2E 테스트
+PYTHONPATH=~/.local/lib/python3.7/site-packages:$PYTHONPATH python scripts/test_swift_e2e.py
 ```
 
 ---

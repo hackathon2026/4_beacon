@@ -1,0 +1,726 @@
+"""SwiFT model wrapper for BEACON.
+
+SwiFT: Swin Transformer for 4D fMRI (Spatiotemporal).
+Paper: https://arxiv.org/abs/2307.05916
+
+This wrapper loads SwiFT encoder and adds task-specific heads
+for classification (e.g., sex) or regression (e.g., age) tasks.
+"""
+
+import sys
+from pathlib import Path
+from typing import Dict, Optional, Sequence, Tuple, Union
+
+import numpy as np
+
+# Literal requires typing_extensions for Python < 3.8
+try:
+    from typing import Literal
+except ImportError:
+    from typing_extensions import Literal
+
+from beacon.core.registry import Registry
+from beacon.models.base import BaseModel
+
+# Try importing torch - required for this model
+try:
+    import torch
+    import torch.nn as nn
+    from torch.utils.data import DataLoader, TensorDataset
+    TORCH_AVAILABLE = True
+except ImportError:
+    TORCH_AVAILABLE = False
+
+
+# SwiFT model configuration (based on HBN/UKB experiments)
+SWIFT_CONFIG = {
+    "swin4d_small": {
+        "embed_dim": 24,
+        "depths": [2, 2, 6, 2],
+        "num_heads": [3, 6, 12, 24],
+        "c_multiplier": 2,
+        "patch_size": (4, 4, 4, 1),
+        "window_size": (4, 4, 4, 4),
+        "first_window_size": (4, 4, 4, 4),
+    },
+    "swin4d_base": {
+        "embed_dim": 36,
+        "depths": [2, 2, 6, 2],
+        "num_heads": [3, 6, 12, 24],
+        "c_multiplier": 2,
+        "patch_size": (4, 4, 4, 1),
+        "window_size": (4, 4, 4, 4),
+        "first_window_size": (4, 4, 4, 4),
+    },
+}
+
+
+@Registry.register_model("swift")
+class SwiFTModel(BaseModel):
+    """SwiFT wrapper for BEACON benchmark.
+
+    Loads a pretrained SwiFT encoder (Swin Transformer 4D) and adds a linear head
+    for downstream tasks (classification or regression).
+
+    Input format: (N, 1, D, H, W, T)
+        - N: batch size
+        - 1: channel (fixed)
+        - D, H, W: spatial dimensions (typically 96, 96, 96)
+        - T: time points (sequence length)
+
+    Example:
+        >>> model = SwiFTModel(
+        ...     checkpoint_path="/path/to/checkpoint.ckpt",
+        ...     task_type="classification",
+        ...     num_classes=2,  # For sex classification
+        ... )
+        >>> model.fit(X_train, y_train)
+        >>> predictions = model.predict(X_test)
+
+    Attributes:
+        input_type: "voxel" - expects 4D voxel data from VoxelResampler
+    """
+
+    input_type = "voxel"  # Expects 4D voxel input
+
+    def __init__(
+        self,
+        checkpoint_path: Optional[str] = None,
+        task_type: Literal["classification", "regression"] = "classification",
+        num_classes: int = 2,
+        freeze_encoder: bool = True,
+        model_name: str = "swin4d_small",
+        img_size: Tuple[int, int, int, int] = (96, 96, 96, 20),
+        sequence_length: int = 20,
+        learning_rate: float = 1e-4,
+        batch_size: int = 4,
+        num_epochs: int = 100,
+        patience: int = 10,
+        device: Optional[str] = None,
+        swift_path: Optional[str] = None,
+        **kwargs,
+    ):
+        """Initialize SwiFT model.
+
+        Args:
+            checkpoint_path: Path to pretrained SwiFT checkpoint (.ckpt).
+                If None, initializes encoder with random weights.
+            task_type: "classification" or "regression".
+            num_classes: Number of classes for classification (e.g., 2 for sex).
+                For regression, this is treated as output dimension (usually 1).
+            freeze_encoder: If True, freeze encoder weights during training.
+            model_name: Encoder architecture ("swin4d_small" or "swin4d_base").
+            img_size: Expected input size (D, H, W, T). Default (96, 96, 96, 20).
+            sequence_length: Number of time frames to use. Default 20.
+            learning_rate: Learning rate for fine-tuning.
+            batch_size: Batch size for training.
+            num_epochs: Maximum training epochs.
+            patience: Early stopping patience.
+            device: Device to run on ("cuda", "cpu", or None for auto).
+            swift_path: Path to SwiFT source code.
+                Default: /scratch/connectome/kimbo/SwiFT/project
+        """
+        super().__init__(**kwargs)
+
+        if not TORCH_AVAILABLE:
+            raise ImportError(
+                "PyTorch is required for SwiFTModel. "
+                "Install with: pip install torch"
+            )
+
+        self.checkpoint_path = checkpoint_path
+        self.task_type = task_type
+        self.num_classes = num_classes if task_type == "classification" else 1
+        self.freeze_encoder = freeze_encoder
+        self._model_variant = model_name
+        self.img_size = img_size
+        self.sequence_length = sequence_length
+        self.learning_rate = learning_rate
+        self.batch_size = batch_size
+        self.num_epochs = num_epochs
+        self.patience = patience
+
+        # Set device
+        if device is None:
+            self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        else:
+            self.device = torch.device(device)
+
+        # SwiFT source path
+        if swift_path is None:
+            swift_path = "/scratch/connectome/kimbo/SwiFT/project"
+        self.swift_path = Path(swift_path)
+
+        # Model components (initialized lazily)
+        self._encoder = None
+        self._head = None
+        self._model = None
+
+    def _add_swift_to_path(self):
+        """Add SwiFT source to Python path."""
+        if str(self.swift_path) not in sys.path:
+            sys.path.insert(0, str(self.swift_path))
+        # Also add parent directory for module imports
+        parent_path = str(self.swift_path.parent)
+        if parent_path not in sys.path:
+            sys.path.insert(0, parent_path)
+
+    def _get_config(self) -> Dict:
+        """Get model configuration."""
+        if self._model_variant not in SWIFT_CONFIG:
+            raise ValueError(
+                f"Unknown model variant: {self._model_variant}. "
+                f"Available: {list(SWIFT_CONFIG.keys())}"
+            )
+        return SWIFT_CONFIG[self._model_variant].copy()
+
+    def _create_fallback_encoder(self):
+        """Create a simple 4D Swin encoder when SwiFT is not available.
+
+        This is a minimal implementation that matches SwiFT's interface
+        but uses standard PyTorch components.
+        """
+        config = self._get_config()
+        embed_dim = config["embed_dim"]
+        depths = config["depths"]
+        c_multiplier = config["c_multiplier"]
+        n_stages = len(depths)
+
+        # Final feature dimension after all stages
+        final_dim = embed_dim * (c_multiplier ** (n_stages - 1))
+
+        class SimplePatchEmbed4D(nn.Module):
+            """Simple 4D patch embedding for fMRI."""
+            def __init__(self, in_chans, embed_dim, patch_size):
+                super().__init__()
+                self.patch_size = patch_size
+                # Flatten spatial and temporal patch, then project
+                patch_vol = patch_size[0] * patch_size[1] * patch_size[2] * patch_size[3]
+                self.proj = nn.Linear(in_chans * patch_vol, embed_dim)
+
+            def forward(self, x):
+                # x: (B, C, D, H, W, T)
+                B, C, D, H, W, T = x.shape
+                pH, pW, pD, pT = self.patch_size
+
+                # Number of patches in each dimension
+                nD = D // pD
+                nH = H // pH
+                nW = W // pW
+                nT = T // pT
+
+                # Reshape to patches
+                x = x.view(B, C, nD, pD, nH, pH, nW, pW, nT, pT)
+                x = x.permute(0, 2, 4, 6, 8, 3, 5, 7, 9, 1).contiguous()
+                x = x.view(B, nD * nH * nW * nT, -1)
+                x = self.proj(x)
+                x = x.view(B, nD, nH, nW, nT, -1)
+                x = x.permute(0, 5, 1, 2, 3, 4)  # (B, C, D, H, W, T)
+                return x
+
+        class SimpleTransformerBlock(nn.Module):
+            """Simple transformer block."""
+            def __init__(self, dim, num_heads, mlp_ratio=4.0):
+                super().__init__()
+                self.norm1 = nn.LayerNorm(dim)
+                self.attn = nn.MultiheadAttention(dim, num_heads, batch_first=True)
+                self.norm2 = nn.LayerNorm(dim)
+                self.mlp = nn.Sequential(
+                    nn.Linear(dim, int(dim * mlp_ratio)),
+                    nn.GELU(),
+                    nn.Linear(int(dim * mlp_ratio), dim),
+                )
+
+            def forward(self, x):
+                # x: (B, C, D, H, W, T)
+                B, C, D, H, W, T = x.shape
+                # Flatten spatial-temporal to sequence
+                x = x.permute(0, 2, 3, 4, 5, 1).contiguous()  # (B, D, H, W, T, C)
+                x = x.view(B, -1, C)  # (B, D*H*W*T, C)
+
+                # Attention
+                x_norm = self.norm1(x)
+                x = x + self.attn(x_norm, x_norm, x_norm)[0]
+
+                # MLP
+                x = x + self.mlp(self.norm2(x))
+
+                # Reshape back
+                x = x.view(B, D, H, W, T, C)
+                x = x.permute(0, 5, 1, 2, 3, 4)  # (B, C, D, H, W, T)
+                return x
+
+        class SimpleStage(nn.Module):
+            """Simple stage with downsampling."""
+            def __init__(self, in_dim, out_dim, depth, num_heads, downsample=True):
+                super().__init__()
+                self.blocks = nn.ModuleList([
+                    SimpleTransformerBlock(in_dim, num_heads)
+                    for _ in range(depth)
+                ])
+                self.downsample = None
+                if downsample:
+                    # Spatial downsampling 2x (no temporal)
+                    self.downsample = nn.Conv3d(
+                        in_dim, out_dim,
+                        kernel_size=(2, 2, 2),
+                        stride=(2, 2, 2),
+                    )
+
+            def forward(self, x):
+                for blk in self.blocks:
+                    x = blk(x)
+                if self.downsample is not None:
+                    # x: (B, C, D, H, W, T) -> merge T into batch for 3D conv
+                    B, C, D, H, W, T = x.shape
+                    x = x.permute(0, 5, 1, 2, 3, 4).contiguous()  # (B, T, C, D, H, W)
+                    x = x.view(B * T, C, D, H, W)
+                    x = self.downsample(x)
+                    _, C_new, D_new, H_new, W_new = x.shape
+                    x = x.view(B, T, C_new, D_new, H_new, W_new)
+                    x = x.permute(0, 2, 3, 4, 5, 1)  # (B, C, D, H, W, T)
+                return x
+
+        class SimpleSwiFT(nn.Module):
+            """Simple SwiFT-like encoder."""
+            def __init__(self, img_size, in_chans, embed_dim, depths, num_heads, c_multiplier, patch_size):
+                super().__init__()
+                self.embed_dim = embed_dim
+                self.num_stages = len(depths)
+                self.c_multiplier = c_multiplier
+
+                self.patch_embed = SimplePatchEmbed4D(in_chans, embed_dim, patch_size)
+
+                # Build stages
+                self.stages = nn.ModuleList()
+                curr_dim = embed_dim
+                for i in range(self.num_stages):
+                    next_dim = curr_dim * c_multiplier if i < self.num_stages - 1 else curr_dim
+                    downsample = i < self.num_stages - 1
+                    self.stages.append(
+                        SimpleStage(
+                            curr_dim, next_dim, depths[i], num_heads[i],
+                            downsample=downsample
+                        )
+                    )
+                    if downsample:
+                        curr_dim = next_dim
+
+                self.num_features = curr_dim
+
+            def forward(self, x):
+                # x: (B, 1, D, H, W, T)
+                x = self.patch_embed(x)
+                for stage in self.stages:
+                    x = stage(x)
+                return x
+
+        encoder = SimpleSwiFT(
+            img_size=self.img_size,
+            in_chans=1,
+            embed_dim=embed_dim,
+            depths=depths,
+            num_heads=config["num_heads"],
+            c_multiplier=c_multiplier,
+            patch_size=config["patch_size"],
+        )
+
+        return encoder.to(self.device)
+
+    def _load_encoder(self):
+        """Load SwiFT encoder from checkpoint or initialize fresh."""
+        config = self._get_config()
+
+        # First try to load SwiFT if available
+        try:
+            self._add_swift_to_path()
+            from module.models.swin4d_transformer_ver7 import SwinTransformer4D
+
+            encoder = SwinTransformer4D(
+                img_size=self.img_size,
+                in_chans=1,
+                embed_dim=config["embed_dim"],
+                window_size=config["window_size"],
+                first_window_size=config["first_window_size"],
+                patch_size=config["patch_size"],
+                depths=config["depths"],
+                num_heads=config["num_heads"],
+                c_multiplier=config["c_multiplier"],
+                to_float=True,
+            )
+            encoder = encoder.to(self.device)
+            print("Loaded SwiFT SwinTransformer4D successfully")
+
+        except ImportError as e:
+            # Fallback to simple encoder
+            print(f"SwiFT not available ({e}), using fallback encoder")
+            encoder = self._create_fallback_encoder()
+
+        # Load pretrained weights if checkpoint provided
+        if self.checkpoint_path is not None:
+            self._load_checkpoint(encoder)
+
+        return encoder
+
+    def _load_checkpoint(self, encoder):
+        """Load pretrained weights from checkpoint."""
+        checkpoint = torch.load(self.checkpoint_path, map_location=self.device)
+
+        # Handle PyTorch Lightning checkpoint format
+        if "state_dict" in checkpoint:
+            state_dict = checkpoint["state_dict"]
+            # Filter out non-model keys and rename
+            encoder_state = {}
+            for k, v in state_dict.items():
+                if k.startswith("model."):
+                    new_key = k[6:]  # Remove "model." prefix
+                    encoder_state[new_key] = v
+
+            if encoder_state:
+                encoder.load_state_dict(encoder_state, strict=False)
+                print(f"Loaded encoder weights from {self.checkpoint_path}")
+            else:
+                print("Warning: No encoder weights found in checkpoint")
+        else:
+            # Try loading directly
+            try:
+                encoder.load_state_dict(checkpoint, strict=False)
+                print(f"Loaded encoder weights from {self.checkpoint_path}")
+            except Exception as e:
+                print(f"Warning: Could not load checkpoint: {e}")
+
+    def _build_model(self):
+        """Build complete model with encoder and head."""
+        if self._model is not None:
+            return self._model
+
+        # Load encoder
+        self._encoder = self._load_encoder()
+
+        # Get final feature dimension
+        config = self._get_config()
+        n_stages = len(config["depths"])
+        num_features = config["embed_dim"] * (config["c_multiplier"] ** (n_stages - 1))
+
+        # Freeze encoder if requested
+        if self.freeze_encoder:
+            for param in self._encoder.parameters():
+                param.requires_grad = False
+            print("Encoder weights frozen")
+
+        # Create task-specific head (similar to SwiFT's clf_mlp)
+        num_outputs = 1 if self.num_classes == 2 else self.num_classes
+
+        self._head = nn.Sequential(
+            nn.AdaptiveAvgPool1d(1),
+            nn.Flatten(start_dim=1),
+            nn.Linear(num_features, num_outputs),
+        )
+        self._head.to(self.device)
+
+        # Create combined model
+        class SwiFTWithHead(nn.Module):
+            def __init__(self, encoder, head, num_features):
+                super().__init__()
+                self.encoder = encoder
+                self.head = head
+                self.num_features = num_features
+                self.avgpool = nn.AdaptiveAvgPool1d(1)
+
+            def forward(self, x):
+                # Encoder output: (B, C, D, H, W, T)
+                features = self.encoder(x)
+
+                # Flatten spatial dimensions, keep time
+                # features: (B, num_features, d, h, w, t)
+                B = features.shape[0]
+                features = features.flatten(start_dim=2).transpose(1, 2)  # (B, L, C)
+
+                # Global average pooling
+                features = self.avgpool(features.transpose(1, 2))  # (B, C, 1)
+                features = features.squeeze(-1)  # (B, C)
+
+                # Task head
+                output = self.head[-1](features)  # Linear layer
+                return output
+
+        self._model = SwiFTWithHead(self._encoder, self._head, num_features)
+        self._model.to(self.device)
+
+        return self._model
+
+    def _prepare_input(self, X: np.ndarray) -> np.ndarray:
+        """Prepare input to correct shape.
+
+        Ensures input is (N, 1, D, H, W, T).
+        """
+        X = np.asarray(X)
+
+        if X.ndim == 5:
+            # (N, D, H, W, T) -> (N, 1, D, H, W, T)
+            X = X[:, np.newaxis, :, :, :, :]
+        elif X.ndim == 6:
+            # Already (N, 1, D, H, W, T)
+            pass
+        else:
+            raise ValueError(f"Expected 5D or 6D input, got {X.ndim}D")
+
+        # Adjust sequence length if needed
+        T = X.shape[-1]
+        if T < self.sequence_length:
+            # Pad temporal dimension
+            pad_width = [(0, 0)] * 5 + [(0, self.sequence_length - T)]
+            X = np.pad(X, pad_width, mode='constant', constant_values=0)
+        elif T > self.sequence_length:
+            # Truncate temporal dimension
+            X = X[..., :self.sequence_length]
+
+        return X
+
+    def fit(self, X: np.ndarray, y: np.ndarray) -> "SwiFTModel":
+        """Train the model.
+
+        Args:
+            X: Input features (N, 1, D, H, W, T) or (N, D, H, W, T)
+            y: Target values (N,) for classification/regression
+
+        Returns:
+            self for method chaining
+        """
+        # Build model
+        model = self._build_model()
+
+        # Prepare data
+        X = self._prepare_input(X)
+        y = np.asarray(y).flatten()
+
+        # Convert to tensors
+        X_tensor = torch.tensor(X, dtype=torch.float32)
+        if self.task_type == "classification":
+            y_tensor = torch.tensor(y, dtype=torch.float32)  # BCE expects float
+        else:
+            y_tensor = torch.tensor(y, dtype=torch.float32).unsqueeze(1)
+
+        # Create data loader
+        dataset = TensorDataset(X_tensor, y_tensor)
+        loader = DataLoader(
+            dataset,
+            batch_size=self.batch_size,
+            shuffle=True,
+            num_workers=0,
+        )
+
+        # Setup training
+        if self.freeze_encoder:
+            optimizer = torch.optim.AdamW(self._head.parameters(), lr=self.learning_rate)
+        else:
+            optimizer = torch.optim.AdamW(model.parameters(), lr=self.learning_rate)
+
+        if self.task_type == "classification":
+            criterion = nn.BCEWithLogitsLoss()
+        else:
+            criterion = nn.MSELoss()
+
+        # Training loop
+        best_loss = float("inf")
+        patience_counter = 0
+
+        model.train()
+        for epoch in range(self.num_epochs):
+            epoch_loss = 0.0
+            for batch_X, batch_y in loader:
+                batch_X = batch_X.to(self.device)
+                batch_y = batch_y.to(self.device)
+
+                optimizer.zero_grad()
+                outputs = model(batch_X)
+
+                if self.task_type == "classification":
+                    outputs = outputs.squeeze()
+                    loss = criterion(outputs, batch_y)
+                else:
+                    loss = criterion(outputs, batch_y)
+
+                loss.backward()
+                optimizer.step()
+
+                epoch_loss += loss.item()
+
+            avg_loss = epoch_loss / len(loader)
+
+            # Early stopping
+            if avg_loss < best_loss:
+                best_loss = avg_loss
+                patience_counter = 0
+            else:
+                patience_counter += 1
+                if patience_counter >= self.patience:
+                    print(f"Early stopping at epoch {epoch + 1}")
+                    break
+
+            if (epoch + 1) % 10 == 0:
+                print(f"Epoch {epoch + 1}/{self.num_epochs}, Loss: {avg_loss:.4f}")
+
+        self._is_fitted = True
+        return self
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        """Generate predictions.
+
+        Args:
+            X: Input features (N, 1, D, H, W, T) or (N, D, H, W, T)
+
+        Returns:
+            Predictions (N,) for classification (class labels)
+            Predictions (N,) for regression (continuous values)
+        """
+        if not self._is_fitted:
+            raise RuntimeError("Model must be fitted before prediction")
+
+        model = self._model
+        model.eval()
+
+        X = self._prepare_input(X)
+        X_tensor = torch.tensor(X, dtype=torch.float32)
+
+        # Create data loader for batched inference
+        dataset = TensorDataset(X_tensor)
+        loader = DataLoader(dataset, batch_size=self.batch_size, shuffle=False)
+
+        predictions = []
+        with torch.no_grad():
+            for (batch_X,) in loader:
+                batch_X = batch_X.to(self.device)
+                outputs = model(batch_X)
+
+                if self.task_type == "classification":
+                    # Binary classification with sigmoid
+                    probs = torch.sigmoid(outputs.squeeze())
+                    preds = (probs > 0.5).long()
+                else:
+                    preds = outputs.squeeze()
+
+                predictions.append(preds.cpu().numpy())
+
+        return np.concatenate(predictions)
+
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        """Get prediction probabilities (classification only).
+
+        Args:
+            X: Input features (N, 1, D, H, W, T) or (N, D, H, W, T)
+
+        Returns:
+            Probabilities (N, 2) for binary classification
+        """
+        if self.task_type != "classification":
+            raise ValueError("predict_proba only available for classification")
+
+        if not self._is_fitted:
+            raise RuntimeError("Model must be fitted before prediction")
+
+        model = self._model
+        model.eval()
+
+        X = self._prepare_input(X)
+        X_tensor = torch.tensor(X, dtype=torch.float32)
+
+        dataset = TensorDataset(X_tensor)
+        loader = DataLoader(dataset, batch_size=self.batch_size, shuffle=False)
+
+        probabilities = []
+        with torch.no_grad():
+            for (batch_X,) in loader:
+                batch_X = batch_X.to(self.device)
+                outputs = model(batch_X)
+                probs = torch.sigmoid(outputs.squeeze())
+                # Convert to (N, 2) format
+                prob_neg = 1 - probs
+                probs_2d = torch.stack([prob_neg, probs], dim=-1)
+                probabilities.append(probs_2d.cpu().numpy())
+
+        return np.concatenate(probabilities)
+
+    def extract_features(self, X: np.ndarray) -> np.ndarray:
+        """Extract features from encoder (without head).
+
+        Useful for feature analysis or transfer learning.
+
+        Args:
+            X: Input features (N, 1, D, H, W, T) or (N, D, H, W, T)
+
+        Returns:
+            Features (N, num_features)
+        """
+        if self._encoder is None:
+            self._build_model()
+
+        self._encoder.eval()
+        X = self._prepare_input(X)
+        X_tensor = torch.tensor(X, dtype=torch.float32)
+
+        dataset = TensorDataset(X_tensor)
+        loader = DataLoader(dataset, batch_size=self.batch_size, shuffle=False)
+
+        features = []
+        with torch.no_grad():
+            for (batch_X,) in loader:
+                batch_X = batch_X.to(self.device)
+                outputs = self._encoder(batch_X)
+                # Global average pooling
+                outputs = outputs.flatten(start_dim=2)  # (B, C, L)
+                pooled = outputs.mean(dim=2)  # (B, C)
+                features.append(pooled.cpu().numpy())
+
+        return np.concatenate(features)
+
+    @property
+    def model_name(self) -> str:
+        """Return model name."""
+        return f"swift_{self._model_variant}"
+
+    def save(self, path: str) -> None:
+        """Save model to disk."""
+        if not self._is_fitted:
+            raise RuntimeError("Model must be fitted before saving")
+
+        state = {
+            "encoder_state": self._encoder.state_dict(),
+            "head_state": self._head.state_dict(),
+            "config": {
+                "task_type": self.task_type,
+                "num_classes": self.num_classes,
+                "model_name": self._model_variant,
+                "img_size": self.img_size,
+                "sequence_length": self.sequence_length,
+            },
+        }
+        torch.save(state, path)
+        print(f"Model saved to {path}")
+
+    @classmethod
+    def load(cls, path: str, device: Optional[str] = None) -> "SwiFTModel":
+        """Load model from disk."""
+        if not TORCH_AVAILABLE:
+            raise ImportError("PyTorch is required to load SwiFTModel")
+
+        state = torch.load(path, map_location="cpu")
+        config = state["config"]
+
+        model = cls(
+            task_type=config["task_type"],
+            num_classes=config["num_classes"],
+            model_name=config["model_name"],
+            img_size=config["img_size"],
+            sequence_length=config["sequence_length"],
+            device=device,
+        )
+
+        # Build model and load weights
+        model._build_model()
+        model._encoder.load_state_dict(state["encoder_state"])
+        model._head.load_state_dict(state["head_state"])
+        model._is_fitted = True
+
+        print(f"Model loaded from {path}")
+        return model

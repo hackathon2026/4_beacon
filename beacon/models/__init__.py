@@ -3,9 +3,17 @@
 from beacon.models.base import BaseModel, InputType
 from beacon.models.baselines import RidgeBaseline, PCARidgeBaseline
 
+__all__ = ["BaseModel", "InputType", "RidgeBaseline", "PCARidgeBaseline"]
+
 # Foundation models require torch (optional dependency)
 try:
     from beacon.models.foundation import BrainJEPAModel
-    __all__ = ["BaseModel", "InputType", "RidgeBaseline", "PCARidgeBaseline", "BrainJEPAModel"]
+    __all__.append("BrainJEPAModel")
 except ImportError:
-    __all__ = ["BaseModel", "InputType", "RidgeBaseline", "PCARidgeBaseline"]
+    pass
+
+try:
+    from beacon.models.foundation import SwiFTModel
+    __all__.append("SwiFTModel")
+except ImportError:
+    pass
