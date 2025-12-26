@@ -1,12 +1,20 @@
 """Evaluation engine for BEACON.
 
-Handles cross-validation and benchmark execution with proper train/test split.
+This module handles the complete evaluation pipeline:
+1. Split data into train pool (80%) and test set (20%)
+2. Run K-fold cross-validation on the train pool
+3. Train final model on the entire train pool
+4. Evaluate on the hold-out test set
 
-Structure:
-    Full Data (N)
-    ├── Train Pool (80%) ─── 5-Fold CV ─── cv_val metrics
-    │                    └── Final Model (trained on 100% of pool)
-    └── Test Set (20%) ───── Final evaluation ─── test metrics
+Why this structure?
+- CV on train pool: Gives us a reliable estimate of generalization
+- Final model on full train pool: Uses all available training data
+- Hold-out test: Provides unbiased final performance estimate
+
+Example:
+    >>> engine = EvaluationEngine(n_folds=5, test_size=0.2, random_state=42)
+    >>> result = engine.run_evaluation(task, model)
+    >>> print(result.test_metrics['balanced_accuracy'])
 """
 
 from typing import Any, Dict, List, Optional, Union
@@ -21,32 +29,44 @@ from beacon.evaluation.results import EvalResult
 
 @dataclass
 class CVResult:
-    """Cross-validation result container."""
+    """Container for cross-validation results.
+
+    Stores results from each fold and computes aggregated statistics.
+
+    Attributes:
+        fold_metrics: Validation metrics for each fold
+        fold_train_metrics: Training metrics for each fold (for overfitting check)
+        fold_predictions: Model predictions for each fold
+        fold_targets: True labels for each fold
+        fold_indices: Train/val indices for each fold
+        mean_metrics: Average of validation metrics across folds
+        std_metrics: Standard deviation of validation metrics
+        mean_train_metrics: Average of training metrics (should be ~1.0 for good fit)
+    """
 
     # Per-fold results
     fold_metrics: List[Dict[str, float]]
-    fold_train_metrics: List[Dict[str, float]]  # NEW: train metrics per fold
+    fold_train_metrics: List[Dict[str, float]]
     fold_predictions: List[np.ndarray]
     fold_targets: List[np.ndarray]
-    fold_indices: List[Dict[str, np.ndarray]]  # train/test indices
+    fold_indices: List[Dict[str, np.ndarray]]
 
-    # Aggregated results
+    # Aggregated results (computed automatically)
     mean_metrics: Dict[str, float] = field(default_factory=dict)
     std_metrics: Dict[str, float] = field(default_factory=dict)
-    mean_train_metrics: Dict[str, float] = field(default_factory=dict)  # NEW
+    mean_train_metrics: Dict[str, float] = field(default_factory=dict)
 
     def __post_init__(self):
-        """Calculate aggregated metrics."""
+        """Compute mean and std of metrics across all folds."""
+        # Aggregate validation metrics
         if self.fold_metrics:
-            # Get all metric names
             metric_names = self.fold_metrics[0].keys()
-
             for metric in metric_names:
                 values = [fold[metric] for fold in self.fold_metrics if metric in fold]
                 self.mean_metrics[metric] = float(np.mean(values))
                 self.std_metrics[metric] = float(np.std(values))
 
-        # NEW: Aggregate train metrics
+        # Aggregate train metrics
         if self.fold_train_metrics:
             metric_names = self.fold_train_metrics[0].keys()
             for metric in metric_names:
@@ -54,35 +74,52 @@ class CVResult:
                 self.mean_train_metrics[metric] = float(np.mean(values))
 
     def summary(self) -> Dict[str, Any]:
-        """Return summary of CV results."""
+        """Return a dictionary summary of CV results."""
         return {
             'n_folds': len(self.fold_metrics),
             'mean': self.mean_metrics,
             'std': self.std_metrics,
-            'mean_train': self.mean_train_metrics,  # NEW
+            'mean_train': self.mean_train_metrics,
             'fold_results': self.fold_metrics,
         }
 
 
 @dataclass
 class EvaluationResult:
-    """Full evaluation result with train/cv_val/test split."""
+    """Complete evaluation result with train/cv_val/test metrics.
 
-    # Metrics by split
+    This is the main output of run_evaluation().
+
+    Attributes:
+        train_metrics: Performance on training data (check for overfitting)
+        cv_val_metrics: Average CV validation performance (model selection)
+        cv_val_std: Standard deviation of CV performance
+        test_metrics: Performance on hold-out test set (final report)
+        cv_result: Detailed CV results
+        n_train: Number of samples in train pool
+        n_test: Number of samples in test set
+
+    Interpreting results:
+        - train >> cv_val: Model is overfitting
+        - cv_val >> test: Possible data leakage or bad luck with test split
+        - train ≈ cv_val ≈ test: Good generalization
+    """
+
+    # Metrics by data split
     train_metrics: Dict[str, float]
     cv_val_metrics: Dict[str, float]
     cv_val_std: Dict[str, float]
     test_metrics: Dict[str, float]
 
-    # CV details
+    # Detailed CV information
     cv_result: CVResult
 
-    # Data info
+    # Data split information
     n_train: int
     n_test: int
 
     def summary(self) -> Dict[str, Any]:
-        """Return full summary."""
+        """Return a dictionary summary for saving to YAML."""
         return {
             'train': self.train_metrics,
             'cv_val': {
@@ -101,11 +138,25 @@ class EvaluationResult:
 class EvaluationEngine:
     """Main evaluation engine for running benchmarks.
 
+    This engine implements a robust evaluation strategy:
+
+    1. First, split data into train pool (80%) and test set (20%)
+    2. Run K-fold CV on the train pool to estimate performance
+    3. Train final model on the entire train pool
+    4. Evaluate final model on the hold-out test set
+
+    The random_state ensures reproducibility - same seed = same results.
+
     Args:
-        n_folds: Number of cross-validation folds (default: 5)
-        test_size: Fraction of data for hold-out test set (default: 0.2)
-        random_state: Random seed for reproducibility
-        stratify: Whether to use stratified splits (default: True)
+        n_folds: Number of CV folds (default: 5)
+        test_size: Fraction of data for test set (default: 0.2 = 20%)
+        random_state: Random seed for reproducibility (default: 42)
+        stratify: Use stratified splits to preserve class balance (default: True)
+
+    Example:
+        >>> engine = EvaluationEngine(n_folds=5, test_size=0.2, random_state=42)
+        >>> result = engine.run_evaluation(task, model)
+        >>> print(f"Test accuracy: {result.test_metrics['accuracy']:.4f}")
     """
 
     def __init__(
@@ -126,80 +177,79 @@ class EvaluationEngine:
         model: BaseModel,
         verbose: bool = True,
     ) -> CVResult:
-        """Run cross-validation evaluation.
+        """Run cross-validation on the full dataset.
+
+        Note: This method runs CV on ALL data without a hold-out test set.
+        For proper evaluation with a test set, use run_evaluation() instead.
 
         Args:
-            task: Task instance with prepared data
-            model: Model instance to evaluate
-            verbose: Print progress
+            task: Task with data (calls task.prepare_data())
+            model: Model to evaluate (will be cloned for each fold)
+            verbose: Print progress during training
 
         Returns:
-            CVResult with fold-by-fold and aggregated metrics
+            CVResult with per-fold and aggregated metrics
         """
         try:
             from sklearn.model_selection import StratifiedKFold, KFold
         except ImportError:
             raise ImportError("scikit-learn required. Install with: pip install scikit-learn")
 
-        # Prepare data
+        # Get features (X) and labels (y) from the task
         X, y = task.prepare_data()
 
         if verbose:
             print(f"Data shape: X={X.shape}, y={y.shape}")
             print(f"Running {self.n_folds}-fold CV...")
 
-        # Select CV strategy
+        # Choose CV strategy based on task type
+        # Stratified CV ensures each fold has similar class distribution
         if self.stratify:
             if task.task_type == 'classification':
-                # Use labels directly for stratification
-                cv = StratifiedKFold(
-                    n_splits=self.n_folds,
-                    shuffle=True,
-                    random_state=self.random_state,
-                )
+                # For classification: stratify by class labels
                 stratify_labels = y
             else:
-                # For regression, bin the target for stratification
+                # For regression: bin continuous values into groups
                 stratify_labels = self._bin_continuous(y)
-                cv = StratifiedKFold(
-                    n_splits=self.n_folds,
-                    shuffle=True,
-                    random_state=self.random_state,
-                )
+
+            cv = StratifiedKFold(
+                n_splits=self.n_folds,
+                shuffle=True,
+                random_state=self.random_state,
+            )
         else:
             cv = KFold(
                 n_splits=self.n_folds,
                 shuffle=True,
                 random_state=self.random_state,
             )
-            stratify_labels = y  # Not used but needed for API
+            stratify_labels = y
 
-        # Run CV
+        # Storage for results from each fold
         fold_metrics = []
-        fold_train_metrics = []  # NEW
+        fold_train_metrics = []
         fold_predictions = []
         fold_targets = []
         fold_indices = []
 
+        # Run each fold
         for fold_idx, (train_idx, test_idx) in enumerate(cv.split(X, stratify_labels)):
             if verbose:
                 print(f"  Fold {fold_idx + 1}/{self.n_folds}...", end=" ")
 
-            # Split data
+            # Split data for this fold
             X_train, X_test = X[train_idx], X[test_idx]
             y_train, y_test = y[train_idx], y[test_idx]
 
-            # Train model (create fresh instance)
+            # Create a fresh model instance (important: don't reuse fitted models!)
             model_instance = self._clone_model(model)
             model_instance.fit(X_train, y_train)
 
-            # Predict on validation set
+            # Get predictions
             y_pred = model_instance.predict(X_test)
-
-            # Predict on train set (for overfitting check)
             y_pred_train = model_instance.predict(X_train)
 
-            # Get probabilities for classification
+            # Get probabilities for classification (needed for AUROC, AUPRC)
             y_proba = None
             y_proba_train = None
             if task.task_type == 'classification' and hasattr(model_instance, 'predict_proba'):
@@ -209,28 +259,25 @@ class EvaluationEngine:
                 except Exception:
                     pass
 
-            # Evaluate validation
+            # Calculate metrics
             metrics = task.evaluate(y_pred, y_test, probabilities=y_proba)
-
-            # Evaluate train (NEW)
             train_metrics = task.evaluate(y_pred_train, y_train, probabilities=y_proba_train)
 
             if verbose:
                 primary = task.primary_metric
-                train_val = train_metrics.get(primary, 0)
-                val_val = metrics.get(primary, 0)
-                print(f"train={train_val:.4f}, val={val_val:.4f}")
+                print(f"train={train_metrics.get(primary, 0):.4f}, val={metrics.get(primary, 0):.4f}")
 
             # Store results
             fold_metrics.append(metrics)
-            fold_train_metrics.append(train_metrics)  # NEW
+            fold_train_metrics.append(train_metrics)
             fold_predictions.append(y_pred)
             fold_targets.append(y_test)
             fold_indices.append({'train': train_idx, 'test': test_idx})
 
+        # Create result object (will compute mean/std automatically)
         result = CVResult(
             fold_metrics=fold_metrics,
-            fold_train_metrics=fold_train_metrics,  # NEW
+            fold_train_metrics=fold_train_metrics,
             fold_predictions=fold_predictions,
             fold_targets=fold_targets,
             fold_indices=fold_indices,
@@ -245,20 +292,29 @@ class EvaluationEngine:
         return result
 
     def _bin_continuous(self, y: np.ndarray, n_bins: int = 5) -> np.ndarray:
-        """Bin continuous values for stratification.
+        """Convert continuous values to discrete bins for stratification.
+
+        For regression tasks, we can't stratify by exact values.
+        Instead, we bin the values into groups (e.g., low, medium, high).
+        This ensures each CV fold has a similar distribution of target values.
 
         Args:
-            y: Continuous target values
-            n_bins: Number of bins
+            y: Continuous target values (e.g., ages: [25, 30, 45, ...])
+            n_bins: Number of bins to create (default: 5)
 
         Returns:
-            Binned labels (0 to n_bins-1)
+            Bin labels (0 to n_bins-1) for each sample
+
+        Example:
+            ages = [20, 25, 30, 50, 60, 70]
+            bins = _bin_continuous(ages, n_bins=3)
+            # bins might be [0, 0, 1, 1, 2, 2] (young, middle, old)
         """
-        # Use quantile-based binning
+        # Use quantile-based binning (equal number of samples per bin)
         percentiles = np.linspace(0, 100, n_bins + 1)
         bin_edges = np.percentile(y, percentiles)
 
-        # Handle edge cases (all same value)
+        # Handle edge case: all values are the same
         bin_edges = np.unique(bin_edges)
         if len(bin_edges) < 2:
             return np.zeros(len(y), dtype=int)
@@ -266,22 +322,25 @@ class EvaluationEngine:
         return np.digitize(y, bin_edges[1:-1])
 
     def _clone_model(self, model: BaseModel) -> BaseModel:
-        """Create a fresh instance of the model.
+        """Create a fresh (unfitted) copy of the model.
+
+        Important: We need a new model instance for each fold!
+        If we reuse the same model, it would remember previous training.
 
         Args:
-            model: Model instance to clone
+            model: The model to clone
 
         Returns:
-            New model instance with same parameters
+            A new model instance with the same hyperparameters
         """
-        # Get model class and init parameters
         model_class = model.__class__
         params = model.get_params()
 
-        # Remove non-init params (like fitted state)
+        # Filter out fitted state (things that start with _ or are fit results)
         init_params = {}
+        fitted_params = ['n_components_actual', 'explained_variance_ratio', 'alpha_tuned']
         for key, value in params.items():
-            if not key.startswith('_') and key not in ['n_components_actual', 'explained_variance_ratio', 'alpha_tuned']:
+            if not key.startswith('_') and key not in fitted_params:
                 init_params[key] = value
 
         return model_class(**init_params)
@@ -293,16 +352,18 @@ class EvaluationEngine:
         experiment_id: str,
         verbose: bool = True,
     ) -> List[EvalResult]:
-        """Run benchmark with multiple models.
+        """Run benchmark comparing multiple models.
+
+        Evaluates each model using cross-validation and returns results.
 
         Args:
-            task: Task instance
-            models: List of models to evaluate
-            experiment_id: Unique experiment identifier
+            task: The task to evaluate on
+            models: List of models to compare
+            experiment_id: Unique ID for this experiment
             verbose: Print progress
 
         Returns:
-            List of EvalResult for each model
+            List of EvalResult, one for each model
         """
         results = []
 
@@ -314,7 +375,6 @@ class EvaluationEngine:
 
             cv_result = self.run_cv(task, model, verbose=verbose)
 
-            # Create EvalResult
             eval_result = EvalResult(
                 experiment_id=experiment_id,
                 benchmark_id=task.task_name,
@@ -341,33 +401,47 @@ class EvaluationEngine:
     ) -> EvaluationResult:
         """Run full evaluation with train/cv_val/test split.
 
-        Structure:
-            Full Data (N)
-            ├── Train Pool (80%) ─── 5-Fold CV ─── cv_val metrics
-            │                    └── Final Model (trained on 100% of pool)
-            └── Test Set (20%) ───── Final evaluation ─── test metrics
+        This is the recommended method for final evaluation.
+
+        Process:
+            1. Split data: 80% train pool, 20% test set
+            2. Run K-fold CV on train pool → cv_val metrics
+            3. Train final model on full train pool → train metrics
+            4. Evaluate on test set → test metrics
+
+        Why this approach?
+            - CV gives reliable performance estimate for model selection
+            - Hold-out test gives unbiased final performance
+            - Train metrics help detect overfitting
 
         Args:
-            task: Task instance with prepared data
-            model: Model instance to evaluate
+            task: Task with data
+            model: Model to evaluate
             verbose: Print progress
 
         Returns:
             EvaluationResult with train/cv_val/test metrics
+
+        Example:
+            >>> result = engine.run_evaluation(task, model)
+            >>> print(f"Train: {result.train_metrics['accuracy']:.2f}")
+            >>> print(f"CV Val: {result.cv_val_metrics['accuracy']:.2f}")
+            >>> print(f"Test: {result.test_metrics['accuracy']:.2f}")
         """
         try:
             from sklearn.model_selection import train_test_split
         except ImportError:
             raise ImportError("scikit-learn required. Install with: pip install scikit-learn")
 
-        # Prepare full data
+        # Step 0: Get all data
         X, y = task.prepare_data()
 
         if verbose:
             print(f"Full data shape: X={X.shape}, y={y.shape}")
             print(f"Splitting: {int((1-self.test_size)*100)}% train / {int(self.test_size*100)}% test")
 
-        # Step 1: Split into train pool and test set (8:2)
+        # Step 1: Split into train pool (80%) and test set (20%)
+        # Stratified split ensures similar class distribution in both sets
         if self.stratify:
             if task.task_type == 'classification':
                 stratify_labels = y
@@ -392,6 +466,7 @@ class EvaluationEngine:
             print(f"Test set: {X_test.shape[0]} samples")
 
         # Step 2: Run CV on train pool only
+        # This gives us cv_val metrics for model selection
         if verbose:
             print(f"\n--- Cross-Validation on Train Pool ---")
 
@@ -399,14 +474,15 @@ class EvaluationEngine:
             X_pool, y_pool, task, model, verbose=verbose
         )
 
-        # Step 3: Train final model on entire train pool
+        # Step 3: Train final model on the entire train pool
+        # Now we use ALL training data (not just 80% of it)
         if verbose:
             print(f"\n--- Training Final Model on Full Train Pool ---")
 
         final_model = self._clone_model(model)
         final_model.fit(X_pool, y_pool)
 
-        # Step 4: Evaluate on train pool (for overfitting check)
+        # Step 4: Evaluate on train pool (to check for overfitting)
         y_pred_train = final_model.predict(X_pool)
         y_proba_train = None
         if task.task_type == 'classification' and hasattr(final_model, 'predict_proba'):
@@ -420,7 +496,7 @@ class EvaluationEngine:
             primary = task.primary_metric
             print(f"  Train {primary}: {train_metrics.get(primary, 0):.4f}")
 
-        # Step 5: Evaluate on hold-out test set
+        # Step 5: Evaluate on hold-out test set (the final, unbiased result)
         if verbose:
             print(f"\n--- Evaluating on Hold-out Test Set ---")
 
@@ -436,7 +512,7 @@ class EvaluationEngine:
         if verbose:
             print(f"  Test {primary}: {test_metrics.get(primary, 0):.4f}")
 
-        # Create result
+        # Create final result
         result = EvaluationResult(
             train_metrics=train_metrics,
             cv_val_metrics=cv_result.mean_metrics,
@@ -447,6 +523,7 @@ class EvaluationEngine:
             n_test=X_test.shape[0],
         )
 
+        # Print summary
         if verbose:
             print(f"\n{'='*50}")
             print("SUMMARY")
@@ -471,24 +548,26 @@ class EvaluationEngine:
         model: BaseModel,
         verbose: bool = True,
     ) -> CVResult:
-        """Run CV on provided data (internal method).
+        """Run CV on provided data arrays (internal helper method).
+
+        This is called by run_evaluation() to run CV on the train pool only.
 
         Args:
-            X: Feature matrix
-            y: Target vector
-            task: Task instance (for evaluation)
-            model: Model instance
+            X: Feature matrix (n_samples, n_features)
+            y: Target vector (n_samples,)
+            task: Task instance (for metrics calculation)
+            model: Model to evaluate
             verbose: Print progress
 
         Returns:
-            CVResult
+            CVResult with fold-by-fold results
         """
         try:
             from sklearn.model_selection import StratifiedKFold, KFold
         except ImportError:
             raise ImportError("scikit-learn required")
 
-        # Select CV strategy
+        # Select stratification strategy
         if self.stratify:
             if task.task_type == 'classification':
                 stratify_labels = y
@@ -508,7 +587,7 @@ class EvaluationEngine:
             )
             stratify_labels = y
 
-        # Run CV
+        # Storage for fold results
         fold_metrics = []
         fold_train_metrics = []
         fold_predictions = []
@@ -518,6 +597,7 @@ class EvaluationEngine:
         if verbose:
             print(f"Running {self.n_folds}-fold CV...")
 
+        # Run each fold
         for fold_idx, (train_idx, val_idx) in enumerate(cv.split(X, stratify_labels)):
             if verbose:
                 print(f"  Fold {fold_idx + 1}/{self.n_folds}...", end=" ")
@@ -526,15 +606,15 @@ class EvaluationEngine:
             X_train, X_val = X[train_idx], X[val_idx]
             y_train, y_val = y[train_idx], y[val_idx]
 
-            # Train
+            # Train fresh model
             model_instance = self._clone_model(model)
             model_instance.fit(X_train, y_train)
 
-            # Predict
+            # Get predictions
             y_pred_val = model_instance.predict(X_val)
             y_pred_train = model_instance.predict(X_train)
 
-            # Probabilities
+            # Get probabilities if available
             y_proba_val = None
             y_proba_train = None
             if task.task_type == 'classification' and hasattr(model_instance, 'predict_proba'):
@@ -544,7 +624,7 @@ class EvaluationEngine:
                 except Exception:
                     pass
 
-            # Evaluate
+            # Calculate metrics
             val_metrics = task.evaluate(y_pred_val, y_val, probabilities=y_proba_val)
             train_metrics = task.evaluate(y_pred_train, y_train, probabilities=y_proba_train)
 
@@ -552,7 +632,7 @@ class EvaluationEngine:
                 primary = task.primary_metric
                 print(f"train={train_metrics.get(primary, 0):.4f}, val={val_metrics.get(primary, 0):.4f}")
 
-            # Store
+            # Store results
             fold_metrics.append(val_metrics)
             fold_train_metrics.append(train_metrics)
             fold_predictions.append(y_pred_val)
