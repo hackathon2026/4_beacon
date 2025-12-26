@@ -20,7 +20,7 @@ from beacon.evaluation.metrics import (
     peak_f1,
 )
 from beacon.evaluation.results import EvalResult
-from beacon.evaluation.engine import CVResult, EvaluationEngine
+from beacon.evaluation.engine import CVResult, EvaluationEngine, EvaluationResult
 
 __all__ = [
     # Classification
@@ -45,4 +45,5 @@ __all__ = [
     # Engine
     "CVResult",
     "EvaluationEngine",
+    "EvaluationResult",
 ]

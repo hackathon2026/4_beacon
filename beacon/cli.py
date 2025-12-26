@@ -49,6 +49,8 @@ def main():
                            help='Output path for eval.yaml (default: results/)')
     run_parser.add_argument('--experiment-id', type=str, default=None,
                            help='Experiment ID (default: auto-generated)')
+    run_parser.add_argument('--seed', type=int, default=42,
+                           help='Random seed for reproducibility (default: 42)')
     run_parser.add_argument('--quiet', '-q', action='store_true',
                            help='Suppress verbose output')
 
@@ -81,7 +83,7 @@ def run_benchmark(args):
     from beacon.datasets import LePetitPrinceDataset
     from beacon.tasks import ScalarTask
     from beacon.models import RidgeBaseline, PCARidgeBaseline
-    from beacon.evaluation import EvaluationEngine, EvalResult
+    from beacon.evaluation import EvaluationEngine, EvalResult, EvaluationResult
     from beacon.preprocessing import SpatialSmoother
 
     verbose = not args.quiet
@@ -152,13 +154,13 @@ def run_benchmark(args):
     if verbose:
         print(f"  Model: {model.model_name}")
 
-    # 5. Run evaluation
+    # 5. Run evaluation (with 8:2 train-test split)
     if verbose:
         step = "[5/5]" if preprocessor else "[4/4]"
-        print(f"\n{step} Running {args.n_folds}-fold CV...")
+        print(f"\n{step} Running evaluation (80/20 split + {args.n_folds}-fold CV)...")
 
-    engine = EvaluationEngine(n_folds=args.n_folds)
-    cv_result = engine.run_cv(task, model, verbose=verbose)
+    engine = EvaluationEngine(n_folds=args.n_folds, test_size=0.2, random_state=args.seed)
+    eval_result = engine.run_evaluation(task, model, verbose=verbose)
 
     # Generate experiment ID
     if args.experiment_id:
@@ -167,16 +169,30 @@ def run_benchmark(args):
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         exp_id = f"{args.task}_{args.model}_{timestamp}"
 
-    # Create EvalResult
+    # Create EvalResult with new structure
     result = EvalResult(
         experiment_id=exp_id,
         benchmark_id=task.task_name,
         model_id=model.model_name,
-        metrics=cv_result.mean_metrics,
+        metrics={
+            'train': eval_result.train_metrics,
+            'cv_val': eval_result.cv_val_metrics,
+            'test': eval_result.test_metrics,
+        },
         dataset_id=args.dataset,
-        cv_results=cv_result.summary(),
+        cv_results={
+            'n_folds': args.n_folds,
+            'cv_val_std': eval_result.cv_val_std,
+            'data_split': {
+                'n_train': eval_result.n_train,
+                'n_test': eval_result.n_test,
+                'test_ratio': 0.2,
+            },
+            'fold_results': eval_result.cv_result.fold_metrics,
+        },
         metadata={
             'n_folds': args.n_folds,
+            'random_seed': args.seed,
             'language': args.language,
             'smoothing_fwhm': args.smoothing,
             'model_params': model.get_params(),
@@ -195,10 +211,6 @@ def run_benchmark(args):
     result.to_yaml(output_path)
 
     if verbose:
-        print(f"\n{'='*60}")
-        print("RESULTS")
-        print("="*60)
-        print(result)
         print(f"\nSaved to: {output_path}")
 
     return 0
