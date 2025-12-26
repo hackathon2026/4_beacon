@@ -5,6 +5,15 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 
+# Literal requires typing_extensions for Python < 3.8
+try:
+    from typing import Literal
+except ImportError:
+    from typing_extensions import Literal
+
+# Input type for models - determines which preprocessor to use
+InputType = Literal["voxel", "roi", "flat"]
+
 
 class BaseModel(ABC):
     """Abstract base class for all BEACON models.
@@ -13,7 +22,16 @@ class BaseModel(ABC):
     - Traditional ML (Ridge, SVM, etc.)
     - Deep learning baselines (LSTM, etc.)
     - Brain foundation models (Brain-JEPA, SwiFT, etc.)
+
+    Attributes:
+        input_type: Expected input format for the model.
+            - "voxel": 4D voxel data (T, X, Y, Z) or (B, C, D, H, W, T)
+            - "roi": ROI timeseries (B, 1, n_rois, T) - e.g., Brain-JEPA
+            - "flat": Flattened features (N, n_features) - e.g., Ridge
     """
+
+    # Default input type - subclasses should override
+    input_type: InputType = "flat"
 
     def __init__(self, **kwargs):
         """Initialize model.

@@ -267,3 +267,96 @@ def peak_f1(
         return 0.0
 
     return float(2 * precision * recall / (precision + recall))
+
+
+def r_squared(y_true: np.ndarray, y_pred: np.ndarray) -> float:
+    """Calculate R-squared (coefficient of determination).
+
+    R² = 1 - (SS_res / SS_tot)
+
+    - R² = 1: Perfect prediction
+    - R² = 0: Predicts the mean
+    - R² < 0: Worse than predicting the mean
+    """
+    y_true = np.asarray(y_true).flatten()
+    y_pred = np.asarray(y_pred).flatten()
+
+    ss_res = np.sum((y_true - y_pred) ** 2)
+    ss_tot = np.sum((y_true - np.mean(y_true)) ** 2)
+
+    if ss_tot == 0:
+        return 0.0
+
+    return float(1 - (ss_res / ss_tot))
+
+
+def timeseries_metrics(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    tolerance: int = 2,
+) -> Dict[str, float]:
+    """Calculate all timeseries prediction metrics at once.
+
+    Designed for fMRI → continuous signal prediction tasks.
+
+    Args:
+        y_true: Ground truth timeseries (n_timepoints,) or (n_subjects, n_timepoints)
+        y_pred: Predicted timeseries (same shape as y_true)
+        tolerance: Tolerance for peak matching in peak_f1
+
+    Returns:
+        Dictionary with timeseries metrics:
+        - correlation: Pearson correlation (primary metric for timeseries)
+        - r_squared: Coefficient of determination
+        - mse: Mean Squared Error
+        - mae: Mean Absolute Error
+        - non_zero_mse: MSE on non-zero targets (for sparse signals)
+        - peak_f1: F1 score for peak detection
+    """
+    y_true = np.asarray(y_true).flatten()
+    y_pred = np.asarray(y_pred).flatten()
+
+    metrics_dict = {
+        'correlation': correlation(y_true, y_pred),
+        'r_squared': r_squared(y_true, y_pred),
+        'mse': mse(y_true, y_pred),
+        'mae': mae(y_true, y_pred),
+        'non_zero_mse': non_zero_mse(y_true, y_pred),
+        'peak_f1': peak_f1(y_true, y_pred, tolerance=tolerance),
+    }
+
+    return metrics_dict
+
+
+def subject_averaged_correlation(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    subject_ids: np.ndarray,
+) -> Tuple[float, float]:
+    """Calculate correlation averaged across subjects.
+
+    For timeseries tasks, we often want per-subject correlation
+    then average across subjects (more statistically valid).
+
+    Args:
+        y_true: Ground truth (n_total_timepoints,)
+        y_pred: Predictions (n_total_timepoints,)
+        subject_ids: Subject ID for each timepoint (n_total_timepoints,)
+
+    Returns:
+        (mean_correlation, std_correlation)
+    """
+    unique_subjects = np.unique(subject_ids)
+    correlations = []
+
+    for subj in unique_subjects:
+        mask = subject_ids == subj
+        if mask.sum() > 1:  # Need at least 2 points for correlation
+            r = correlation(y_true[mask], y_pred[mask])
+            if not np.isnan(r):
+                correlations.append(r)
+
+    if len(correlations) == 0:
+        return 0.0, 0.0
+
+    return float(np.mean(correlations)), float(np.std(correlations))
