@@ -1,7 +1,7 @@
 """Base task interface for BEACON."""
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 try:
     from typing import Literal
@@ -25,16 +25,26 @@ class BaseTask(ABC):
     - Target complexity level (demographic → narrative)
     - How to prepare data (X, y pairs)
     - How to evaluate predictions
+
+    Preprocessor can be applied to fMRI data before feature extraction:
+        Dataset → [Preprocessor] → Task → Model → Metrics
     """
 
-    def __init__(self, dataset: BaseDataset, **kwargs):
+    def __init__(
+        self,
+        dataset: BaseDataset,
+        preprocessor: Optional["BasePreprocessor"] = None,
+        **kwargs,
+    ):
         """Initialize task.
 
         Args:
             dataset: Dataset instance to use
+            preprocessor: Optional preprocessor to apply to fMRI data
             **kwargs: Task-specific arguments
         """
         self.dataset = dataset
+        self.preprocessor = preprocessor
 
     @abstractmethod
     def prepare_data(self) -> Tuple[np.ndarray, np.ndarray]:
@@ -86,9 +96,15 @@ class BaseTask(ABC):
 
     def get_config(self) -> Dict[str, Any]:
         """Return task configuration."""
-        return {
+        config = {
             "task_name": self.task_name,
             "output_type": self.output_type,
             "target_complexity": self.target_complexity,
             "primary_metric": self.primary_metric,
         }
+        if self.preprocessor is not None:
+            config["preprocessor"] = {
+                "name": self.preprocessor.name,
+                "params": self.preprocessor.get_params(),
+            }
+        return config

@@ -73,6 +73,8 @@ class ScalarTask(BaseTask):
     def prepare_data(self) -> Tuple[np.ndarray, np.ndarray]:
         """Prepare X (features) and y (targets) from dataset.
 
+        If preprocessor is set, applies it to fMRI data before feature extraction.
+
         Returns:
             Tuple of (X, y):
             - X: (N_subjects, N_features) feature matrix
@@ -89,6 +91,10 @@ class ScalarTask(BaseTask):
             target_value = meta.get(self.target)
             if target_value is None:
                 continue  # Skip subjects without target
+
+            # Apply preprocessor if set (e.g., spatial smoothing)
+            if self.preprocessor is not None:
+                fmri = self.preprocessor.transform(fmri)
 
             # Extract features from fMRI
             features = self._extract_features(fmri)

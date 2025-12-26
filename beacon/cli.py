@@ -43,6 +43,8 @@ def main():
                            help='Number of CV folds (default: 5)')
     run_parser.add_argument('--n-components', type=int, default=100,
                            help='PCA components for pca_ridge (default: 100)')
+    run_parser.add_argument('--smoothing', type=float, default=None,
+                           help='Spatial smoothing FWHM in mm (default: None, no smoothing)')
     run_parser.add_argument('--output', '-o', type=str, default=None,
                            help='Output path for eval.yaml (default: results/)')
     run_parser.add_argument('--experiment-id', type=str, default=None,
@@ -80,6 +82,7 @@ def run_benchmark(args):
     from beacon.tasks import ScalarTask
     from beacon.models import RidgeBaseline, PCARidgeBaseline
     from beacon.evaluation import EvaluationEngine, EvalResult
+    from beacon.preprocessing import SpatialSmoother
 
     verbose = not args.quiet
 
@@ -104,24 +107,36 @@ def run_benchmark(args):
     if verbose:
         print(f"  Loaded {len(dataset)} subjects")
 
-    # 2. Create task
+    # 2. Create preprocessor (if smoothing requested)
+    preprocessor = None
+    if args.smoothing is not None and args.smoothing > 0:
+        preprocessor = SpatialSmoother(fwhm=args.smoothing)
+        if verbose:
+            print(f"\n[2/5] Creating preprocessor: {preprocessor.name}")
+
+    # 3. Create task
     if verbose:
-        print(f"\n[2/4] Creating task: {args.task}")
+        step = "[3/5]" if preprocessor else "[2/4]"
+        print(f"\n{step} Creating task: {args.task}")
 
     task_type = 'classification' if args.task == 'sex' else 'regression'
     task = ScalarTask(
         dataset=dataset,
         target=args.task,
         task_type=task_type,
+        preprocessor=preprocessor,
     )
 
     if verbose:
         print(f"  Task: {task.task_name}")
         print(f"  Type: {task_type}")
+        if preprocessor:
+            print(f"  Preprocessor: {preprocessor.name}")
 
-    # 3. Create model
+    # 4. Create model
     if verbose:
-        print(f"\n[3/4] Creating model: {args.model}")
+        step = "[4/5]" if preprocessor else "[3/4]"
+        print(f"\n{step} Creating model: {args.model}")
 
     if args.model == 'ridge':
         model = RidgeBaseline(task_type=task_type)
@@ -137,9 +152,10 @@ def run_benchmark(args):
     if verbose:
         print(f"  Model: {model.model_name}")
 
-    # 4. Run evaluation
+    # 5. Run evaluation
     if verbose:
-        print(f"\n[4/4] Running {args.n_folds}-fold CV...")
+        step = "[5/5]" if preprocessor else "[4/4]"
+        print(f"\n{step} Running {args.n_folds}-fold CV...")
 
     engine = EvaluationEngine(n_folds=args.n_folds)
     cv_result = engine.run_cv(task, model, verbose=verbose)
@@ -162,7 +178,9 @@ def run_benchmark(args):
         metadata={
             'n_folds': args.n_folds,
             'language': args.language,
+            'smoothing_fwhm': args.smoothing,
             'model_params': model.get_params(),
+            'task_config': task.get_config(),
         },
     )
 
