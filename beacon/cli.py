@@ -1,8 +1,14 @@
 """Command-line interface for BEACON.
 
 Usage:
+    # Scalar tasks (per-subject prediction)
     beacon run --task sex --model ridge --dataset lepetitprince --data-dir /path/to/data
     beacon run --task age --model pca_ridge --dataset lepetitprince --language EN
+
+    # Timeseries tasks (per-TR prediction)
+    beacon run --task f0 --model pca_ridge --dataset lepetitprince --data-dir /path/to/data
+    beacon run --task f0 --hrf-method convolve --hrf-model spm --include-derivative
+
     beacon list datasets
     beacon list models
 """
@@ -29,8 +35,11 @@ def main():
 
     # Run command
     run_parser = subparsers.add_parser('run', help='Run a benchmark')
-    run_parser.add_argument('--task', '-t', required=True, choices=['sex', 'age'],
-                           help='Task to run (sex=classification, age=regression)')
+
+    # Task options
+    run_parser.add_argument('--task', '-t', required=True,
+                           choices=['sex', 'age', 'f0', 'intensity', 'logfreq'],
+                           help='Task: sex/age (scalar) or f0/intensity/logfreq (timeseries)')
     run_parser.add_argument('--model', '-m', required=True, choices=['ridge', 'pca_ridge'],
                            help='Model to use')
     run_parser.add_argument('--dataset', '-d', required=True, choices=['lepetitprince'],
@@ -39,12 +48,33 @@ def main():
                            help='Path to dataset directory')
     run_parser.add_argument('--language', type=str, default=None,
                            help='Language filter (CN, EN, FR)')
+    run_parser.add_argument('--run', type=int, default=1,
+                           help='Run/section number for timeseries (default: 1)')
+
+    # HRF options (timeseries only)
+    run_parser.add_argument('--hrf-method', type=str, default='shift',
+                           choices=['shift', 'convolve'],
+                           help='HRF correction: shift (fast) or convolve (accurate)')
+    run_parser.add_argument('--hrf-delay', type=float, default=5.0,
+                           help='HRF delay in seconds for shift method (default: 5.0)')
+    run_parser.add_argument('--hrf-model', type=str, default='spm',
+                           choices=['spm', 'glover'],
+                           help='HRF model for convolve: spm or glover (default: spm)')
+    run_parser.add_argument('--include-derivative', action='store_true',
+                           help='Include temporal derivative (convolve only)')
+    run_parser.add_argument('--aggregation', type=str, default='mean',
+                           choices=['mean', 'max', 'median', 'sum'],
+                           help='Aggregation method for TR windows (default: mean)')
+
+    # Model options
     run_parser.add_argument('--n-folds', type=int, default=5,
                            help='Number of CV folds (default: 5)')
     run_parser.add_argument('--n-components', type=int, default=100,
                            help='PCA components for pca_ridge (default: 100)')
     run_parser.add_argument('--smoothing', type=float, default=None,
-                           help='Spatial smoothing FWHM in mm (default: None, no smoothing)')
+                           help='Spatial smoothing FWHM in mm (default: None)')
+
+    # Output options
     run_parser.add_argument('--output', '-o', type=str, default=None,
                            help='Output path for eval.yaml (default: results/)')
     run_parser.add_argument('--experiment-id', type=str, default=None,
@@ -81,33 +111,46 @@ def run_benchmark(args):
     """Execute benchmark run command."""
     # Import here to avoid slow startup
     from beacon.datasets import LePetitPrinceDataset
-    from beacon.tasks import ScalarTask
+    from beacon.tasks import ScalarTask, TimeseriesTask
     from beacon.models import RidgeBaseline, PCARidgeBaseline
     from beacon.evaluation import EvaluationEngine, EvalResult, EvaluationResult
     from beacon.preprocessing import SpatialSmoother
 
     verbose = not args.quiet
 
+    # Determine if this is a scalar or timeseries task
+    SCALAR_TASKS = {'sex', 'age'}
+    TIMESERIES_TASKS = {'f0', 'intensity', 'logfreq'}
+    is_timeseries = args.task in TIMESERIES_TASKS
+
     if verbose:
         print("="*60)
         print("BEACON Benchmark Runner")
         print("="*60)
+        task_category = "Timeseries" if is_timeseries else "Scalar"
+        print(f"Task Category: {task_category}")
 
     # 1. Load dataset
     if verbose:
         print(f"\n[1/4] Loading dataset: {args.dataset}")
 
     if args.dataset == 'lepetitprince':
-        dataset = LePetitPrinceDataset(
-            data_dir=args.data_dir,
-            language=args.language,
-        )
+        dataset_kwargs = {
+            'data_dir': args.data_dir,
+            'language': args.language,
+        }
+        # For timeseries, load specific run/section
+        if is_timeseries:
+            dataset_kwargs['run'] = args.run
+        dataset = LePetitPrinceDataset(**dataset_kwargs)
     else:
         print(f"Error: Unknown dataset '{args.dataset}'")
         return 1
 
     if verbose:
         print(f"  Loaded {len(dataset)} subjects")
+        if is_timeseries:
+            print(f"  Run/Section: {args.run}")
 
     # 2. Create preprocessor (if smoothing requested)
     preprocessor = None
@@ -121,17 +164,41 @@ def run_benchmark(args):
         step = "[3/5]" if preprocessor else "[2/4]"
         print(f"\n{step} Creating task: {args.task}")
 
-    task_type = 'classification' if args.task == 'sex' else 'regression'
-    task = ScalarTask(
-        dataset=dataset,
-        target=args.task,
-        task_type=task_type,
-        preprocessor=preprocessor,
-    )
+    if is_timeseries:
+        # Timeseries task (f0, intensity, logfreq)
+        task = TimeseriesTask(
+            dataset=dataset,
+            target=args.task,
+            annotation_dir=f"{args.data_dir}/annotation/{args.language or 'EN'}",
+            hrf_method=args.hrf_method,
+            hrf_delay=args.hrf_delay,
+            hrf_model=args.hrf_model,
+            include_derivative=args.include_derivative,
+            aggregation=args.aggregation,
+            preprocessor=preprocessor,
+        )
+        task_type = 'regression'  # Timeseries is always regression
+    else:
+        # Scalar task (sex, age)
+        task_type = 'classification' if args.task == 'sex' else 'regression'
+        task = ScalarTask(
+            dataset=dataset,
+            target=args.task,
+            task_type=task_type,
+            preprocessor=preprocessor,
+        )
 
     if verbose:
         print(f"  Task: {task.task_name}")
         print(f"  Type: {task_type}")
+        if is_timeseries:
+            print(f"  HRF Method: {args.hrf_method}")
+            if args.hrf_method == 'convolve':
+                print(f"  HRF Model: {args.hrf_model}")
+                print(f"  Include Derivative: {args.include_derivative}")
+            else:
+                print(f"  HRF Delay: {args.hrf_delay}s")
+            print(f"  Aggregation: {args.aggregation}")
         if preprocessor:
             print(f"  Preprocessor: {preprocessor.name}")
 
@@ -195,8 +262,16 @@ def run_benchmark(args):
             'random_seed': args.seed,
             'language': args.language,
             'smoothing_fwhm': args.smoothing,
+            'task_type': 'timeseries' if is_timeseries else 'scalar',
             'model_params': model.get_params(),
             'task_config': task.get_config(),
+            # Timeseries-specific options
+            **({'hrf_method': args.hrf_method,
+                'hrf_delay': args.hrf_delay,
+                'hrf_model': args.hrf_model,
+                'include_derivative': args.include_derivative,
+                'aggregation': args.aggregation,
+                'run': args.run} if is_timeseries else {}),
         },
     )
 
