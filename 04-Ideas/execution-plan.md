@@ -409,7 +409,7 @@ fMRI (TR=2s)
 | 항목 | 내용 |
 |------|------|
 | Category | Model Layer |
-| Description | 4개 Foundation Model 래핑 |
+| Description | 5개 Foundation Model 래핑 |
 | Deliverable | `beacon/models/foundation/` |
 | Done 기준 | pretrained weights 로딩 + 통일된 인터페이스로 예측 가능 |
 
@@ -419,6 +419,7 @@ fMRI (TR=2s)
 | Brain-JEPA | ROI (450) | JEPA | GitHub 공개 |
 | SwiFT-IO | Voxel 4D | Contrastive + MIM | 연구실 코드 |
 | NeuroMamba | Voxel patches | Autoregressive | 연구실 코드 |
+| NeuroSTORM | 4D Volume / ROI / FC matrix | MAE + Contrastive | [GitHub](https://github.com/CUHK-AIM-Group/NeuroSTORM) |
 | MBBN | TBD | TBD | 확인 필요 |
 
 > Beta에서 최소 1개, v1.0에서 전체 구현
@@ -465,7 +466,7 @@ fMRI (TR=2s)
 | Category | Preprocessing Layer |
 | Description | 각 FM에 맞는 전처리 구현 |
 | Deliverable | `beacon/preprocessing/` 하위 모듈 |
-| Done 기준 | 4개 FM 모두 동일 데이터에서 실행 가능 |
+| Done 기준 | 5개 FM 모두 동일 데이터에서 실행 가능 |
 
 **전처리 구현:**
 | Preprocessor | Target Model | Implementation |
@@ -473,6 +474,7 @@ fMRI (TR=2s)
 | ROIExtractor | Brain-JEPA | Schaefer400 + Tian50 parcellation |
 | VoxelNormalizer | SwiFT-IO | MNI space, resolution 맞춤 |
 | PatchExtractor | NeuroMamba | Brain-only 4D patches |
+| NeuroSTORMPreprocessor | NeuroSTORM | 4D Volume / ROI / FC matrix (다중 입력 지원) |
 | MBBNPreprocessor | MBBN | TBD |
 
 ---
@@ -513,7 +515,7 @@ fMRI (TR=2s)
 #### ✅ v1.0 완료 기준
 
 - 6개 Task 모두 동작 (Sex, Age, Story ID, Surprisal, Emotion, Event)
-- 3개+ Foundation Model 평가 완료
+- 5개 Foundation Model 평가 완료 (Brain-JEPA, SwiFT-IO, NeuroMamba, NeuroSTORM, MBBN)
 - Table 1 완성
 - Capability Report 자동 생성 (Markdown)
 - GitHub 공개 + 문서화
@@ -700,14 +702,14 @@ Execution이 끝난 뒤 **또는 병렬로** 수행한다.
 |-------|-------|-------------|
 | Alpha | E01-E10 (E06b 포함) | CLI 동작 + eval.yaml 생성 + Preprocessor 인터페이스 |
 | Beta | E11-E17 | 3 datasets + Timeseries + FM 1개 + 비교 리포트 |
-| v1.0 | E18-E22 (E19 전처리 포함) | Full suite + 4 FM + Capability Report + 논문 준비 |
+| v1.0 | E18-E22 (E19 전처리 포함) | Full suite + 5 FM + Capability Report + 논문 준비 |
 
 ### Model 요약
 
 | 구분 | Models | 구현 시점 |
 |------|--------|----------|
 | **Baselines** | Ridge, PCA+Ridge, PCA+SVR, LSTM | Alpha (E07) |
-| **Foundation** | Brain-JEPA, SwiFT-IO, NeuroMamba, MBBN | Beta~v1.0 (E16) |
+| **Foundation** | Brain-JEPA, SwiFT-IO, NeuroMamba, NeuroSTORM, MBBN | Beta~v1.0 (E16) |
 | **전처리** | ROI, Voxel, Patch extractors | Alpha 인터페이스, v1.0 구현 (E06b, E19) |
 
 ### Research Lane 요약

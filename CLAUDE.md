@@ -22,8 +22,16 @@ ruff check beacon/ tests/
 
 # CLI usage
 beacon --version
-beacon run --benchmark BM-SEX --model ridge --dataset narratives
+beacon run --benchmark BM-SEX --model pca_ridge --dataset lepetitprince
+beacon run --benchmark BM-TIMESERIES --model ridge --dataset lepetitprince
 beacon list datasets
+beacon list models
+beacon list tasks
+
+# E2E tests (Foundation Models)
+PYTHONPATH=~/.local/lib/python3.7/site-packages:$PYTHONPATH python scripts/test_brain_jepa_e2e.py
+PYTHONPATH=~/.local/lib/python3.7/site-packages:$PYTHONPATH python scripts/test_swift_e2e.py
+PYTHONPATH=~/.local/lib/python3.7/site-packages:$PYTHONPATH python scripts/test_neuromamba_e2e.py
 ```
 
 ## Code Architecture
@@ -31,22 +39,44 @@ beacon list datasets
 ```
 beacon/
 ├── core/
-│   ├── config.py      # YAML config loading
-│   └── registry.py    # Central registry for datasets/tasks/models
+│   ├── config.py          # YAML config loading
+│   └── registry.py        # Central registry for datasets/tasks/models
 ├── datasets/
-│   └── base.py        # BaseDataset ABC - implement __len__, __getitem__, get_subjects()
+│   ├── base.py            # BaseDataset ABC
+│   └── lepetitprince.py   # LePetitPrinceDataset (EN/CN/FR)
 ├── tasks/
-│   └── base.py        # BaseTask ABC - implement prepare_data(), evaluate()
+│   ├── base.py            # BaseTask ABC
+│   ├── scalar.py          # SexClassificationTask, AgeRegressionTask
+│   └── timeseries.py      # TimeseriesTask (prosody, word features)
 ├── models/
-│   └── base.py        # BaseModel ABC - implement fit(), predict()
+│   ├── base.py            # BaseModel ABC with input_type
+│   ├── baselines/
+│   │   ├── ridge.py       # RidgeModel
+│   │   └── pca_ridge.py   # PCARidgeModel
+│   └── foundation/
+│       ├── brain_jepa.py  # BrainJEPAModel (ROI input)
+│       ├── swift.py       # SwiFTModel (voxel input)
+│       └── neuromamba.py  # NeuroMambaModel (voxel input)
+├── preprocessing/
+│   ├── base.py            # BasePreprocessor ABC
+│   ├── spatial.py         # SpatialSmoother (FWHM smoothing)
+│   ├── roi.py             # ROIExtractor (Schaefer400 + Tian50)
+│   └── voxel.py           # VoxelResampler (96x96x96 for SwiFT/NeuroMamba)
 ├── evaluation/
-│   ├── metrics.py     # accuracy, correlation, mse, non_zero_mse, peak_f1
-│   └── results.py     # EvalResult dataclass
-└── cli.py             # Entry point: `beacon run/list`
+│   ├── metrics.py         # accuracy, correlation, mse, non_zero_mse, peak_f1
+│   └── results.py         # EvalResult dataclass
+└── cli.py                 # Entry point: `beacon run/list`
 
 configs/
-├── benchmarks/        # Benchmark definitions (e.g., BM-SEX.yaml)
-└── datasets/          # Dataset configs (e.g., narratives.yaml)
+├── benchmarks/            # Benchmark definitions (BM-SEX.yaml, BM-TIMESERIES.yaml)
+└── datasets/              # Dataset configs (lepetitprince.yaml)
+
+scripts/
+├── test_brain_jepa_e2e.py # Brain-JEPA E2E test
+├── test_swift_e2e.py      # SwiFT E2E test
+└── test_neuromamba_e2e.py # NeuroMamba E2E test
+
+logs/                      # Experiment logs (E01-E17+)
 ```
 
 ### Registry Pattern
@@ -84,6 +114,55 @@ Dataset → Preprocessor → Model → Task → Metrics → eval.yaml
 (원본 로딩)  (모델별 변환)  (예측)   (X,y 준비)  (평가)    (결과 저장)
 ```
 
+### Quick Start Example
+
+```python
+# Sex Classification with PCA+Ridge
+from beacon.datasets import LePetitPrinceDataset
+from beacon.tasks import SexClassificationTask
+from beacon.models import PCARidgeModel
+
+dataset = LePetitPrinceDataset(
+    data_dir='/storage/connectome/kimbo/ds003643',
+    language='EN'
+)
+task = SexClassificationTask(dataset)
+model = PCARidgeModel(n_components=50)
+
+X_train, y_train, X_test, y_test = task.prepare_data()
+model.fit(X_train, y_train)
+predictions = model.predict(X_test)
+results = task.evaluate(predictions, y_test)
+```
+
+```python
+# Brain-JEPA with ROI Extraction
+from beacon.preprocessing import ROIExtractor
+from beacon.models import BrainJEPAModel
+
+extractor = ROIExtractor(n_cortical_rois=400, n_subcortical_rois=50)
+roi_data = extractor.transform(fmri_data, affine=affine)  # (1, 434, T)
+
+model = BrainJEPAModel(task_type="classification", num_classes=2)
+model.fit(X_train, y_train)
+```
+
+```python
+# SwiFT/NeuroMamba with Voxel Resampling
+from beacon.preprocessing import VoxelResampler
+from beacon.models import SwiFTModel, NeuroMambaModel
+
+resampler = VoxelResampler(
+    target_shape=(96, 96, 96),
+    normalization_method="swift_znorm",
+    background_mode="minback"
+)
+voxel_data = resampler.transform(fmri_data, affine)  # (1, 96, 96, 96, T)
+
+model = SwiFTModel(task_type="classification", num_classes=2)
+# or model = NeuroMambaModel(...)
+```
+
 ### Component Responsibilities
 
 | Component | 역할 | 예시 |
@@ -98,21 +177,28 @@ Dataset → Preprocessor → Model → Task → Metrics → eval.yaml
 
 ### Models
 
-**Baselines** (Alpha):
-| Model | Description |
-|-------|-------------|
-| Ridge | Linear + L2 regularization |
-| PCA + Ridge | Dimensionality reduction + Ridge |
-| PCA + SVR | Dimensionality reduction + SVM |
-| LSTM | Sequence baseline (Timeseries용) |
+**Baselines** (✅ 구현 완료):
+| Model | Description | Status |
+|-------|-------------|--------|
+| Ridge | Linear + L2 regularization | ✅ `ridge.py` |
+| PCA + Ridge | Dimensionality reduction + Ridge | ✅ `pca_ridge.py` |
+| PCA + SVR | Dimensionality reduction + SVM | ⏸️ Planned |
+| LSTM | Sequence baseline (Timeseries용) | ⏸️ Planned |
 
-**Foundation Models** (Beta~v1.0):
-| Model | Input Type | Source |
-|-------|------------|--------|
-| Brain-JEPA | ROI (450) | GitHub |
-| SwiFT-IO | Voxel 4D | 연구실 |
-| NeuroMamba | Voxel patches | 연구실 |
-| MBBN | TBD | 확인 필요 |
+**Foundation Models** (✅ Wrappers 구현 완료):
+| Model | Input Type | Preprocessor | Status |
+|-------|------------|--------------|--------|
+| Brain-JEPA | ROI (434) | `ROIExtractor` | ✅ `brain_jepa.py` |
+| SwiFT | Voxel 4D (96³) | `VoxelResampler` | ✅ `swift.py` |
+| NeuroMamba | Voxel 4D (96³) | `VoxelResampler` | ✅ `neuromamba.py` |
+| MBBN | TBD | TBD | ⏸️ Planned |
+
+**Preprocessors** (✅ 구현 완료):
+| Preprocessor | Output | For Models |
+|--------------|--------|------------|
+| `SpatialSmoother` | Smoothed voxels | Baselines |
+| `ROIExtractor` | (1, 434, T) ROI | Brain-JEPA |
+| `VoxelResampler` | (1, 96, 96, 96, T) | SwiFT, NeuroMamba |
 
 ---
 
@@ -121,8 +207,20 @@ Dataset → Preprocessor → Model → Task → Metrics → eval.yaml
 **BEACON** (Benchmark for Ecological Assessment of Cognitive/Neural function) - A standardized benchmark for evaluating Brain Foundation Models on ecologically valid neural data.
 
 **Package**: `beacon` (pip install beacon-benchmark)
-**Current Phase**: 1 (Backbone) - Dataset loaders, Task implementations, Model wrappers
+**Current Phase**: 1 완료 → Phase 2 준비 중
 **PRD**: `04-Ideas/prd.md`
+
+### Phase 1 완료 사항 (2025-12-26 기준)
+
+| Component | Status | Details |
+|-----------|--------|---------|
+| Dataset | ✅ | LePetitPrinceDataset (EN/CN/FR, 49 subjects) |
+| Tasks | ✅ | ScalarTask (sex/age), TimeseriesTask (prosody) |
+| Baselines | ✅ | Ridge, PCA+Ridge |
+| Foundation | ✅ | Brain-JEPA, SwiFT, NeuroMamba wrappers |
+| Preprocessors | ✅ | ROIExtractor, VoxelResampler, SpatialSmoother |
+| CLI | ✅ | `beacon run --benchmark --model --dataset` |
+| E2E Pipeline | ✅ | Dataset → Preprocess → Model → Eval → YAML |
 
 ### Core Research Question
 How well do brain foundation models capture temporal dynamics in naturalistic stimuli (speech, movies)?
@@ -132,16 +230,18 @@ How well do brain foundation models capture temporal dynamics in naturalistic st
 ## 45-Day Roadmap (12/15 ~ 1/31)
 
 ```
-Phase 1 (12/15~31): Backbone 구축
-├── Dataset loaders (2개+)
-├── Task implementations (Scalar + Timeseries)
-├── Model wrappers (Baselines + 1 Foundation)
-└── End-to-end pipeline
+Phase 1 (12/15~31): Backbone 구축 ✅ DONE
+├── ✅ Dataset loaders (LePetitPrince)
+├── ✅ Task implementations (Scalar + Timeseries)
+├── ✅ Model wrappers (Baselines + 3 Foundation)
+├── ✅ Preprocessors (ROI, Voxel, Spatial)
+└── ✅ End-to-end pipeline with CLI
 
-Phase 2 (1/1~20): 1회독 실험
-├── All dataset × All task × All model
-├── Table 1 완성
-└── Gap analysis
+Phase 2 (1/1~20): 1회독 실험 ← 현재 단계
+├── [ ] Narratives dataset 추가 (전처리 후)
+├── [ ] All dataset × All task × All model 실험
+├── [ ] Table 1 완성
+└── [ ] Gap analysis
 
 Phase 3 (1/21~28): 논문화 → arXiv submission
 ```
@@ -246,12 +346,12 @@ Track D (Writing)  : Intro → Related Work → Methods
 
 ### Weekly Checkpoints (Go/No-Go)
 
-| Date | Checkpoint | Action if Failed |
-|------|-----------|-----------------|
-| 12/21 | Dataset loader 2개+ | No dataset = pivot |
-| 12/28 | Foundation model wrapper 1개 | Baselines only |
-| 1/10 | Table 1 draft | Scope 축소 |
-| 1/20 | Figures complete | Delay submission |
+| Date | Checkpoint | Status |
+|------|-----------|--------|
+| 12/21 | Dataset loader 1개+ | ✅ PASS (LePetitPrince) |
+| 12/28 | Foundation model wrapper 1개 | ✅ PASS (3개: Brain-JEPA, SwiFT, NeuroMamba) |
+| 1/10 | Table 1 draft | ⏳ Pending |
+| 1/20 | Figures complete | ⏳ Pending |
 
 ### Documentation Flow
 ```
@@ -265,12 +365,53 @@ Local Mac → GitHub → Lab server (experiments)
 
 ---
 
+## Data Paths (Lab Server)
+
+```bash
+# LePetitPrince (ds003643) - 현재 사용 중
+/storage/connectome/kimbo/ds003643/
+├── derivatives/           # fMRIPrep 출력
+│   └── sub-*/func/       # MNI152 normalized .nii.gz
+└── stimuli/              # 오디오 + 단어 시간 정보
+
+# Narratives (ds002345) - 전처리 대기
+/storage/connectome/kimbo/ds002345/
+
+# Foundation Model Checkpoints
+/scratch/connectome/kimbo/Brain-JEPA/
+/scratch/connectome/kimbo/SwiFT/
+/scratch/connectome/kimbo/SwiFT_v2/  # FMamba/NeuroMamba 포함
+```
+
 ## Related Resources
 
 - [GitHub Repo](https://github.com/Transconnectome/naturalistic-brain-benchmark)
+- [OpenNeuro - LePetitPrince](https://openneuro.org/datasets/ds003643)
 - [OpenNeuro - Narratives](https://openneuro.org/datasets/ds002345)
 - [Brain-JEPA](https://github.com/Eric-LRL/Brain-JEPA)
 - [SwiFT](https://github.com/Transconnectome/SwiFT)
+
+---
+
+## Experiment Logs
+
+실험 진행 상황은 `logs/` 폴더에서 추적:
+```bash
+logs/
+├── 00-STATUS-2025-12-24.md       # 전체 상태 요약
+├── E01-ProjectStructure-DONE     # 프로젝트 구조 설정
+├── E03b-LePetitPrince-READY      # LePetitPrince 데이터셋 구현
+├── E06b-Preprocessor-DONE        # Preprocessor 인터페이스
+├── E11-TimeseriesTask-DONE       # Timeseries 태스크
+├── E16-FoundationModelWrappers   # Brain-JEPA, SwiFT 구현
+└── E17-NeuroMamba-RESEARCH       # NeuroMamba 구현
+```
+
+결과는 `results/` 폴더에 YAML로 저장:
+```bash
+results/
+└── sex_pca_ridge_20251226_*.yaml  # benchmark + model + timestamp
+```
 
 ---
 
@@ -279,3 +420,12 @@ Local Mac → GitHub → Lab server (experiments)
 - Research notes: Korean (한국어)
 - Code & READMEs: English
 - This CLAUDE.md: English
+
+---
+
+## Next Steps (Phase 2)
+
+1. **Narratives 데이터셋 추가** - fMRIPrep 전처리 후 NarrativesDataset 구현
+2. **대규모 실험** - All models × All tasks × All datasets
+3. **Pretrained checkpoints 테스트** - 실제 학습된 Foundation Model 가중치로 성능 측정
+4. **Table 1 작성** - 벤치마크 결과 정리
