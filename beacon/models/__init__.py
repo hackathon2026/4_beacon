@@ -17,3 +17,9 @@ try:
     __all__.append("SwiFTModel")
 except ImportError:
     pass
+
+try:
+    from beacon.models.foundation import NeuroMambaModel
+    __all__.append("NeuroMambaModel")
+except ImportError:
+    pass
