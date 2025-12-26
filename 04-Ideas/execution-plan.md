@@ -328,14 +328,35 @@ beacon run --task sex --model pca_ridge --dataset lepetitprince \
 
 ### Phase 2: Beta (확장 – 다중 데이터셋, Timeseries)
 
-#### E11. Timeseries Task 구현 (Surprisal)
+#### E11. Timeseries Task 구현 (Prosody/Linguistic)
 
 | 항목 | 내용 |
 |------|------|
 | Category | Task Layer |
-| Description | fMRI → surprisal 시계열 예측 |
+| Description | fMRI → prosody/linguistic 시계열 예측 |
 | Deliverable | `beacon/tasks/timeseries.py` |
 | Done 기준 | correlation metric 계산 가능 |
+
+**Le Petit Prince 데이터셋 기반 타겟:**
+
+| Target | Source | 해상도 | 설명 |
+|--------|--------|--------|------|
+| **f0** | prosody.csv | 10ms | 음성 피치 (Hz) - 청각 피질 |
+| **intensity** | prosody.csv | 10ms | 음성 강도 (dB) |
+| **logfreq** | word_information.csv | 단어별 | 단어 빈도 - 언어 처리 |
+
+**해상도 맞춤 (R07 연계):**
+```
+prosody (10ms, 555K rows)
+    ↓ TR 구간별 평균
+fMRI (TR=2s)
+```
+
+**구현 순서:**
+1. `TimeseriesTask` 클래스 구현
+2. Annotation loader (prosody.csv, word_information.csv)
+3. TR alignment 함수
+4. (선택) HRF convolution
 
 ---
 
@@ -576,6 +597,42 @@ Execution이 끝난 뒤 **또는 병렬로** 수행한다.
 | Decision | Spearman 순위 상관 > 0.7 → 일반화 성립 |
 | 목적 | 벤치마크 신뢰도 확보 |
 | Trigger | E14, E15 완료 후 |
+
+---
+
+### R07. Temporal Resolution Alignment 연구
+
+| 항목 | 내용 |
+|------|------|
+| Question | fMRI (TR=2s)와 annotation (10ms) 해상도를 어떻게 맞추는게 최적인가? |
+| Setup | 다양한 alignment 방법 비교 |
+| Methods | (1) 단순 평균/다운샘플링, (2) HRF convolution + 다운샘플링, (3) 학습 기반 alignment |
+| Decision | 가장 높은 correlation 달성하는 방법 채택 |
+| 목적 | Timeseries task 최적 전처리 확립 |
+| Trigger | E11 구현 중 |
+
+**세부 고려사항:**
+- HRF delay: ~4-6초 (2-3 TRs)
+- Annotation → TR 변환: 각 TR 구간 내 평균 or peak
+- fMRI → high-res 변환: interpolation (권장하지 않음)
+
+---
+
+### R08. ROI-based Prediction 연구
+
+| 항목 | 내용 |
+|------|------|
+| Question | Whole-brain 대신 task-relevant ROI만 사용하면 성능이 올라가는가? |
+| Setup | Whole-brain vs ROI-only 비교 |
+| ROI 후보 | Auditory cortex (prosody), Language network (surprisal), DMN (narrative) |
+| Decision | ROI-only가 whole-brain 대비 유의하게 높으면 → ROI 옵션 추가 |
+| 목적 | Task별 최적 분석 전략 제공 |
+| Trigger | E11 완료 후 |
+
+**구현 필요 항목 (E19에 연결):**
+- ROIExtractor preprocessor
+- Parcellation 지원: Schaefer (400), Harvard-Oxford, Glasser
+- CLI: `--roi auditory` 옵션
 
 ---
 
