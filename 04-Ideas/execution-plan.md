@@ -139,6 +139,22 @@
 
 ---
 
+#### ✅ E03b. LePetitPrinceDataset 구현 (완료: 2025-12-26)
+
+| 항목 | 내용 |
+|------|------|
+| Category | Data Layer |
+| Description | OpenNeuro ds003643 Le Petit Prince 로딩 |
+| Deliverable | `beacon/datasets/lepetitprince.py` |
+| Done 기준 | fMRI + 메타데이터 로딩 성공 |
+
+**구현 완료:**
+- 112 subjects (CN: 35, EN: 49, FR: 28)
+- Language filtering, run selection 지원
+- 9/9 tests passed
+
+---
+
 #### ✅ E04. BaseTask 인터페이스 정의 (완료: 2025-12-24)
 
 | 항목 | 내용 |
@@ -150,14 +166,25 @@
 
 ---
 
-#### E05. Scalar Task 1개 구현 (Sex 또는 Age)
+#### ✅ E05. ScalarTask 구현 (완료: 2025-12-26)
 
 | 항목 | 내용 |
 |------|------|
 | Category | Task Layer |
-| Description | 첫 end-to-end 테스트용 task |
+| Description | Classification (Sex) + Regression (Age) 통합 task |
 | Deliverable | `beacon/tasks/scalar.py` |
 | Done 기준 | 데이터 → 예측 → metric 계산 가능 |
+
+**구현 완료:**
+- `task_type` 자동 추론 (target name 기반)
+- `feature_method='mean'`: time average → flatten
+- Classification: accuracy, balanced_accuracy, auroc, auprc, sensitivity, specificity
+- Regression: mse, mae, correlation
+- Youden's J threshold (0.5 대신 최적값)
+
+**⚠️ 개선 필요 (E05-IMPROVE):**
+- [ ] `feature_method='pca'` 추가 (현재 ~900K features 직접 입력)
+- [ ] `feature_method='roi'` 추가 (Brain-JEPA 호환)
 
 ---
 
@@ -172,18 +199,56 @@
 
 ---
 
-#### E07. Ridge Baseline 구현
+#### E06b. Preprocessor 인터페이스 정의 (신규)
+
+| 항목 | 내용 |
+|------|------|
+| Category | Preprocessing Layer |
+| Description | 모델별 전처리 추상 클래스 (ROI, Voxel, Patch 등) |
+| Deliverable | `beacon/preprocessing/base.py` |
+| Done 기준 | Foundation Model별 전처리 확장 가능 |
+
+**전처리 유형:**
+| Model | Input Type | Preprocessing |
+|-------|------------|---------------|
+| Brain-JEPA | ROI (450) | Voxel → Schaefer400 + Tian50 |
+| SwiFT-IO | Voxel 4D | MNI normalize, resolution 맞춤 |
+| NeuroMamba | Voxel patches | Brain-only patch extraction |
+| MBBN | TBD | 확인 필요 |
+
+---
+
+#### E07. Baseline Models 구현 (진행중)
 
 | 항목 | 내용 |
 |------|------|
 | Category | Model Layer |
-| Description | scikit-learn Ridge 래핑 |
-| Deliverable | `beacon/models/ridge.py` |
+| Description | 전통적 ML baseline 래핑 |
+| Deliverable | `beacon/models/baselines/` |
 | Done 기준 | Scalar task에서 학습/예측 가능 |
+
+**Baseline 목록:**
+| Model | Description | Library | Status |
+|-------|-------------|---------|--------|
+| Ridge | Linear regression + L2 | sklearn.RidgeCV | ✅ 완료 (2025-12-26) |
+| PCA + Ridge | Dimensionality reduction + Ridge | sklearn | ✅ 완료 (2025-12-26) |
+| PCA + SVR | Dimensionality reduction + SVM regression | sklearn | ⬜ 대기 |
+| LSTM | Sequence baseline (Timeseries용) | torch.nn | ⬜ 대기 |
+
+**✅ Ridge 구현 완료:**
+- `RidgeClassifier` + `RidgeCV` 자동 선택
+- `alpha='auto'`: 내부 CV로 최적 alpha 탐색
+- `StandardScaler` 적용
+- `predict_proba()`: sigmoid(decision_function)
+
+**✅ PCA+Ridge 구현 완료:**
+- `n_components='auto'`: min(n_samples-1, n_features, 500)
+- PCA는 training data에서만 fit (data leakage 방지)
+- StandardScaler → PCA → RidgeCV 파이프라인
 
 ---
 
-#### E08. Evaluation Engine (기본)
+#### ✅ E08. Evaluation Engine (완료: 2025-12-26)
 
 | 항목 | 내용 |
 |------|------|
@@ -192,9 +257,24 @@
 | Deliverable | `beacon/evaluation/engine.py` |
 | Done 기준 | fold별 결과 반환 |
 
+**구현 완료:**
+- `EvaluationEngine`: 5-Fold Stratified CV (기본)
+  - Classification: label 기준 stratify
+  - Regression: quantile binning → stratify
+- `CVResult`: fold별 결과 + mean/std 자동 계산
+- `run_benchmark()`: 다중 모델 벤치마크 지원
+
+**테스트 결과 (Sex Classification):**
+- balanced_accuracy: 0.8651 +/- 0.0353
+- auroc: 0.8651 +/- 0.0469
+
+**⚠️ 추후 개선 (필요시):**
+- [ ] 8:1:1 hold-out 옵션
+- [ ] Leave-one-subject-out CV
+
 ---
 
-#### E09. CLI 실행 (beacon run)
+#### ✅ E09. CLI 실행 (완료: 2025-12-26)
 
 | 항목 | 내용 |
 |------|------|
@@ -203,9 +283,15 @@
 | Deliverable | `beacon/cli.py` |
 | Done 기준 | 터미널에서 한 줄 실행 성공 |
 
+**사용법:**
+```bash
+beacon run --task sex --model pca_ridge --dataset lepetitprince \
+    --data-dir /path/to/data --language EN --n-folds 3
+```
+
 ---
 
-#### E10. eval.yaml 결과 저장
+#### ✅ E10. eval.yaml 결과 저장 (완료: 2025-12-26)
 
 | 항목 | 내용 |
 |------|------|
@@ -214,17 +300,25 @@
 | Deliverable | `beacon/evaluation/results.py` |
 | Done 기준 | eval.yaml 파일 생성 |
 
+**출력 예시:** `results/sex_pca_ridge_20251226_091728.yaml`
+
 ---
 
-#### ✅ Alpha 완료 기준 (아주 중요)
+#### ✅ Alpha 완료 기준 (달성: 2025-12-26)
 
 터미널에서:
 
 ```bash
-beacon run --benchmark BM-SEX --model ridge --dataset narratives
+beacon run --task sex --model pca_ridge --dataset lepetitprince \
+    --data-dir /storage/connectome/kimbo/ds003643 --language EN
+# → results/sex_pca_ridge_20251226_091728.yaml 생성!
 ```
 
-**이 명령이 에러 없이 끝나고 `eval.yaml`이 생기면 Alpha 성공.**
+**✅ Alpha 성공! eval.yaml이 생성되었고, 파이프라인 E2E 검증 완료.**
+
+**Sex Classification 결과:**
+- balanced_accuracy: 0.8651 +/- 0.0353
+- auroc: 0.8651 +/- 0.0469
 
 ---
 
@@ -285,14 +379,24 @@ beacon run --benchmark BM-SEX --model ridge --dataset narratives
 
 ---
 
-#### E16. Foundation Model Wrapper 1개
+#### E16. Foundation Model Wrappers
 
 | 항목 | 내용 |
 |------|------|
 | Category | Model Layer |
-| Description | Brain-JEPA 또는 SwiFT 래핑 |
-| Deliverable | `beacon/models/wrappers/brain_jepa.py` |
-| Done 기준 | pretrained weights 로딩 + 예측 가능 |
+| Description | 4개 Foundation Model 래핑 |
+| Deliverable | `beacon/models/foundation/` |
+| Done 기준 | pretrained weights 로딩 + 통일된 인터페이스로 예측 가능 |
+
+**Foundation Model 목록:**
+| Model | Input | Pre-training | Source |
+|-------|-------|--------------|--------|
+| Brain-JEPA | ROI (450) | JEPA | GitHub 공개 |
+| SwiFT-IO | Voxel 4D | Contrastive + MIM | 연구실 코드 |
+| NeuroMamba | Voxel patches | Autoregressive | 연구실 코드 |
+| MBBN | TBD | TBD | 확인 필요 |
+
+> Beta에서 최소 1개, v1.0에서 전체 구현
 
 ---
 
@@ -329,14 +433,22 @@ beacon run --benchmark BM-SEX --model ridge --dataset narratives
 
 ---
 
-#### E19. 추가 Foundation Model Wrappers
+#### E19. Foundation Model 전처리 구현
 
 | 항목 | 내용 |
 |------|------|
-| Category | Model Layer |
-| Description | SwiFT, NeuroMamba 래핑 |
-| Deliverable | `beacon/models/wrappers/swift.py`, `neuromamba.py` |
-| Done 기준 | 3개 FM 모두 동일 인터페이스로 실행 가능 |
+| Category | Preprocessing Layer |
+| Description | 각 FM에 맞는 전처리 구현 |
+| Deliverable | `beacon/preprocessing/` 하위 모듈 |
+| Done 기준 | 4개 FM 모두 동일 데이터에서 실행 가능 |
+
+**전처리 구현:**
+| Preprocessor | Target Model | Implementation |
+|--------------|--------------|----------------|
+| ROIExtractor | Brain-JEPA | Schaefer400 + Tian50 parcellation |
+| VoxelNormalizer | SwiFT-IO | MNI space, resolution 맞춤 |
+| PatchExtractor | NeuroMamba | Brain-only 4D patches |
+| MBBNPreprocessor | MBBN | TBD |
 
 ---
 
@@ -525,9 +637,17 @@ Execution이 끝난 뒤 **또는 병렬로** 수행한다.
 
 | Phase | Tasks | 핵심 산출물 |
 |-------|-------|-------------|
-| Alpha | E01-E10 | CLI 동작 + eval.yaml 생성 |
-| Beta | E11-E17 | 3 datasets + Timeseries + 비교 리포트 |
-| v1.0 | E18-E22 | Full suite + Capability Report + 논문 준비 |
+| Alpha | E01-E10 (E06b 포함) | CLI 동작 + eval.yaml 생성 + Preprocessor 인터페이스 |
+| Beta | E11-E17 | 3 datasets + Timeseries + FM 1개 + 비교 리포트 |
+| v1.0 | E18-E22 (E19 전처리 포함) | Full suite + 4 FM + Capability Report + 논문 준비 |
+
+### Model 요약
+
+| 구분 | Models | 구현 시점 |
+|------|--------|----------|
+| **Baselines** | Ridge, PCA+Ridge, PCA+SVR, LSTM | Alpha (E07) |
+| **Foundation** | Brain-JEPA, SwiFT-IO, NeuroMamba, MBBN | Beta~v1.0 (E16) |
+| **전처리** | ROI, Voxel, Patch extractors | Alpha 인터페이스, v1.0 구현 (E06b, E19) |
 
 ### Research Lane 요약
 

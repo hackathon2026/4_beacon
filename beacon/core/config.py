@@ -1,7 +1,7 @@
 """Configuration management for BEACON."""
 
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Union
 import yaml
 
 
@@ -17,7 +17,7 @@ class Config:
         return cls._instance
 
     @classmethod
-    def load(cls, config_path: Path | str) -> "Config":
+    def load(cls, config_path: Union[Path, str]) -> "Config":
         """Load configuration from YAML file."""
         config_path = Path(config_path)
         if not config_path.exists():

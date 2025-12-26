@@ -1,9 +1,13 @@
 """Evaluation metrics for BEACON."""
 
-from typing import Optional
+from typing import Dict, Optional, Tuple
 
 import numpy as np
 
+
+# =============================================================================
+# Classification Metrics
+# =============================================================================
 
 def accuracy(y_true: np.ndarray, y_pred: np.ndarray) -> float:
     """Calculate classification accuracy."""
@@ -34,9 +38,138 @@ def auroc(y_true: np.ndarray, y_score: np.ndarray) -> float:
         raise ImportError("scikit-learn required for AUROC calculation")
 
 
+def auprc(y_true: np.ndarray, y_score: np.ndarray) -> float:
+    """Calculate Area Under Precision-Recall Curve.
+
+    More robust than AUROC for imbalanced datasets.
+
+    Args:
+        y_true: Binary ground truth labels (0 or 1)
+        y_score: Predicted probabilities for positive class
+
+    Returns:
+        AUPRC score
+    """
+    try:
+        from sklearn.metrics import average_precision_score
+
+        return float(average_precision_score(y_true, y_score))
+    except ImportError:
+        raise ImportError("scikit-learn required for AUPRC calculation")
+
+
+def sensitivity(y_true: np.ndarray, y_pred: np.ndarray) -> float:
+    """Calculate sensitivity (True Positive Rate / Recall).
+
+    sensitivity = TP / (TP + FN)
+    """
+    y_true = np.asarray(y_true).flatten()
+    y_pred = np.asarray(y_pred).flatten()
+
+    tp = np.sum((y_true == 1) & (y_pred == 1))
+    fn = np.sum((y_true == 1) & (y_pred == 0))
+
+    if tp + fn == 0:
+        return 0.0
+    return float(tp / (tp + fn))
+
+
+def specificity(y_true: np.ndarray, y_pred: np.ndarray) -> float:
+    """Calculate specificity (True Negative Rate).
+
+    specificity = TN / (TN + FP)
+    """
+    y_true = np.asarray(y_true).flatten()
+    y_pred = np.asarray(y_pred).flatten()
+
+    tn = np.sum((y_true == 0) & (y_pred == 0))
+    fp = np.sum((y_true == 0) & (y_pred == 1))
+
+    if tn + fp == 0:
+        return 0.0
+    return float(tn / (tn + fp))
+
+
+def find_optimal_threshold(y_true: np.ndarray, y_score: np.ndarray) -> float:
+    """Find optimal classification threshold using Youden's J statistic.
+
+    Youden's J = sensitivity + specificity - 1
+    Finds the threshold that maximizes this value on the ROC curve.
+
+    Args:
+        y_true: Binary ground truth labels (0 or 1)
+        y_score: Predicted probabilities for positive class
+
+    Returns:
+        Optimal threshold value
+    """
+    try:
+        from sklearn.metrics import roc_curve
+    except ImportError:
+        raise ImportError("scikit-learn required for threshold optimization")
+
+    y_true = np.asarray(y_true).flatten()
+    y_score = np.asarray(y_score).flatten()
+
+    fpr, tpr, thresholds = roc_curve(y_true, y_score)
+
+    # Youden's J statistic: J = sensitivity + specificity - 1 = TPR - FPR
+    j_scores = tpr - fpr
+    optimal_idx = np.argmax(j_scores)
+
+    return float(thresholds[optimal_idx])
+
+
+def classification_metrics(
+    y_true: np.ndarray,
+    y_score: np.ndarray,
+    threshold: Optional[float] = None
+) -> Dict[str, float]:
+    """Calculate all classification metrics at once.
+
+    Uses Youden's J statistic to find optimal threshold if not provided.
+
+    Args:
+        y_true: Binary ground truth labels (0 or 1)
+        y_score: Predicted probabilities for positive class
+        threshold: Classification threshold (default: optimal via Youden's J)
+
+    Returns:
+        Dictionary with all classification metrics
+    """
+    y_true = np.asarray(y_true).flatten()
+    y_score = np.asarray(y_score).flatten()
+
+    # Find optimal threshold if not provided
+    if threshold is None:
+        threshold = find_optimal_threshold(y_true, y_score)
+
+    # Apply threshold to get predictions
+    y_pred = (y_score >= threshold).astype(int)
+
+    return {
+        'accuracy': accuracy(y_true, y_pred),
+        'balanced_accuracy': balanced_accuracy(y_true, y_pred),
+        'auroc': auroc(y_true, y_score),
+        'auprc': auprc(y_true, y_score),
+        'sensitivity': sensitivity(y_true, y_pred),
+        'specificity': specificity(y_true, y_pred),
+        'optimal_threshold': threshold,
+    }
+
+
+# =============================================================================
+# Regression Metrics
+# =============================================================================
+
 def mse(y_true: np.ndarray, y_pred: np.ndarray) -> float:
     """Calculate Mean Squared Error."""
     return float(np.mean((y_true - y_pred) ** 2))
+
+
+def mae(y_true: np.ndarray, y_pred: np.ndarray) -> float:
+    """Calculate Mean Absolute Error."""
+    return float(np.mean(np.abs(y_true - y_pred)))
 
 
 def correlation(y_true: np.ndarray, y_pred: np.ndarray) -> float:
@@ -45,6 +178,27 @@ def correlation(y_true: np.ndarray, y_pred: np.ndarray) -> float:
         return 0.0
     return float(np.corrcoef(y_true.flatten(), y_pred.flatten())[0, 1])
 
+
+def regression_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, float]:
+    """Calculate all regression metrics at once.
+
+    Args:
+        y_true: Ground truth values
+        y_pred: Predicted values
+
+    Returns:
+        Dictionary with all regression metrics
+    """
+    return {
+        'mse': mse(y_true, y_pred),
+        'mae': mae(y_true, y_pred),
+        'correlation': correlation(y_true, y_pred),
+    }
+
+
+# =============================================================================
+# Sparse/Timeseries Metrics
+# =============================================================================
 
 def non_zero_mse(
     y_true: np.ndarray, y_pred: np.ndarray, threshold: float = 1e-6

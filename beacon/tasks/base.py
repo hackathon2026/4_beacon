@@ -1,7 +1,12 @@
 """Base task interface for BEACON."""
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Literal, Tuple
+from typing import Any, Dict, Tuple
+
+try:
+    from typing import Literal
+except ImportError:
+    from typing_extensions import Literal
 
 import numpy as np
 

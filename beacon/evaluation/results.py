@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 import yaml
 
@@ -35,7 +35,7 @@ class EvalResult:
         # Remove None values
         return {k: v for k, v in result.items() if v is not None}
 
-    def to_yaml(self, path: Path | str) -> None:
+    def to_yaml(self, path: Union[Path, str]) -> None:
         """Save to YAML file."""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -44,7 +44,7 @@ class EvalResult:
             yaml.dump(self.to_dict(), f, default_flow_style=False, sort_keys=False)
 
     @classmethod
-    def from_yaml(cls, path: Path | str) -> "EvalResult":
+    def from_yaml(cls, path: Union[Path, str]) -> "EvalResult":
         """Load from YAML file."""
         path = Path(path)
         with open(path, "r") as f:

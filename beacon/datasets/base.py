@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
@@ -16,7 +16,7 @@ class BaseDataset(ABC):
 
     def __init__(
         self,
-        data_dir: Path | str,
+        data_dir: Union[Path, str],
         subjects: Optional[List[str]] = None,
         **kwargs,
     ):

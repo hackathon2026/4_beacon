@@ -1,8 +1,16 @@
-"""Command-line interface for BEACON."""
+"""Command-line interface for BEACON.
+
+Usage:
+    beacon run --task sex --model ridge --dataset lepetitprince --data-dir /path/to/data
+    beacon run --task age --model pca_ridge --dataset lepetitprince --language EN
+    beacon list datasets
+    beacon list models
+"""
 
 import argparse
 import sys
 from pathlib import Path
+from datetime import datetime
 
 from beacon import __version__
 
@@ -10,36 +18,44 @@ from beacon import __version__
 def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
-        prog="beacon",
-        description="BEACON: Benchmark for Ecological Assessment of Cognitive/Neural function",
+        prog='beacon',
+        description='BEACON: Benchmark for Ecological Assessment of Cognitive/Neural Function',
     )
     parser.add_argument(
-        "--version", action="version", version=f"beacon {__version__}"
+        '--version', action='version', version=f'beacon {__version__}'
     )
 
-    subparsers = parser.add_subparsers(dest="command", help="Available commands")
+    subparsers = parser.add_subparsers(dest='command', help='Available commands')
 
-    # run command
-    run_parser = subparsers.add_parser("run", help="Run a benchmark")
-    run_parser.add_argument(
-        "--benchmark", "-b", required=True, help="Benchmark ID (e.g., BM-SEX)"
-    )
-    run_parser.add_argument(
-        "--model", "-m", required=True, help="Model ID (e.g., ridge)"
-    )
-    run_parser.add_argument(
-        "--dataset", "-d", required=True, help="Dataset ID (e.g., narratives)"
-    )
-    run_parser.add_argument(
-        "--output", "-o", default="./results", help="Output directory"
-    )
+    # Run command
+    run_parser = subparsers.add_parser('run', help='Run a benchmark')
+    run_parser.add_argument('--task', '-t', required=True, choices=['sex', 'age'],
+                           help='Task to run (sex=classification, age=regression)')
+    run_parser.add_argument('--model', '-m', required=True, choices=['ridge', 'pca_ridge'],
+                           help='Model to use')
+    run_parser.add_argument('--dataset', '-d', required=True, choices=['lepetitprince'],
+                           help='Dataset to use')
+    run_parser.add_argument('--data-dir', required=True, type=str,
+                           help='Path to dataset directory')
+    run_parser.add_argument('--language', type=str, default=None,
+                           help='Language filter (CN, EN, FR)')
+    run_parser.add_argument('--n-folds', type=int, default=5,
+                           help='Number of CV folds (default: 5)')
+    run_parser.add_argument('--n-components', type=int, default=100,
+                           help='PCA components for pca_ridge (default: 100)')
+    run_parser.add_argument('--output', '-o', type=str, default=None,
+                           help='Output path for eval.yaml (default: results/)')
+    run_parser.add_argument('--experiment-id', type=str, default=None,
+                           help='Experiment ID (default: auto-generated)')
+    run_parser.add_argument('--quiet', '-q', action='store_true',
+                           help='Suppress verbose output')
 
-    # list command
-    list_parser = subparsers.add_parser("list", help="List available components")
+    # List command
+    list_parser = subparsers.add_parser('list', help='List available components')
     list_parser.add_argument(
-        "component",
-        choices=["datasets", "benchmarks", "models"],
-        help="Component type to list",
+        'component',
+        choices=['datasets', 'tasks', 'models'],
+        help='Component type to list',
     )
 
     args = parser.parse_args()
@@ -48,22 +64,166 @@ def main():
         parser.print_help()
         return 0
 
-    if args.command == "run":
-        print(f"[BEACON] Running benchmark: {args.benchmark}")
-        print(f"  Model: {args.model}")
-        print(f"  Dataset: {args.dataset}")
-        print(f"  Output: {args.output}")
-        print("\n[TODO] Benchmark execution not yet implemented")
-        print("[INFO] This is Alpha milestone - E01 complete!")
-        return 0
+    if args.command == 'run':
+        return run_benchmark(args)
 
-    if args.command == "list":
-        print(f"[BEACON] Listing {args.component}...")
-        print("[TODO] Registry not yet populated")
-        return 0
+    if args.command == 'list':
+        return list_components(args)
 
     return 0
 
 
-if __name__ == "__main__":
+def run_benchmark(args):
+    """Execute benchmark run command."""
+    # Import here to avoid slow startup
+    from beacon.datasets import LePetitPrinceDataset
+    from beacon.tasks import ScalarTask
+    from beacon.models import RidgeBaseline, PCARidgeBaseline
+    from beacon.evaluation import EvaluationEngine, EvalResult
+
+    verbose = not args.quiet
+
+    if verbose:
+        print("="*60)
+        print("BEACON Benchmark Runner")
+        print("="*60)
+
+    # 1. Load dataset
+    if verbose:
+        print(f"\n[1/4] Loading dataset: {args.dataset}")
+
+    if args.dataset == 'lepetitprince':
+        dataset = LePetitPrinceDataset(
+            data_dir=args.data_dir,
+            language=args.language,
+        )
+    else:
+        print(f"Error: Unknown dataset '{args.dataset}'")
+        return 1
+
+    if verbose:
+        print(f"  Loaded {len(dataset)} subjects")
+
+    # 2. Create task
+    if verbose:
+        print(f"\n[2/4] Creating task: {args.task}")
+
+    task_type = 'classification' if args.task == 'sex' else 'regression'
+    task = ScalarTask(
+        dataset=dataset,
+        target=args.task,
+        task_type=task_type,
+    )
+
+    if verbose:
+        print(f"  Task: {task.task_name}")
+        print(f"  Type: {task_type}")
+
+    # 3. Create model
+    if verbose:
+        print(f"\n[3/4] Creating model: {args.model}")
+
+    if args.model == 'ridge':
+        model = RidgeBaseline(task_type=task_type)
+    elif args.model == 'pca_ridge':
+        model = PCARidgeBaseline(
+            task_type=task_type,
+            n_components=args.n_components,
+        )
+    else:
+        print(f"Error: Unknown model '{args.model}'")
+        return 1
+
+    if verbose:
+        print(f"  Model: {model.model_name}")
+
+    # 4. Run evaluation
+    if verbose:
+        print(f"\n[4/4] Running {args.n_folds}-fold CV...")
+
+    engine = EvaluationEngine(n_folds=args.n_folds)
+    cv_result = engine.run_cv(task, model, verbose=verbose)
+
+    # Generate experiment ID
+    if args.experiment_id:
+        exp_id = args.experiment_id
+    else:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        exp_id = f"{args.task}_{args.model}_{timestamp}"
+
+    # Create EvalResult
+    result = EvalResult(
+        experiment_id=exp_id,
+        benchmark_id=task.task_name,
+        model_id=model.model_name,
+        metrics=cv_result.mean_metrics,
+        dataset_id=args.dataset,
+        cv_results=cv_result.summary(),
+        metadata={
+            'n_folds': args.n_folds,
+            'language': args.language,
+            'model_params': model.get_params(),
+        },
+    )
+
+    # Save results
+    if args.output:
+        output_path = Path(args.output)
+    else:
+        output_dir = Path('results')
+        output_dir.mkdir(exist_ok=True)
+        output_path = output_dir / f"{exp_id}.yaml"
+
+    result.to_yaml(output_path)
+
+    if verbose:
+        print(f"\n{'='*60}")
+        print("RESULTS")
+        print("="*60)
+        print(result)
+        print(f"\nSaved to: {output_path}")
+
+    return 0
+
+
+def list_components(args):
+    """List available components."""
+    from beacon.core.registry import Registry
+
+    component = args.component
+
+    if component == 'datasets':
+        print("\nAvailable Datasets:")
+        print("-" * 40)
+        datasets = Registry.list_datasets()
+        if datasets:
+            for name in datasets:
+                print(f"  - {name}")
+        else:
+            print("  (none registered)")
+
+    elif component == 'tasks':
+        print("\nAvailable Tasks:")
+        print("-" * 40)
+        tasks = Registry.list_tasks()
+        if tasks:
+            for name in tasks:
+                print(f"  - {name}")
+        else:
+            print("  (none registered)")
+
+    elif component == 'models':
+        print("\nAvailable Models:")
+        print("-" * 40)
+        models = Registry.list_models()
+        if models:
+            for name in models:
+                print(f"  - {name}")
+        else:
+            print("  (none registered)")
+
+    return 0
+
+
+if __name__ == '__main__':
     sys.exit(main())

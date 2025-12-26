@@ -2,23 +2,130 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Build & Development Commands
+
+```bash
+# Install (development mode)
+pip install -e .                    # Basic install
+pip install -e ".[dev]"             # With dev tools (pytest, black, ruff, mypy)
+pip install -e ".[deep]"            # With deep learning (torch, nibabel, nilearn)
+pip install -e ".[all]"             # Everything
+
+# Run tests
+pytest                              # All tests
+pytest tests/test_imports.py        # Single test file
+pytest -v --tb=short                # Verbose with short tracebacks
+
+# Code formatting
+black beacon/ tests/
+ruff check beacon/ tests/
+
+# CLI usage
+beacon --version
+beacon run --benchmark BM-SEX --model ridge --dataset narratives
+beacon list datasets
+```
+
+## Code Architecture
+
+```
+beacon/
+├── core/
+│   ├── config.py      # YAML config loading
+│   └── registry.py    # Central registry for datasets/tasks/models
+├── datasets/
+│   └── base.py        # BaseDataset ABC - implement __len__, __getitem__, get_subjects()
+├── tasks/
+│   └── base.py        # BaseTask ABC - implement prepare_data(), evaluate()
+├── models/
+│   └── base.py        # BaseModel ABC - implement fit(), predict()
+├── evaluation/
+│   ├── metrics.py     # accuracy, correlation, mse, non_zero_mse, peak_f1
+│   └── results.py     # EvalResult dataclass
+└── cli.py             # Entry point: `beacon run/list`
+
+configs/
+├── benchmarks/        # Benchmark definitions (e.g., BM-SEX.yaml)
+└── datasets/          # Dataset configs (e.g., narratives.yaml)
+```
+
+### Registry Pattern
+
+All components register via decorators:
+```python
+from beacon.core.registry import Registry
+
+@Registry.register_dataset("narratives")
+class NarrativesDataset(BaseDataset): ...
+
+@Registry.register_task("sex_classification")
+class SexClassificationTask(BaseTask): ...
+
+@Registry.register_model("ridge")
+class RidgeModel(BaseModel): ...
+```
+
+### 2-Axis Task Taxonomy
+
+Tasks are defined by two dimensions:
+- **Output Type**: `scalar` → `timeseries` → `event` (increasing difficulty)
+- **Target Complexity**: `demographic` → `perceptual` → `semantic` → `affective` → `narrative`
+
+### Sparsity-Aware Metrics
+
+For zero-inflated neural data (e.g., sparse emotion ratings):
+- `non_zero_mse()` - MSE on non-zero targets only
+- `peak_f1()` - F1 score for temporal peak detection with tolerance
+
+### Data Flow
+
+```
+Dataset → Preprocessor → Model → Task → Metrics → eval.yaml
+(원본 로딩)  (모델별 변환)  (예측)   (X,y 준비)  (평가)    (결과 저장)
+```
+
+### Component Responsibilities
+
+| Component | 역할 | 예시 |
+|-----------|------|------|
+| **Dataset** | 원본 fMRI + 메타데이터 로딩 | `LePetitPrinceDataset` |
+| **Preprocessor** | 모델 입력 형태로 변환 | Voxel → ROI (Brain-JEPA용) |
+| **Model** | 예측 수행 | Ridge, Brain-JEPA |
+| **Task** | X, y 쌍 준비 + metric 정의 | SexClassificationTask |
+| **Metrics** | 성능 계산 | accuracy, correlation |
+
+**핵심 원칙**: Dataset은 원본만 반환, 전처리는 Preprocessor에서
+
+### Models
+
+**Baselines** (Alpha):
+| Model | Description |
+|-------|-------------|
+| Ridge | Linear + L2 regularization |
+| PCA + Ridge | Dimensionality reduction + Ridge |
+| PCA + SVR | Dimensionality reduction + SVM |
+| LSTM | Sequence baseline (Timeseries용) |
+
+**Foundation Models** (Beta~v1.0):
+| Model | Input Type | Source |
+|-------|------------|--------|
+| Brain-JEPA | ROI (450) | GitHub |
+| SwiFT-IO | Voxel 4D | 연구실 |
+| NeuroMamba | Voxel patches | 연구실 |
+| MBBN | TBD | 확인 필요 |
+
+---
+
 ## Project Overview
 
 **BEACON** (Benchmark for Ecological Assessment of Cognitive/Neural function) - A standardized benchmark for evaluating Brain Foundation Models on ecologically valid neural data.
 
 **Package**: `beacon` (pip install beacon-benchmark)
 **Current Phase**: 1 (Backbone) - Dataset loaders, Task implementations, Model wrappers
-**Start Date**: 2024-12-10
-**Target**: ICML 2026 (Deadline: 2026-01-28), arXiv by 2025-01-31
 **PRD**: `04-Ideas/prd.md`
 
 ### Core Research Question
 How well do brain foundation models capture temporal dynamics in naturalistic stimuli (speech, movies)?
-
-### Key Differentiator
-- **2-axis Task Taxonomy** (Output Type × Target Complexity)
-- **Multi-dataset benchmark** (5 datasets covering different cognitive levels)
-- **Sparsity-aware metrics** for zero-inflated neural data
 
 ---
 
@@ -64,29 +171,6 @@ Phase 3 (1/21~28): 논문화 → arXiv submission
 5. **`04-Ideas/dataset-mapping.md`** - 30+ datasets surveyed, ICML 5-dataset selection
 6. **`04-Ideas/platform-mvp-5day-plan.md`** - 5-day MVP implementation plan
 
-### Task Taxonomy (2-Axis System)
-
-**Axis 1: Output Type** (difficulty)
-```
-Scalar → Timeseries → Event
-(easy)    (medium)     (hard)
-```
-
-**Axis 2: Target Complexity** (cognitive level)
-```
-Demographic → Perceptual → Semantic → Affective → Narrative
-(trait)        (low)        (mid)      (high)      (highest)
-```
-
-**Core Tasks**:
-| Task | Output | Target | Dataset |
-|------|--------|--------|---------|
-| Age/Sex | Scalar | Demographic | All |
-| Story ID | Scalar | Semantic | Narratives |
-| Surprisal | Timeseries | Semantic | Narratives |
-| Emotion tracking | Timeseries | Affective | Emo-FiLM, Sherlock |
-| Event boundary | Event | Narrative | Sherlock |
-
 ---
 
 ## Datasets (ICML 5-Dataset Plan)
@@ -124,19 +208,11 @@ Demographic → Perceptual → Semantic → Affective → Narrative
 | Tier 2 | Perceiver-IO | Universal decoder |
 | Tier 3 | Ridge, PCA+SVR, LSTM | Baselines |
 
-### Hypothesis: Model × Task Fit
-
-| Task Type | Favored Model | Reason |
-|-----------|--------------|--------|
-| Scalar | Ridge, PCA+SVR | Global pooling |
-| Timeseries | LSTM, Transformer | Sequential modeling |
-| Event (sparse) | Brain-JEPA?, SwiFT? | Attention mechanism |
-
 ---
 
 ## Critical Technical Notes
 
-### Temporal Alignment (Level 4 Tasks)
+### Temporal Alignment (Timeseries Tasks)
 ```python
 # Convert Gentle timestamps to fMRI TRs
 word_time_scan = word_time_audio + stimulus_onset  # from events.tsv
@@ -152,11 +228,6 @@ fmri_response = fmri_data[TR_index + 4]
 normalized_perf = model_correlation / dataset_isc
 # Narratives EAC ISC ≈ 0.55 (left), 0.49 (right)
 ```
-
-### Sparsity-Aware Metrics (from Emotion-Decoding project)
-- **Non-zero MSE**: Performance on events only
-- **Peak F1**: Temporal precision (tolerance-based)
-- **Variance ratio**: Detect flat predictions
 
 ---
 

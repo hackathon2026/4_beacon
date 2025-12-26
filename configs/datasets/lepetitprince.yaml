@@ -1,0 +1,46 @@
+# Le Petit Prince Dataset Configuration
+# OpenNeuro ds003643
+
+dataset_id: DS-LPP
+name: "Le Petit Prince"
+description: "Multilingual naturalistic fMRI corpus - audio story listening"
+
+# Data location
+data_dir: "/storage/connectome/kimbo/ds003643"
+openneuro_id: "ds003643"
+
+# Acquisition parameters
+modality: fmri
+paradigm: naturalistic
+tr: 2.0
+space: "MNIColin27"
+voxel_size: [2.0, 2.0, 2.0]
+
+# Subject information
+n_subjects: 112
+languages:
+  - CN  # Chinese: 37 subjects
+  - EN  # English: 49 subjects
+  - FR  # French: 26 subjects
+
+# Available metadata
+metadata_fields:
+  - age
+  - sex
+  - correct_quiz_questions
+  - total_quiz_questions
+
+# Run information
+runs_per_subject: 9  # run-04 to run-12
+
+# Compatible tasks
+compatible_tasks:
+  - sex_classification
+  - age_regression
+  - language_classification
+
+# Notes
+notes: |
+  - Preprocessed data in derivatives/ folder
+  - Each subject listened to Le Petit Prince in their native language
+  - Quiz scores available for comprehension assessment
