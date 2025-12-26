@@ -199,22 +199,26 @@
 
 ---
 
-#### E06b. Preprocessor 인터페이스 정의 (신규)
+#### ✅ E06b. Preprocessor 인터페이스 정의 (완료: 2025-12-26)
 
 | 항목 | 내용 |
 |------|------|
 | Category | Preprocessing Layer |
-| Description | 모델별 전처리 추상 클래스 (ROI, Voxel, Patch 등) |
-| Deliverable | `beacon/preprocessing/base.py` |
-| Done 기준 | Foundation Model별 전처리 확장 가능 |
+| Description | 전처리 추상 클래스 + SpatialSmoother |
+| Deliverable | `beacon/preprocessing/` |
+| Done 기준 | CLI `--smoothing` 옵션 동작 |
 
-**전처리 유형:**
-| Model | Input Type | Preprocessing |
-|-------|------------|---------------|
-| Brain-JEPA | ROI (450) | Voxel → Schaefer400 + Tian50 |
-| SwiFT-IO | Voxel 4D | MNI normalize, resolution 맞춤 |
-| NeuroMamba | Voxel patches | Brain-only patch extraction |
-| MBBN | TBD | 확인 필요 |
+**구현 완료:**
+- `BasePreprocessor`: 추상 클래스
+- `SpatialSmoother`: Gaussian FWHM smoothing
+- CLI: `--smoothing 6.0` 옵션
+
+**추후 확장 (Beta):**
+| Model | Preprocessor | Status |
+|-------|-------------|--------|
+| Brain-JEPA | ROIExtractor | ⬜ |
+| SwiFT-IO | VoxelNormalizer | ⬜ |
+| NeuroMamba | PatchExtractor | ⬜ |
 
 ---
 
