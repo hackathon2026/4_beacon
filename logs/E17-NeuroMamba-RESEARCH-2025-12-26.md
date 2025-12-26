@@ -243,4 +243,35 @@ mamba-ssm이 설치되지 않은 환경에서는 fallback encoder 사용:
 
 ---
 
+## 9. Summary
+
+### 완료된 작업
+
+| 작업 | 상태 | 비고 |
+|------|------|------|
+| FMamba 구조 분석 | ✅ 완료 | Section 2-4 참조 |
+| Input/Output 분석 | ✅ 완료 | SwiFT와 동일 형식 확인 |
+| NeuroMambaModel Wrapper | ✅ 완료 | `beacon/models/foundation/neuromamba.py` |
+| mamba-ssm 의존성 처리 | ✅ 완료 | Fallback encoder 제공 |
+| Sex Classification E2E | ✅ 완료 | Balanced Acc 0.50 |
+| Age Regression E2E | ✅ 완료 | MSE 127.35, MAE 11.24 |
+| GitHub Push | ✅ 완료 | Commit `4bb8f6b` |
+
+### 남은 작업 (Future Work)
+
+| 작업 | 우선순위 | 비고 |
+|------|----------|------|
+| Pretrained checkpoint 테스트 | Medium | checkpoint 파일 필요 |
+| mamba-ssm 설치 후 실제 FMamba 테스트 | Low | CUDA 환경 필요 |
+| 더 많은 subject로 성능 테스트 | Low | 현재 6 subjects로 빠른 검증만 |
+
+### 주요 특징
+
+1. **SwiFT와 호환**: 동일한 `VoxelResampler` 사용, 동일한 입력 형식
+2. **Fallback 지원**: mamba-ssm 없이도 동작 (테스트용)
+3. **다양한 Head**: mlp, conv_mlp, mamba_head 지원
+4. **3가지 모델 크기**: fmamba_small, fmamba_base, fmamba_large
+
+---
+
 #beacon #e17 #neuromamba #fmamba #mamba #research #2025-12-26
