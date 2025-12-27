@@ -53,10 +53,14 @@ beacon/
 │   ├── baselines/
 │   │   ├── ridge.py       # RidgeModel
 │   │   └── pca_ridge.py   # PCARidgeModel
-│   └── foundation/
-│       ├── brain_jepa.py  # BrainJEPAModel (ROI input)
-│       ├── swift.py       # SwiFTModel (voxel input)
-│       └── neuromamba.py  # NeuroMambaModel (voxel input)
+│   ├── foundation/
+│   │   ├── brain_jepa.py  # BrainJEPAModel (ROI input)
+│   │   ├── swift.py       # SwiFTModel (voxel input)
+│   │   └── neuromamba.py  # NeuroMambaModel (voxel input)
+│   └── wrappers/          # Seq2Seq wrappers (Timeseries용)
+│       ├── base.py        # BaseSeq2SeqWrapper ABC
+│       ├── interpolation.py  # SimpleSeq2SeqWrapper, BilinearSeq2SeqWrapper
+│       └── cross_attention.py  # CrossAttentionDecoder (권장)
 ├── preprocessing/
 │   ├── base.py            # BasePreprocessor ABC
 │   ├── spatial.py         # SpatialSmoother (FWHM smoothing)
@@ -365,6 +369,27 @@ Local Mac → GitHub → Lab server (experiments)
 
 ---
 
+## Conda Environments (Foundation Models)
+
+**중요**: 각 Foundation Model은 다른 conda 환경에서 실행해야 함!
+
+| Model | Conda 환경 | Python 경로 | 비고 |
+|-------|-----------|-------------|------|
+| **Brain-JEPA** | `brainjepa` | `/home/connectome/kimbo/.conda/envs/brainjepa/bin/python` | flash-attn 2.5.5 필요 |
+| **SwiFT** | `swiftio` | `/home/connectome/kimbo/.conda/envs/swiftio/bin/python` | torch 2.0.1+cu117 |
+| **NeuroMamba** | `swiftio` | `/home/connectome/kimbo/.conda/envs/swiftio/bin/python` | SwiFT와 같은 환경 |
+| **Baselines** | `beacon` | `/home/connectome/kimbo/.conda/envs/beacon/bin/python` | sklearn만 필요 |
+
+```bash
+# Brain-JEPA 테스트 실행
+/home/connectome/kimbo/.conda/envs/brainjepa/bin/python scripts/test_brainjepa_seq2seq.py
+
+# SwiFT + NeuroMamba 테스트 실행
+/home/connectome/kimbo/.conda/envs/swiftio/bin/python scripts/test_swift_neuromamba_seq2seq.py
+```
+
+---
+
 ## Data Paths (Lab Server)
 
 ```bash
@@ -372,13 +397,20 @@ Local Mac → GitHub → Lab server (experiments)
 /storage/connectome/kimbo/ds003643/
 ├── derivatives/           # fMRIPrep 출력
 │   └── sub-*/func/       # MNI152 normalized .nii.gz
+├── annotation/           # prosody, word_information 등
+│   ├── EN/
+│   ├── CN/
+│   └── FR/
 └── stimuli/              # 오디오 + 단어 시간 정보
 
 # Narratives (ds002345) - 전처리 대기
 /storage/connectome/kimbo/ds002345/
 
-# Foundation Model Checkpoints
+# Foundation Model Source Code & Checkpoints
 /scratch/connectome/kimbo/Brain-JEPA/
+├── data/gradient_mapping_450.csv    # positional embedding용
+└── checkpoints/                      # (다운로드 필요)
+
 /scratch/connectome/kimbo/SwiFT/
 /scratch/connectome/kimbo/SwiFT_v2/  # FMamba/NeuroMamba 포함
 ```
@@ -404,8 +436,28 @@ logs/
 ├── E06b-Preprocessor-DONE        # Preprocessor 인터페이스
 ├── E11-TimeseriesTask-DONE       # Timeseries 태스크
 ├── E16-FoundationModelWrappers   # Brain-JEPA, SwiFT 구현
-└── E17-NeuroMamba-RESEARCH       # NeuroMamba 구현
+├── E17-NeuroMamba-RESEARCH       # NeuroMamba 구현
+└── E18-Seq2SeqWrapper-PLAN       # Seq2Seq Wrappers (Timeseries용) ← 최신
 ```
+
+### E18 Seq2Seq Wrapper (2025-12-26)
+
+Timeseries Task용 Seq2Seq Wrapper 구현 완료:
+- **문제**: Encoder output (T') ≠ Target (T) 길이 불일치
+- **해결**: Cross-Attention Decoder로 upsampling
+
+| Wrapper | 용도 | 파라미터 수 |
+|---------|------|------------|
+| `SimpleSeq2SeqWrapper` | Baseline (interpolation) | ~300K |
+| `CrossAttentionDecoder` | 권장 (cross-attention) | ~19M |
+
+**테스트 결과** (shape + gradient 검증):
+- Brain-JEPA + interpolation: ✅
+- Brain-JEPA + cross_attention: ✅
+- SwiFT + interpolation: ✅
+- SwiFT + cross_attention: ✅
+- NeuroMamba + interpolation: ✅
+- NeuroMamba + cross_attention: ✅
 
 결과는 `results/` 폴더에 YAML로 저장:
 ```bash

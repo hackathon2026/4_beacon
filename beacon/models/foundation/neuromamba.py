@@ -20,6 +20,7 @@ except ImportError:
 
 from beacon.core.registry import Registry
 from beacon.models.base import BaseModel
+from beacon.models.wrappers import get_wrapper
 
 # Try importing torch
 try:
@@ -91,7 +92,7 @@ class NeuroMambaModel(BaseModel):
     def __init__(
         self,
         checkpoint_path: Optional[str] = None,
-        task_type: Literal["classification", "regression"] = "classification",
+        task_type: Literal["classification", "regression", "timeseries"] = "classification",
         num_classes: int = 2,
         freeze_encoder: bool = True,
         model_name: str = "fmamba_base",
@@ -105,14 +106,18 @@ class NeuroMambaModel(BaseModel):
         patience: int = 10,
         device: Optional[str] = None,
         fmamba_path: Optional[str] = None,
+        # Timeseries-specific parameters
+        output_len: Optional[int] = None,
+        seq2seq_wrapper: str = "cross_attention",
         **kwargs,
     ):
         """Initialize NeuroMamba model.
 
         Args:
             checkpoint_path: Path to pretrained FMamba checkpoint (.ckpt).
-            task_type: "classification" or "regression".
+            task_type: "classification", "regression", or "timeseries".
             num_classes: Number of classes (2 for binary).
+                For timeseries, this is the number of output features per timestep.
             freeze_encoder: If True, freeze encoder weights.
             model_name: Encoder variant ("fmamba_small", "fmamba_base", "fmamba_large").
             img_size: Expected input size (D, H, W, T). Default (96, 96, 96, 20).
@@ -125,15 +130,21 @@ class NeuroMambaModel(BaseModel):
             patience: Early stopping patience.
             device: Device ("cuda", "cpu", or None for auto).
             fmamba_path: Path to FMamba source code.
+            output_len: Target sequence length for timeseries task (required if task_type="timeseries").
+            seq2seq_wrapper: Wrapper type for timeseries ("interpolation", "cross_attention").
         """
         super().__init__(**kwargs)
 
         if not TORCH_AVAILABLE:
             raise ImportError("PyTorch is required for NeuroMambaModel.")
 
+        # Validate timeseries parameters
+        if task_type == "timeseries" and output_len is None:
+            raise ValueError("output_len is required for task_type='timeseries'")
+
         self.checkpoint_path = checkpoint_path
         self.task_type = task_type
-        self.num_classes = num_classes if task_type == "classification" else 1
+        self.num_classes = num_classes if task_type == "classification" else num_classes
         self.freeze_encoder = freeze_encoder
         self._model_variant = model_name
         self.img_size = img_size
@@ -144,6 +155,10 @@ class NeuroMambaModel(BaseModel):
         self.batch_size = batch_size
         self.num_epochs = num_epochs
         self.patience = patience
+
+        # Timeseries parameters
+        self.output_len = output_len
+        self.seq2seq_wrapper = seq2seq_wrapper
 
         # Ensure sequence_length is even (divisible by patch_size[3]=2)
         if self.sequence_length % 2 != 0:
@@ -161,6 +176,7 @@ class NeuroMambaModel(BaseModel):
 
         self._encoder = None
         self._head = None
+        self._wrapper = None  # Seq2Seq wrapper for timeseries
         self._model = None
 
     def _add_fmamba_to_path(self):
@@ -340,61 +356,98 @@ class NeuroMambaModel(BaseModel):
         self._encoder = self._load_encoder()
         config = self._get_config()
         embed_dim = config["embed_dim"]
+        patch_size = config["patch_size"]
 
         if self.freeze_encoder:
             for param in self._encoder.parameters():
                 param.requires_grad = False
             print("Encoder weights frozen")
 
-        # Create head
-        num_outputs = 1 if self.num_classes == 2 else self.num_classes
+        # Create task-specific head or wrapper
+        if self.task_type == "timeseries":
+            # Create seq2seq wrapper for timeseries prediction
+            self._wrapper = get_wrapper(
+                self.seq2seq_wrapper,
+                d_model=embed_dim,
+                output_len=self.output_len,
+                num_classes=self.num_classes,
+            )
+            self._wrapper.to(self.device)
+            self._head = None
+            print(f"Created {self.seq2seq_wrapper} wrapper (params: {self._wrapper.get_num_params():,})")
+        else:
+            num_outputs = 1 if self.num_classes == 2 else self.num_classes
+            if self.head_type == "mlp":
+                self._head = nn.Sequential(
+                    nn.AdaptiveAvgPool1d(1),
+                    nn.Flatten(start_dim=1),
+                    nn.Linear(embed_dim, num_outputs),
+                )
+            elif self.head_type == "conv_mlp":
+                self._head = nn.Sequential(
+                    nn.Conv1d(embed_dim, embed_dim, kernel_size=10, stride=2, padding=1),
+                    nn.GELU(),
+                    nn.Conv1d(embed_dim, embed_dim, kernel_size=10, stride=2, padding=1),
+                    nn.GELU(),
+                    nn.AdaptiveAvgPool1d(1),
+                    nn.Flatten(start_dim=1),
+                    nn.LayerNorm(embed_dim),
+                    nn.Linear(embed_dim, num_outputs),
+                )
+            else:  # mamba_head - simplified
+                self._head = nn.Sequential(
+                    nn.AdaptiveAvgPool1d(1),
+                    nn.Flatten(start_dim=1),
+                    nn.Linear(embed_dim, num_outputs),
+                )
+            self._head.to(self.device)
 
-        if self.head_type == "mlp":
-            self._head = nn.Sequential(
-                nn.AdaptiveAvgPool1d(1),
-                nn.Flatten(start_dim=1),
-                nn.Linear(embed_dim, num_outputs),
-            )
-        elif self.head_type == "conv_mlp":
-            self._head = nn.Sequential(
-                nn.Conv1d(embed_dim, embed_dim, kernel_size=10, stride=2, padding=1),
-                nn.GELU(),
-                nn.Conv1d(embed_dim, embed_dim, kernel_size=10, stride=2, padding=1),
-                nn.GELU(),
-                nn.AdaptiveAvgPool1d(1),
-                nn.Flatten(start_dim=1),
-                nn.LayerNorm(embed_dim),
-                nn.Linear(embed_dim, num_outputs),
-            )
-        else:  # mamba_head - simplified
-            self._head = nn.Sequential(
-                nn.AdaptiveAvgPool1d(1),
-                nn.Flatten(start_dim=1),
-                nn.Linear(embed_dim, num_outputs),
-            )
-
-        self._head.to(self.device)
+        # Calculate spatial and temporal patches
+        spatial_patches = (self.img_size[0] // patch_size[0]) * \
+                          (self.img_size[1] // patch_size[1]) * \
+                          (self.img_size[2] // patch_size[2])
+        n_time_patches = self.sequence_length // patch_size[3]
 
         class FMambaWithHead(nn.Module):
-            def __init__(self, encoder, head, head_type):
+            def __init__(self, encoder, head, wrapper, task_type, head_type, spatial_patches, n_time_patches):
                 super().__init__()
                 self.encoder = encoder
                 self.head = head
+                self.wrapper = wrapper
+                self.task_type = task_type
                 self.head_type = head_type
+                self.spatial_patches = spatial_patches
+                self.n_time_patches = n_time_patches
 
             def forward(self, x):
                 features = self.encoder(x)  # (B, num_patches, embed_dim)
+                B = features.shape[0]
 
-                if self.head_type == "conv_mlp":
-                    features = features.transpose(1, 2)  # (B, embed_dim, num_patches)
-                    output = self.head(features)
+                if self.task_type == "timeseries":
+                    # Reshape: (B, spatial * temporal, D) -> (B, temporal, D)
+                    total_patches = features.shape[1]
+                    if total_patches == self.spatial_patches * self.n_time_patches:
+                        features = features.view(B, self.n_time_patches, self.spatial_patches, -1)
+                        features = features.mean(dim=2)  # (B, T', D)
+                    else:
+                        # Fallback: simple reshape
+                        features = features.view(B, self.n_time_patches, -1, features.shape[-1])
+                        features = features.mean(dim=2)
+                    output = self.wrapper(features)  # (B, T, num_classes)
                 else:
-                    features = features.transpose(1, 2)  # (B, embed_dim, num_patches)
-                    output = self.head(features)
+                    if self.head_type == "conv_mlp":
+                        features = features.transpose(1, 2)  # (B, embed_dim, num_patches)
+                        output = self.head(features)
+                    else:
+                        features = features.transpose(1, 2)  # (B, embed_dim, num_patches)
+                        output = self.head(features)
 
                 return output
 
-        self._model = FMambaWithHead(self._encoder, self._head, self.head_type)
+        self._model = FMambaWithHead(
+            self._encoder, self._head, self._wrapper,
+            self.task_type, self.head_type, spatial_patches, n_time_patches
+        )
         self._model.to(self.device)
 
         return self._model
@@ -426,29 +479,45 @@ class NeuroMambaModel(BaseModel):
         return X
 
     def fit(self, X: np.ndarray, y: np.ndarray) -> "NeuroMambaModel":
-        """Train the model."""
+        """Train the model.
+
+        Args:
+            X: Input features (N, 1, D, H, W, T) or (N, D, H, W, T)
+            y: Target values
+                - (N,) for classification/regression
+                - (N, T, C) for timeseries
+        """
         model = self._build_model()
 
         X = self._prepare_input(X)
-        y = np.asarray(y).flatten()
+        y = np.asarray(y)
 
+        # Convert to tensors based on task type
         X_tensor = torch.tensor(X, dtype=torch.float32)
         if self.task_type == "classification":
-            y_tensor = torch.tensor(y, dtype=torch.float32)
-        else:
-            y_tensor = torch.tensor(y, dtype=torch.float32).unsqueeze(1)
+            y_tensor = torch.tensor(y.flatten(), dtype=torch.float32)
+        elif self.task_type == "timeseries":
+            y_tensor = torch.tensor(y, dtype=torch.float32)  # (N, T, C)
+        else:  # regression
+            y_tensor = torch.tensor(y.flatten(), dtype=torch.float32).unsqueeze(1)
 
         dataset = TensorDataset(X_tensor, y_tensor)
         loader = DataLoader(dataset, batch_size=self.batch_size, shuffle=True, num_workers=0)
 
+        # Setup training - get trainable parameters
         if self.freeze_encoder:
-            optimizer = torch.optim.AdamW(self._head.parameters(), lr=self.learning_rate)
+            if self.task_type == "timeseries":
+                trainable_params = self._wrapper.parameters()
+            else:
+                trainable_params = self._head.parameters()
         else:
-            optimizer = torch.optim.AdamW(model.parameters(), lr=self.learning_rate)
+            trainable_params = model.parameters()
+        optimizer = torch.optim.AdamW(trainable_params, lr=self.learning_rate)
 
+        # Loss function
         if self.task_type == "classification":
             criterion = nn.BCEWithLogitsLoss()
-        else:
+        else:  # regression or timeseries
             criterion = nn.MSELoss()
 
         best_loss = float("inf")
@@ -492,7 +561,13 @@ class NeuroMambaModel(BaseModel):
         return self
 
     def predict(self, X: np.ndarray) -> np.ndarray:
-        """Generate predictions."""
+        """Generate predictions.
+
+        Returns:
+            - (N,) for classification (class labels)
+            - (N,) for regression (continuous values)
+            - (N, T, C) for timeseries
+        """
         if not self._is_fitted:
             raise RuntimeError("Model must be fitted before prediction")
 
@@ -514,7 +589,9 @@ class NeuroMambaModel(BaseModel):
                 if self.task_type == "classification":
                     probs = torch.sigmoid(outputs.squeeze())
                     preds = (probs > 0.5).long()
-                else:
+                elif self.task_type == "timeseries":
+                    preds = outputs  # (B, T, C)
+                else:  # regression
                     preds = outputs.squeeze()
 
                 predictions.append(preds.cpu().numpy())
@@ -572,6 +649,54 @@ class NeuroMambaModel(BaseModel):
 
         return np.concatenate(features)
 
+    def extract_temporal_features(self, X: np.ndarray) -> np.ndarray:
+        """Extract temporal features from encoder (for seq2seq tasks).
+
+        Returns encoder output averaged over spatial dims but keeping temporal dimension.
+        Useful for timeseries prediction with external decoders.
+
+        Args:
+            X: Input features (N, 1, D, H, W, T) or (N, D, H, W, T)
+
+        Returns:
+            Temporal features (N, T', embed_dim) where T' = T / patch_size[3]
+        """
+        if self._encoder is None:
+            self._build_model()
+
+        self._encoder.eval()
+        X = self._prepare_input(X)
+        X_tensor = torch.tensor(X, dtype=torch.float32)
+
+        config = self._get_config()
+        patch_size = config["patch_size"]
+        spatial_patches = (self.img_size[0] // patch_size[0]) * \
+                          (self.img_size[1] // patch_size[1]) * \
+                          (self.img_size[2] // patch_size[2])
+        n_time_patches = self.sequence_length // patch_size[3]
+
+        dataset = TensorDataset(X_tensor)
+        loader = DataLoader(dataset, batch_size=self.batch_size, shuffle=False)
+
+        features = []
+        with torch.no_grad():
+            for (batch_X,) in loader:
+                batch_X = batch_X.to(self.device)
+                outputs = self._encoder(batch_X)  # (B, num_patches, embed_dim)
+                B = outputs.shape[0]
+                # Reshape: (B, spatial * temporal, D) -> (B, temporal, D)
+                total_patches = outputs.shape[1]
+                if total_patches == spatial_patches * n_time_patches:
+                    outputs = outputs.view(B, n_time_patches, spatial_patches, -1)
+                    temporal = outputs.mean(dim=2)  # (B, T', D)
+                else:
+                    # Fallback
+                    outputs = outputs.view(B, n_time_patches, -1, outputs.shape[-1])
+                    temporal = outputs.mean(dim=2)
+                features.append(temporal.cpu().numpy())
+
+        return np.concatenate(features)
+
     @property
     def model_name(self) -> str:
         return f"neuromamba_{self._model_variant}"
@@ -583,7 +708,8 @@ class NeuroMambaModel(BaseModel):
 
         state = {
             "encoder_state": self._encoder.state_dict(),
-            "head_state": self._head.state_dict(),
+            "head_state": self._head.state_dict() if self._head else None,
+            "wrapper_state": self._wrapper.state_dict() if self._wrapper else None,
             "config": {
                 "task_type": self.task_type,
                 "num_classes": self.num_classes,
@@ -591,6 +717,8 @@ class NeuroMambaModel(BaseModel):
                 "img_size": self.img_size,
                 "sequence_length": self.sequence_length,
                 "head_type": self.head_type,
+                "output_len": self.output_len,
+                "seq2seq_wrapper": self.seq2seq_wrapper,
             },
         }
         torch.save(state, path)
@@ -612,12 +740,17 @@ class NeuroMambaModel(BaseModel):
             img_size=config["img_size"],
             sequence_length=config["sequence_length"],
             head_type=config.get("head_type", "mlp"),
+            output_len=config.get("output_len"),
+            seq2seq_wrapper=config.get("seq2seq_wrapper", "cross_attention"),
             device=device,
         )
 
         model._build_model()
         model._encoder.load_state_dict(state["encoder_state"])
-        model._head.load_state_dict(state["head_state"])
+        if state.get("head_state"):
+            model._head.load_state_dict(state["head_state"])
+        if state.get("wrapper_state"):
+            model._wrapper.load_state_dict(state["wrapper_state"])
         model._is_fitted = True
 
         print(f"Model loaded from {path}")

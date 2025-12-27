@@ -21,6 +21,7 @@ except ImportError:
 
 from beacon.core.registry import Registry
 from beacon.models.base import BaseModel
+from beacon.models.wrappers import get_wrapper
 
 # Try importing torch - required for this model
 try:
@@ -80,7 +81,7 @@ class BrainJEPAModel(BaseModel):
     def __init__(
         self,
         checkpoint_path: Optional[str] = None,
-        task_type: Literal["classification", "regression"] = "classification",
+        task_type: Literal["classification", "regression", "timeseries"] = "classification",
         num_classes: int = 2,
         freeze_encoder: bool = True,
         model_name: str = "vit_base",
@@ -92,6 +93,9 @@ class BrainJEPAModel(BaseModel):
         patience: int = 10,
         device: Optional[str] = None,
         brain_jepa_path: Optional[str] = None,
+        # Timeseries-specific parameters
+        output_len: Optional[int] = None,
+        seq2seq_wrapper: str = "cross_attention",
         **kwargs,
     ):
         """Initialize Brain-JEPA model.
@@ -99,9 +103,10 @@ class BrainJEPAModel(BaseModel):
         Args:
             checkpoint_path: Path to pretrained Brain-JEPA checkpoint.
                 If None, initializes encoder with random weights.
-            task_type: "classification" or "regression".
+            task_type: "classification", "regression", or "timeseries".
             num_classes: Number of classes for classification (e.g., 2 for sex).
                 For regression, this is treated as output dimension (usually 1).
+                For timeseries, this is the number of output features per timestep.
             freeze_encoder: If True, freeze encoder weights during training.
             model_name: Encoder architecture ("vit_base" or "vit_large").
             n_rois: Number of ROIs (default 450 for Schaefer400+Tian50).
@@ -113,6 +118,8 @@ class BrainJEPAModel(BaseModel):
             device: Device to run on ("cuda", "cpu", or None for auto).
             brain_jepa_path: Path to Brain-JEPA source code.
                 Default: /scratch/connectome/kimbo/Brain-JEPA
+            output_len: Target sequence length for timeseries task (required if task_type="timeseries").
+            seq2seq_wrapper: Wrapper type for timeseries ("interpolation", "cross_attention").
         """
         super().__init__(**kwargs)
 
@@ -122,9 +129,13 @@ class BrainJEPAModel(BaseModel):
                 "Install with: pip install torch"
             )
 
+        # Validate timeseries parameters
+        if task_type == "timeseries" and output_len is None:
+            raise ValueError("output_len is required for task_type='timeseries'")
+
         self.checkpoint_path = checkpoint_path
         self.task_type = task_type
-        self.num_classes = num_classes if task_type == "classification" else 1
+        self.num_classes = num_classes if task_type == "classification" else num_classes
         self.freeze_encoder = freeze_encoder
         self._model_variant = model_name  # "vit_base" or "vit_large"
         self.n_rois = n_rois
@@ -133,6 +144,10 @@ class BrainJEPAModel(BaseModel):
         self.batch_size = batch_size
         self.num_epochs = num_epochs
         self.patience = patience
+
+        # Timeseries parameters
+        self.output_len = output_len
+        self.seq2seq_wrapper = seq2seq_wrapper
 
         # Set device
         if device is None:
@@ -148,6 +163,7 @@ class BrainJEPAModel(BaseModel):
         # Model components (initialized lazily)
         self._encoder = None
         self._head = None
+        self._wrapper = None  # Seq2Seq wrapper for timeseries
         self._model = None
 
     def _add_brain_jepa_to_path(self):
@@ -272,8 +288,18 @@ class BrainJEPAModel(BaseModel):
             import pandas as pd
 
             # Load gradient mapping (required for positional embedding)
-            gradient_csv_path = self.brain_jepa_path / "dataset/ukbiobank/gradient_mapping_450.csv"
-            if gradient_csv_path.exists():
+            # Try multiple possible paths
+            possible_paths = [
+                self.brain_jepa_path / "data/gradient_mapping_450.csv",
+                self.brain_jepa_path / "dataset/ukbiobank/gradient_mapping_450.csv",
+                self.brain_jepa_path / "dataset/gradient_mapping_450.csv",
+            ]
+            gradient_csv_path = None
+            for path in possible_paths:
+                if path.exists():
+                    gradient_csv_path = path
+                    break
+            if gradient_csv_path is not None and gradient_csv_path.exists():
                 df = pd.read_csv(gradient_csv_path, header=None)
                 gradient = torch.tensor(df.values, dtype=torch.float32)
                 gradient = gradient.unsqueeze(0).to(self.device)
@@ -290,7 +316,7 @@ class BrainJEPAModel(BaseModel):
             args.crop_size = self.crop_size
             args.pred_depth = 12
             args.pred_emb_dim = 384
-            args.add_w = False
+            args.add_w = 'mapping'  # Required for GradTs_2dPE positional embedding
             args.gradient_checkpointing = False
 
             # Initialize encoder
@@ -334,6 +360,7 @@ class BrainJEPAModel(BaseModel):
         # Load encoder
         self._encoder = self._load_encoder()
         embed_dim = BRAIN_JEPA_CONFIG[self._model_variant]["embed_dim"]
+        patch_size = BRAIN_JEPA_CONFIG[self._model_variant]["patch_size"][1]
 
         # Freeze encoder if requested
         if self.freeze_encoder:
@@ -341,43 +368,67 @@ class BrainJEPAModel(BaseModel):
                 param.requires_grad = False
             print("Encoder weights frozen")
 
-        # Create task-specific head
-        if self.task_type == "classification":
+        # Create task-specific head or wrapper
+        if self.task_type == "timeseries":
+            # Create seq2seq wrapper for timeseries prediction
+            self._wrapper = get_wrapper(
+                self.seq2seq_wrapper,
+                d_model=embed_dim,
+                output_len=self.output_len,
+                num_classes=self.num_classes,
+            )
+            self._wrapper.to(self.device)
+            self._head = None
+            print(f"Created {self.seq2seq_wrapper} wrapper (params: {self._wrapper.get_num_params():,})")
+        elif self.task_type == "classification":
             self._head = nn.Sequential(
                 nn.LayerNorm(embed_dim),
                 nn.Linear(embed_dim, self.num_classes),
             )
+            self._head.to(self.device)
         else:  # regression
             self._head = nn.Sequential(
                 nn.LayerNorm(embed_dim),
                 nn.Linear(embed_dim, 1),
             )
-
-        self._head.to(self.device)
+            self._head.to(self.device)
 
         # Create combined model
+        n_rois = self.n_rois
+        n_time_patches = self.crop_size[1] // patch_size
+
         class BrainJEPAWithHead(nn.Module):
-            def __init__(self, encoder, head, use_global_pool=True):
+            def __init__(self, encoder, head, wrapper, task_type, n_rois, n_time_patches):
                 super().__init__()
                 self.encoder = encoder
                 self.head = head
-                self.use_global_pool = use_global_pool
+                self.wrapper = wrapper
+                self.task_type = task_type
+                self.n_rois = n_rois
+                self.n_time_patches = n_time_patches
 
             def forward(self, x):
                 # Encoder output: (B, num_patches, embed_dim)
                 features = self.encoder(x)
+                B = features.shape[0]
 
-                # Global average pooling
-                if self.use_global_pool:
-                    pooled = features.mean(dim=1)  # (B, embed_dim)
+                if self.task_type == "timeseries":
+                    # Reshape: (B, n_rois * n_time_patches, D) -> (B, n_time_patches, D)
+                    # Average over ROIs to get temporal features
+                    embed_dim = features.shape[-1]
+                    features = features.view(B, self.n_rois, self.n_time_patches, embed_dim)
+                    temporal_features = features.mean(dim=1)  # (B, T', D)
+                    output = self.wrapper(temporal_features)  # (B, T, num_classes)
                 else:
-                    pooled = features[:, 0]  # CLS token
-
-                # Task head
-                output = self.head(pooled)
+                    # Global average pooling for scalar tasks
+                    pooled = features.mean(dim=1)  # (B, embed_dim)
+                    output = self.head(pooled)
                 return output
 
-        self._model = BrainJEPAWithHead(self._encoder, self._head)
+        self._model = BrainJEPAWithHead(
+            self._encoder, self._head, self._wrapper,
+            self.task_type, n_rois, n_time_patches
+        )
         self._model.to(self.device)
 
         return self._model
@@ -387,7 +438,9 @@ class BrainJEPAModel(BaseModel):
 
         Args:
             X: Input features (N, 1, 450, T) or (N, 450, T)
-            y: Target values (N,) for classification/regression
+            y: Target values
+                - (N,) for classification/regression
+                - (N, T, C) for timeseries
 
         Returns:
             self for method chaining
@@ -397,14 +450,17 @@ class BrainJEPAModel(BaseModel):
 
         # Prepare data
         X = self._prepare_input(X)
-        y = np.asarray(y).flatten()
+        y = np.asarray(y)
 
-        # Convert to tensors
+        # Convert to tensors based on task type
         X_tensor = torch.tensor(X, dtype=torch.float32)
         if self.task_type == "classification":
-            y_tensor = torch.tensor(y, dtype=torch.long)
-        else:
-            y_tensor = torch.tensor(y, dtype=torch.float32).unsqueeze(1)
+            y_tensor = torch.tensor(y.flatten(), dtype=torch.long)
+        elif self.task_type == "timeseries":
+            # y: (N, T, C) for timeseries
+            y_tensor = torch.tensor(y, dtype=torch.float32)
+        else:  # regression
+            y_tensor = torch.tensor(y.flatten(), dtype=torch.float32).unsqueeze(1)
 
         # Create data loader
         dataset = TensorDataset(X_tensor, y_tensor)
@@ -415,15 +471,20 @@ class BrainJEPAModel(BaseModel):
             num_workers=0,
         )
 
-        # Setup training
+        # Setup training - get trainable parameters
         if self.freeze_encoder:
-            optimizer = torch.optim.AdamW(self._head.parameters(), lr=self.learning_rate)
+            if self.task_type == "timeseries":
+                trainable_params = self._wrapper.parameters()
+            else:
+                trainable_params = self._head.parameters()
         else:
-            optimizer = torch.optim.AdamW(model.parameters(), lr=self.learning_rate)
+            trainable_params = model.parameters()
+        optimizer = torch.optim.AdamW(trainable_params, lr=self.learning_rate)
 
+        # Loss function
         if self.task_type == "classification":
             criterion = nn.CrossEntropyLoss()
-        else:
+        else:  # regression or timeseries
             criterion = nn.MSELoss()
 
         # Training loop
@@ -470,8 +531,9 @@ class BrainJEPAModel(BaseModel):
             X: Input features (N, 1, 450, T) or (N, 450, T)
 
         Returns:
-            Predictions (N,) for classification (class labels)
-            Predictions (N,) for regression (continuous values)
+            - (N,) for classification (class labels)
+            - (N,) for regression (continuous values)
+            - (N, T, C) for timeseries
         """
         if not self._is_fitted:
             raise RuntimeError("Model must be fitted before prediction")
@@ -494,7 +556,9 @@ class BrainJEPAModel(BaseModel):
 
                 if self.task_type == "classification":
                     preds = outputs.argmax(dim=1)
-                else:
+                elif self.task_type == "timeseries":
+                    preds = outputs  # (B, T, C)
+                else:  # regression
                     preds = outputs.squeeze(1)
 
                 predictions.append(preds.cpu().numpy())
@@ -591,6 +655,45 @@ class BrainJEPAModel(BaseModel):
 
         return np.concatenate(features)
 
+    def extract_temporal_features(self, X: np.ndarray) -> np.ndarray:
+        """Extract temporal features from encoder (for seq2seq tasks).
+
+        Returns encoder output averaged over ROIs but keeping temporal dimension.
+        Useful for timeseries prediction with external decoders.
+
+        Args:
+            X: Input features (N, 1, 450, T) or (N, 450, T)
+
+        Returns:
+            Temporal features (N, T', embed_dim) where T' = T / patch_size
+        """
+        if self._encoder is None:
+            self._build_model()
+
+        self._encoder.eval()
+        X = self._prepare_input(X)
+        X_tensor = torch.tensor(X, dtype=torch.float32)
+
+        patch_size = BRAIN_JEPA_CONFIG[self._model_variant]["patch_size"][1]
+        n_time_patches = self.crop_size[1] // patch_size
+        embed_dim = BRAIN_JEPA_CONFIG[self._model_variant]["embed_dim"]
+
+        dataset = TensorDataset(X_tensor)
+        loader = DataLoader(dataset, batch_size=self.batch_size, shuffle=False)
+
+        features = []
+        with torch.no_grad():
+            for (batch_X,) in loader:
+                batch_X = batch_X.to(self.device)
+                outputs = self._encoder(batch_X)  # (B, num_patches, embed_dim)
+                B = outputs.shape[0]
+                # Reshape: (B, n_rois * n_time_patches, D) -> (B, n_time_patches, D)
+                outputs = outputs.view(B, self.n_rois, n_time_patches, embed_dim)
+                temporal = outputs.mean(dim=1)  # Average over ROIs: (B, T', D)
+                features.append(temporal.cpu().numpy())
+
+        return np.concatenate(features)
+
     @property
     def model_name(self) -> str:
         """Return model name."""
@@ -603,13 +706,16 @@ class BrainJEPAModel(BaseModel):
 
         state = {
             "encoder_state": self._encoder.state_dict(),
-            "head_state": self._head.state_dict(),
+            "head_state": self._head.state_dict() if self._head else None,
+            "wrapper_state": self._wrapper.state_dict() if self._wrapper else None,
             "config": {
                 "task_type": self.task_type,
                 "num_classes": self.num_classes,
-                "model_name": self._params.get("model_name", "vit_base"),
+                "model_name": self._model_variant,
                 "n_rois": self.n_rois,
                 "crop_size": self.crop_size,
+                "output_len": self.output_len,
+                "seq2seq_wrapper": self.seq2seq_wrapper,
             },
         }
         torch.save(state, path)
@@ -630,13 +736,18 @@ class BrainJEPAModel(BaseModel):
             model_name=config["model_name"],
             n_rois=config["n_rois"],
             crop_size=config["crop_size"],
+            output_len=config.get("output_len"),
+            seq2seq_wrapper=config.get("seq2seq_wrapper", "cross_attention"),
             device=device,
         )
 
         # Build model and load weights
         model._build_model()
         model._encoder.load_state_dict(state["encoder_state"])
-        model._head.load_state_dict(state["head_state"])
+        if state.get("head_state"):
+            model._head.load_state_dict(state["head_state"])
+        if state.get("wrapper_state"):
+            model._wrapper.load_state_dict(state["wrapper_state"])
         model._is_fitted = True
 
         print(f"Model loaded from {path}")

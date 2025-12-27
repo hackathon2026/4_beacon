@@ -21,6 +21,7 @@ except ImportError:
 
 from beacon.core.registry import Registry
 from beacon.models.base import BaseModel
+from beacon.models.wrappers import get_wrapper
 
 # Try importing torch - required for this model
 try:
@@ -86,7 +87,7 @@ class SwiFTModel(BaseModel):
     def __init__(
         self,
         checkpoint_path: Optional[str] = None,
-        task_type: Literal["classification", "regression"] = "classification",
+        task_type: Literal["classification", "regression", "timeseries"] = "classification",
         num_classes: int = 2,
         freeze_encoder: bool = True,
         model_name: str = "swin4d_small",
@@ -98,6 +99,9 @@ class SwiFTModel(BaseModel):
         patience: int = 10,
         device: Optional[str] = None,
         swift_path: Optional[str] = None,
+        # Timeseries-specific parameters
+        output_len: Optional[int] = None,
+        seq2seq_wrapper: str = "cross_attention",
         **kwargs,
     ):
         """Initialize SwiFT model.
@@ -105,9 +109,10 @@ class SwiFTModel(BaseModel):
         Args:
             checkpoint_path: Path to pretrained SwiFT checkpoint (.ckpt).
                 If None, initializes encoder with random weights.
-            task_type: "classification" or "regression".
+            task_type: "classification", "regression", or "timeseries".
             num_classes: Number of classes for classification (e.g., 2 for sex).
                 For regression, this is treated as output dimension (usually 1).
+                For timeseries, this is the number of output features per timestep.
             freeze_encoder: If True, freeze encoder weights during training.
             model_name: Encoder architecture ("swin4d_small" or "swin4d_base").
             img_size: Expected input size (D, H, W, T). Default (96, 96, 96, 20).
@@ -119,6 +124,8 @@ class SwiFTModel(BaseModel):
             device: Device to run on ("cuda", "cpu", or None for auto).
             swift_path: Path to SwiFT source code.
                 Default: /scratch/connectome/kimbo/SwiFT/project
+            output_len: Target sequence length for timeseries task (required if task_type="timeseries").
+            seq2seq_wrapper: Wrapper type for timeseries ("interpolation", "cross_attention").
         """
         super().__init__(**kwargs)
 
@@ -128,9 +135,13 @@ class SwiFTModel(BaseModel):
                 "Install with: pip install torch"
             )
 
+        # Validate timeseries parameters
+        if task_type == "timeseries" and output_len is None:
+            raise ValueError("output_len is required for task_type='timeseries'")
+
         self.checkpoint_path = checkpoint_path
         self.task_type = task_type
-        self.num_classes = num_classes if task_type == "classification" else 1
+        self.num_classes = num_classes if task_type == "classification" else num_classes
         self.freeze_encoder = freeze_encoder
         self._model_variant = model_name
         self.img_size = img_size
@@ -139,6 +150,10 @@ class SwiFTModel(BaseModel):
         self.batch_size = batch_size
         self.num_epochs = num_epochs
         self.patience = patience
+
+        # Timeseries parameters
+        self.output_len = output_len
+        self.seq2seq_wrapper = seq2seq_wrapper
 
         # Set device
         if device is None:
@@ -154,6 +169,7 @@ class SwiFTModel(BaseModel):
         # Model components (initialized lazily)
         self._encoder = None
         self._head = None
+        self._wrapper = None  # Seq2Seq wrapper for timeseries
         self._model = None
 
     def _add_swift_to_path(self):
@@ -408,43 +424,60 @@ class SwiFTModel(BaseModel):
                 param.requires_grad = False
             print("Encoder weights frozen")
 
-        # Create task-specific head (similar to SwiFT's clf_mlp)
-        num_outputs = 1 if self.num_classes == 2 else self.num_classes
-
-        self._head = nn.Sequential(
-            nn.AdaptiveAvgPool1d(1),
-            nn.Flatten(start_dim=1),
-            nn.Linear(num_features, num_outputs),
-        )
-        self._head.to(self.device)
+        # Create task-specific head or wrapper
+        if self.task_type == "timeseries":
+            # Create seq2seq wrapper for timeseries prediction
+            self._wrapper = get_wrapper(
+                self.seq2seq_wrapper,
+                d_model=num_features,
+                output_len=self.output_len,
+                num_classes=self.num_classes,
+            )
+            self._wrapper.to(self.device)
+            self._head = None
+            print(f"Created {self.seq2seq_wrapper} wrapper (params: {self._wrapper.get_num_params():,})")
+        else:
+            num_outputs = 1 if self.num_classes == 2 else self.num_classes
+            self._head = nn.Sequential(
+                nn.AdaptiveAvgPool1d(1),
+                nn.Flatten(start_dim=1),
+                nn.Linear(num_features, num_outputs),
+            )
+            self._head.to(self.device)
 
         # Create combined model
         class SwiFTWithHead(nn.Module):
-            def __init__(self, encoder, head, num_features):
+            def __init__(self, encoder, head, wrapper, task_type, num_features):
                 super().__init__()
                 self.encoder = encoder
                 self.head = head
+                self.wrapper = wrapper
+                self.task_type = task_type
                 self.num_features = num_features
                 self.avgpool = nn.AdaptiveAvgPool1d(1)
 
             def forward(self, x):
                 # Encoder output: (B, C, D, H, W, T)
                 features = self.encoder(x)
+                B, C, d, h, w, t = features.shape
 
-                # Flatten spatial dimensions, keep time
-                # features: (B, num_features, d, h, w, t)
-                B = features.shape[0]
-                features = features.flatten(start_dim=2).transpose(1, 2)  # (B, L, C)
-
-                # Global average pooling
-                features = self.avgpool(features.transpose(1, 2))  # (B, C, 1)
-                features = features.squeeze(-1)  # (B, C)
-
-                # Task head
-                output = self.head[-1](features)  # Linear layer
+                if self.task_type == "timeseries":
+                    # Reshape for seq2seq: (B, C, d, h, w, t) -> (B, t, C)
+                    features = features.permute(0, 5, 1, 2, 3, 4)  # (B, t, C, d, h, w)
+                    features = features.reshape(B, t, C, -1).mean(dim=-1)  # (B, t, C)
+                    output = self.wrapper(features)  # (B, T, num_classes)
+                else:
+                    # Flatten spatial dimensions for scalar tasks
+                    features = features.flatten(start_dim=2).transpose(1, 2)  # (B, L, C)
+                    features = self.avgpool(features.transpose(1, 2))  # (B, C, 1)
+                    features = features.squeeze(-1)  # (B, C)
+                    output = self.head[-1](features)  # Linear layer
                 return output
 
-        self._model = SwiFTWithHead(self._encoder, self._head, num_features)
+        self._model = SwiFTWithHead(
+            self._encoder, self._head, self._wrapper,
+            self.task_type, num_features
+        )
         self._model.to(self.device)
 
         return self._model
@@ -482,7 +515,9 @@ class SwiFTModel(BaseModel):
 
         Args:
             X: Input features (N, 1, D, H, W, T) or (N, D, H, W, T)
-            y: Target values (N,) for classification/regression
+            y: Target values
+                - (N,) for classification/regression
+                - (N, T, C) for timeseries
 
         Returns:
             self for method chaining
@@ -492,14 +527,16 @@ class SwiFTModel(BaseModel):
 
         # Prepare data
         X = self._prepare_input(X)
-        y = np.asarray(y).flatten()
+        y = np.asarray(y)
 
-        # Convert to tensors
+        # Convert to tensors based on task type
         X_tensor = torch.tensor(X, dtype=torch.float32)
         if self.task_type == "classification":
-            y_tensor = torch.tensor(y, dtype=torch.float32)  # BCE expects float
-        else:
-            y_tensor = torch.tensor(y, dtype=torch.float32).unsqueeze(1)
+            y_tensor = torch.tensor(y.flatten(), dtype=torch.float32)  # BCE expects float
+        elif self.task_type == "timeseries":
+            y_tensor = torch.tensor(y, dtype=torch.float32)  # (N, T, C)
+        else:  # regression
+            y_tensor = torch.tensor(y.flatten(), dtype=torch.float32).unsqueeze(1)
 
         # Create data loader
         dataset = TensorDataset(X_tensor, y_tensor)
@@ -510,15 +547,20 @@ class SwiFTModel(BaseModel):
             num_workers=0,
         )
 
-        # Setup training
+        # Setup training - get trainable parameters
         if self.freeze_encoder:
-            optimizer = torch.optim.AdamW(self._head.parameters(), lr=self.learning_rate)
+            if self.task_type == "timeseries":
+                trainable_params = self._wrapper.parameters()
+            else:
+                trainable_params = self._head.parameters()
         else:
-            optimizer = torch.optim.AdamW(model.parameters(), lr=self.learning_rate)
+            trainable_params = model.parameters()
+        optimizer = torch.optim.AdamW(trainable_params, lr=self.learning_rate)
 
+        # Loss function
         if self.task_type == "classification":
             criterion = nn.BCEWithLogitsLoss()
-        else:
+        else:  # regression or timeseries
             criterion = nn.MSELoss()
 
         # Training loop
@@ -571,8 +613,9 @@ class SwiFTModel(BaseModel):
             X: Input features (N, 1, D, H, W, T) or (N, D, H, W, T)
 
         Returns:
-            Predictions (N,) for classification (class labels)
-            Predictions (N,) for regression (continuous values)
+            - (N,) for classification (class labels)
+            - (N,) for regression (continuous values)
+            - (N, T, C) for timeseries
         """
         if not self._is_fitted:
             raise RuntimeError("Model must be fitted before prediction")
@@ -597,7 +640,9 @@ class SwiFTModel(BaseModel):
                     # Binary classification with sigmoid
                     probs = torch.sigmoid(outputs.squeeze())
                     preds = (probs > 0.5).long()
-                else:
+                elif self.task_type == "timeseries":
+                    preds = outputs  # (B, T, C)
+                else:  # regression
                     preds = outputs.squeeze()
 
                 predictions.append(preds.cpu().numpy())
@@ -674,6 +719,41 @@ class SwiFTModel(BaseModel):
 
         return np.concatenate(features)
 
+    def extract_temporal_features(self, X: np.ndarray) -> np.ndarray:
+        """Extract temporal features from encoder (for seq2seq tasks).
+
+        Returns encoder output averaged over spatial dims but keeping temporal dimension.
+        Useful for timeseries prediction with external decoders.
+
+        Args:
+            X: Input features (N, 1, D, H, W, T) or (N, D, H, W, T)
+
+        Returns:
+            Temporal features (N, T', num_features) where T' is encoder temporal output
+        """
+        if self._encoder is None:
+            self._build_model()
+
+        self._encoder.eval()
+        X = self._prepare_input(X)
+        X_tensor = torch.tensor(X, dtype=torch.float32)
+
+        dataset = TensorDataset(X_tensor)
+        loader = DataLoader(dataset, batch_size=self.batch_size, shuffle=False)
+
+        features = []
+        with torch.no_grad():
+            for (batch_X,) in loader:
+                batch_X = batch_X.to(self.device)
+                outputs = self._encoder(batch_X)  # (B, C, d, h, w, t)
+                B, C, d, h, w, t = outputs.shape
+                # Reshape: (B, C, d, h, w, t) -> (B, t, C)
+                outputs = outputs.permute(0, 5, 1, 2, 3, 4)  # (B, t, C, d, h, w)
+                outputs = outputs.reshape(B, t, C, -1).mean(dim=-1)  # (B, t, C)
+                features.append(outputs.cpu().numpy())
+
+        return np.concatenate(features)
+
     @property
     def model_name(self) -> str:
         """Return model name."""
@@ -686,13 +766,16 @@ class SwiFTModel(BaseModel):
 
         state = {
             "encoder_state": self._encoder.state_dict(),
-            "head_state": self._head.state_dict(),
+            "head_state": self._head.state_dict() if self._head else None,
+            "wrapper_state": self._wrapper.state_dict() if self._wrapper else None,
             "config": {
                 "task_type": self.task_type,
                 "num_classes": self.num_classes,
                 "model_name": self._model_variant,
                 "img_size": self.img_size,
                 "sequence_length": self.sequence_length,
+                "output_len": self.output_len,
+                "seq2seq_wrapper": self.seq2seq_wrapper,
             },
         }
         torch.save(state, path)
@@ -713,13 +796,18 @@ class SwiFTModel(BaseModel):
             model_name=config["model_name"],
             img_size=config["img_size"],
             sequence_length=config["sequence_length"],
+            output_len=config.get("output_len"),
+            seq2seq_wrapper=config.get("seq2seq_wrapper", "cross_attention"),
             device=device,
         )
 
         # Build model and load weights
         model._build_model()
         model._encoder.load_state_dict(state["encoder_state"])
-        model._head.load_state_dict(state["head_state"])
+        if state.get("head_state"):
+            model._head.load_state_dict(state["head_state"])
+        if state.get("wrapper_state"):
+            model._wrapper.load_state_dict(state["wrapper_state"])
         model._is_fitted = True
 
         print(f"Model loaded from {path}")
