@@ -473,6 +473,14 @@ class BrainJEPAModel(BaseModel):
         Returns:
             self for method chaining
         """
+        # Workaround for cuDNN initialization issues on multi-GPU systems
+        if torch.cuda.is_available():
+            torch.backends.cudnn.enabled = True
+            torch.backends.cudnn.benchmark = False
+            torch.backends.cudnn.deterministic = True
+            # Force cuDNN initialization with a small tensor
+            _ = torch.zeros(1, device=self.device)
+
         # Build model
         model = self._build_model()
 

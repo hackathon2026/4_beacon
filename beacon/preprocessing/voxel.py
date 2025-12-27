@@ -1,11 +1,13 @@
-"""Voxel resampling preprocessor for SwiFT compatibility.
+"""Voxel preprocessing for SwiFT/NeuroMamba compatibility.
 
 Converts 4D voxel fMRI data to the format expected by SwiFT:
-- Input: (1, D, H, W, T) where D, H, W = 96, 96, 96
-- Handles MNI space resampling and padding
-- Supports SwiFT-compatible normalization with brain mask
+- Output: (1, D, H, W, T) where D, H, W = 96, 96, 96
+- Uses center-padding (not resampling) to preserve resolution
+- Supports .pt caching for fast subsequent runs
+- SwiFT-compatible normalization with brain mask
 """
 
+import hashlib
 from pathlib import Path
 from typing import Optional, Tuple, Union
 
@@ -13,7 +15,7 @@ import numpy as np
 
 from beacon.preprocessing.base import BasePreprocessor
 
-# Try importing nilearn - optional dependency
+# Try importing dependencies
 try:
     from nilearn import image
     import nibabel as nib
@@ -21,27 +23,31 @@ try:
 except ImportError:
     NILEARN_AVAILABLE = False
 
+try:
+    import torch
+    TORCH_AVAILABLE = True
+except ImportError:
+    TORCH_AVAILABLE = False
+
 
 class VoxelResampler(BasePreprocessor):
-    """Resample voxel-level fMRI data to fixed resolution.
+    """Preprocess voxel-level fMRI data for SwiFT/NeuroMamba.
 
-    Designed for SwiFT compatibility which expects:
-    - Input: (1, 96, 96, 96, T) for 4D fMRI
-    - Brain mask applied (background separated)
-    - Global z-norm on brain voxels only (SwiFT default)
+    Uses SwiFT-style preprocessing:
+    - Center-padding to 96x96x96 (preserves original resolution)
+    - Only resamples if voxel size != 2mm or brain > 96 in any dimension
+    - Global z-norm on brain voxels only
+    - Caches results as .pt files for fast repeat runs
 
-    SwiFT processes 4D fMRI volumes with:
-    - Fixed spatial resolution (96 x 96 x 96)
-    - Variable temporal length
+    Input: 4D fMRI in MNI space (from fMRIPrep)
+    Output: (1, 96, 96, 96, T) tensor
 
     Example:
-        >>> # SwiFT-compatible preprocessing (recommended)
-        >>> resampler = VoxelResampler(normalization_method="swift_znorm")
-        >>> voxel_4d = resampler.transform(fmri_4d, affine=affine)
+        >>> resampler = VoxelResampler(cache_dir="/path/to/cache")
+        >>> voxel_4d = resampler.transform(fmri_4d, affine=affine, subject_id="sub-01")
         >>> print(voxel_4d.shape)  # (1, 96, 96, 96, T)
     """
 
-    # Standard target shape for SwiFT
     DEFAULT_TARGET_SHAPE = (96, 96, 96)
 
     def __init__(
@@ -49,9 +55,12 @@ class VoxelResampler(BasePreprocessor):
         target_shape: Tuple[int, int, int] = DEFAULT_TARGET_SHAPE,
         target_affine: Optional[np.ndarray] = None,
         normalize: bool = True,
-        normalization_method: str = "swift_znorm",  # "swift_znorm", "swift_minmax", "voxelwise", "global", "none"
-        background_mode: str = "minback",  # "minback" (min z-value) or "zeroback" (0)
+        normalization_method: str = "swift_znorm",
+        background_mode: str = "minback",
         interpolation: str = "continuous",
+        cache_dir: Optional[str] = None,
+        target_time_len: Optional[int] = None,
+        use_center_padding: bool = True,  # SwiFT style: pad instead of resample
     ):
         """Initialize Voxel Resampler.
 
@@ -60,15 +69,19 @@ class VoxelResampler(BasePreprocessor):
             target_affine: Target affine transformation matrix. If None, uses 2mm MNI.
             normalize: Whether to apply normalization. Default True.
             normalization_method:
-                - "swift_znorm": SwiFT default - global z-norm on brain voxels only (recommended)
-                - "swift_minmax": SwiFT minmax - normalize to [0, 1] on brain voxels
+                - "swift_znorm": SwiFT default - global z-norm on brain voxels only
+                - "swift_minmax": normalize to [0, 1] on brain voxels
                 - "voxelwise": per-voxel z-score across time
-                - "global": whole-volume z-score (includes background)
+                - "global": whole-volume z-score
                 - "none": no normalization
-            background_mode: How to fill background voxels after normalization
+            background_mode: How to fill background after normalization
                 - "minback": fill with min(z-value) of brain (SwiFT default)
                 - "zeroback": fill with 0
-            interpolation: Interpolation method for resampling. Default "continuous".
+            interpolation: Interpolation method if resampling needed.
+            cache_dir: Directory to cache .pt files. If None, no caching.
+            target_time_len: Truncate/pad time to this length. If None, keep original.
+            use_center_padding: If True, use center-padding (SwiFT style).
+                If False, use nilearn resampling.
         """
         super().__init__(
             target_shape=target_shape,
@@ -87,11 +100,18 @@ class VoxelResampler(BasePreprocessor):
         self.normalization_method = normalization_method
         self.background_mode = background_mode
         self.interpolation = interpolation
+        self.target_time_len = target_time_len
+        self.use_center_padding = use_center_padding
+
+        # Cache directory for .pt files
+        if cache_dir is not None:
+            self.cache_dir = Path(cache_dir)
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+        else:
+            self.cache_dir = None
 
         # Default 2mm MNI affine if not provided
         if target_affine is None:
-            # Standard 2mm MNI152 affine (approximate)
-            # This places the origin at the center of the brain
             self.target_affine = np.array([
                 [-2., 0., 0., 90.],
                 [0., 2., 0., -126.],
@@ -100,6 +120,82 @@ class VoxelResampler(BasePreprocessor):
             ])
         else:
             self.target_affine = target_affine
+
+    def _get_cache_path(self, subject_id: str) -> Optional[Path]:
+        """Get cache file path for a subject."""
+        if self.cache_dir is None:
+            return None
+        # Include config in filename to avoid conflicts
+        config_hash = hashlib.md5(
+            f"{self.target_shape}_{self.normalization_method}_{self.target_time_len}".encode()
+        ).hexdigest()[:8]
+        return self.cache_dir / f"{subject_id}_{config_hash}.pt"
+
+    def _load_from_cache(self, subject_id: str) -> Optional[np.ndarray]:
+        """Load preprocessed data from cache if available."""
+        cache_path = self._get_cache_path(subject_id)
+        if cache_path is not None and cache_path.exists():
+            if TORCH_AVAILABLE:
+                data = torch.load(cache_path)
+                if isinstance(data, torch.Tensor):
+                    return data.numpy()
+                return data
+        return None
+
+    def _save_to_cache(self, data: np.ndarray, subject_id: str) -> None:
+        """Save preprocessed data to cache."""
+        cache_path = self._get_cache_path(subject_id)
+        if cache_path is not None and TORCH_AVAILABLE:
+            # Save as float16 to save space (SwiFT convention)
+            tensor = torch.from_numpy(data).half()
+            torch.save(tensor, cache_path)
+
+    def _center_pad_to_target(self, data: np.ndarray, background_value: float = 0) -> np.ndarray:
+        """Center-pad data to target shape (SwiFT style).
+
+        Places the brain in the center of the target volume and pads with background.
+
+        Args:
+            data: fMRI data (D, H, W, T)
+            background_value: Value to use for padding
+
+        Returns:
+            Padded data (target_D, target_H, target_W, T)
+        """
+        current_shape = data.shape[:3]
+        target = self.target_shape
+
+        # Calculate padding for each dimension (symmetric)
+        pad_total = [max(0, target[i] - current_shape[i]) for i in range(3)]
+        pad_before = [p // 2 for p in pad_total]
+        pad_after = [pad_total[i] - pad_before[i] for i in range(3)]
+
+        # If current > target, we need to crop (center crop)
+        crop_total = [max(0, current_shape[i] - target[i]) for i in range(3)]
+        crop_before = [c // 2 for c in crop_total]
+        crop_after = [current_shape[i] - crop_before[i] - (target[i] if c > 0 else current_shape[i])
+                      for i, c in enumerate(crop_total)]
+
+        # Apply crop first if needed
+        if any(c > 0 for c in crop_total):
+            slices = tuple(
+                slice(crop_before[i], current_shape[i] - crop_after[i]) if crop_total[i] > 0
+                else slice(None)
+                for i in range(3)
+            ) + (slice(None),)
+            data = data[slices]
+
+        # Then apply padding
+        if any(p > 0 for p in pad_total):
+            pad_width = [
+                (pad_before[0], pad_after[0]),
+                (pad_before[1], pad_after[1]),
+                (pad_before[2], pad_after[2]),
+                (0, 0),  # No padding on time
+            ]
+            data = np.pad(data, pad_width, mode='constant', constant_values=background_value)
+
+        return data
 
     def _get_brain_mask(self, data: np.ndarray, threshold: float = 1e-6) -> np.ndarray:
         """Get brain mask (background = near-zero voxels).
@@ -288,23 +384,39 @@ class VoxelResampler(BasePreprocessor):
         self,
         data: np.ndarray,
         affine: Optional[np.ndarray] = None,
+        subject_id: Optional[str] = None,
         **kwargs,
     ) -> np.ndarray:
         """Transform 4D voxel fMRI to SwiFT-compatible format.
+
+        Uses SwiFT-style preprocessing:
+        1. Center-pad to 96x96x96 (preserves resolution)
+        2. Apply brain-masked z-normalization
+        3. Cache results for fast repeat runs
 
         Args:
             data: fMRI data, either:
                 - np.ndarray (T, X, Y, Z) or (X, Y, Z, T) voxels
                 - nibabel Nifti1Image
             affine: Affine transformation matrix (required if data is ndarray)
+            subject_id: Subject identifier for caching. If None, no caching.
             **kwargs: Additional arguments (unused)
 
         Returns:
-            Resampled voxel data (1, D, H, W, T) in SwiFT format
+            Preprocessed voxel data (1, D, H, W, T) in SwiFT format
         """
+        # Check cache first
+        if subject_id is not None:
+            cached = self._load_from_cache(subject_id)
+            if cached is not None:
+                return cached
+
         # Handle nibabel image input
         if hasattr(data, 'get_fdata'):
             nii_img = data
+            raw_data = data.get_fdata()
+            if affine is None:
+                affine = data.affine
         else:
             # It's a numpy array - need affine
             if affine is None:
@@ -312,50 +424,90 @@ class VoxelResampler(BasePreprocessor):
                     "affine matrix is required when data is numpy array. "
                     "Pass the affine from the original NIfTI file."
                 )
-
-            # Ensure (X, Y, Z, T) format for nibabel
+            raw_data = data
+            # Ensure (X, Y, Z, T) format
             if data.ndim == 4:
                 if data.shape[0] < data.shape[-1]:
-                    # Likely (T, X, Y, Z) - transpose to (X, Y, Z, T)
-                    data = np.transpose(data, (1, 2, 3, 0))
+                    raw_data = np.transpose(data, (1, 2, 3, 0))
+            nii_img = nib.Nifti1Image(raw_data.astype(np.float32), affine)
 
-            nii_img = nib.Nifti1Image(data.astype(np.float32), affine)
+        # Check if we can use center-padding (same voxel size, fits in target)
+        voxel_size = np.abs(np.diag(affine[:3, :3]))
+        is_2mm = np.allclose(voxel_size, 2.0, atol=0.1)
 
-        # Resample to target resolution
-        resampled_img = image.resample_img(
-            nii_img,
-            target_affine=self.target_affine,
-            target_shape=self.target_shape,
-            interpolation=self.interpolation,
-        )
+        if self.use_center_padding and is_2mm:
+            # SwiFT style: center-pad without resampling
+            processed_data = raw_data.copy()
 
-        # Get resampled data (D, H, W, T)
-        resampled_data = resampled_img.get_fdata()
+            # Handle 3D input
+            if processed_data.ndim == 3:
+                processed_data = processed_data[..., np.newaxis]
 
-        # Handle 3D input (single volume)
-        if resampled_data.ndim == 3:
-            resampled_data = resampled_data[..., np.newaxis]
+            # Apply normalization BEFORE padding (to compute stats on brain only)
+            if self.normalize:
+                if self.normalization_method == "swift_znorm":
+                    processed_data = self._swift_znorm(processed_data)
+                elif self.normalization_method == "swift_minmax":
+                    processed_data = self._swift_minmax(processed_data)
+                elif self.normalization_method == "voxelwise":
+                    processed_data = self._voxelwise_normalize(processed_data)
+                elif self.normalization_method == "global":
+                    processed_data = self._global_normalize(processed_data)
 
-        # Ensure we have the right spatial shape
-        if resampled_data.shape[:3] != self.target_shape:
-            resampled_data = self._pad_to_target(resampled_data)
+            # Determine background value for padding
+            if self.background_mode == "minback":
+                background_val = processed_data.min()
+            else:
+                background_val = 0.0
 
-        # Apply normalization
-        if self.normalize:
-            if self.normalization_method == "swift_znorm":
-                resampled_data = self._swift_znorm(resampled_data)
-            elif self.normalization_method == "swift_minmax":
-                resampled_data = self._swift_minmax(resampled_data)
-            elif self.normalization_method == "voxelwise":
-                resampled_data = self._voxelwise_normalize(resampled_data)
-            elif self.normalization_method == "global":
-                resampled_data = self._global_normalize(resampled_data)
-            # "none" - no normalization
+            # Center-pad to target shape
+            processed_data = self._center_pad_to_target(processed_data, background_val)
+        else:
+            # Fallback: use nilearn resampling (for non-2mm data)
+            resampled_img = image.resample_img(
+                nii_img,
+                target_affine=self.target_affine,
+                target_shape=self.target_shape,
+                interpolation=self.interpolation,
+            )
+            processed_data = resampled_img.get_fdata()
+
+            if processed_data.ndim == 3:
+                processed_data = processed_data[..., np.newaxis]
+
+            if processed_data.shape[:3] != self.target_shape:
+                processed_data = self._pad_to_target(processed_data)
+
+            # Apply normalization after resampling
+            if self.normalize:
+                if self.normalization_method == "swift_znorm":
+                    processed_data = self._swift_znorm(processed_data)
+                elif self.normalization_method == "swift_minmax":
+                    processed_data = self._swift_minmax(processed_data)
+                elif self.normalization_method == "voxelwise":
+                    processed_data = self._voxelwise_normalize(processed_data)
+                elif self.normalization_method == "global":
+                    processed_data = self._global_normalize(processed_data)
+
+        # Handle time dimension
+        if self.target_time_len is not None:
+            T = processed_data.shape[-1]
+            if T > self.target_time_len:
+                processed_data = processed_data[..., :self.target_time_len]
+            elif T < self.target_time_len:
+                pad_t = self.target_time_len - T
+                pad_width = [(0, 0)] * 3 + [(0, pad_t)]
+                processed_data = np.pad(processed_data, pad_width, mode='constant')
 
         # Add channel dimension for SwiFT: (1, D, H, W, T)
-        resampled_data = resampled_data[np.newaxis, :, :, :, :]
+        processed_data = processed_data[np.newaxis, :, :, :, :]
+        result = processed_data.astype(np.float32)
 
-        return resampled_data.astype(np.float32)
+        # Save to cache
+        if subject_id is not None:
+            self._save_to_cache(result, subject_id)
+
+        return result
 
     @property
     def name(self) -> str:
