@@ -2,55 +2,193 @@
 
 This file provides guidance to Claude Code when working with this repository.
 
-## Quick Start
+## Build & Development Commands
 
 ```bash
 # Install
-pip install -e ".[all]"
+pip install -e .                    # Basic install
+pip install -e ".[dev]"             # With dev tools (pytest, black, ruff)
+pip install -e ".[deep]"            # With deep learning (torch, nibabel, nilearn)
+pip install -e ".[all]"             # Everything
 
-# Run benchmark
-python scripts/run_benchmark.py --model neuromamba --task sex
+# Run tests
+pytest
+pytest tests/test_imports.py -v
+
+# Code formatting
+black beacon/ tests/
+ruff check beacon/ tests/
 
 # CLI usage
+beacon --version
 beacon run --benchmark BM-SEX --model pca_ridge --dataset lepetitprince
 beacon list models
+beacon list datasets
 ```
 
 ## Project Structure
 
 ```
 beacon/
-├── core/                  # Config, registry
-├── datasets/              # Dataset loaders (LePetitPrinceDataset)
-├── tasks/                 # Sex/Age classification, Timeseries
+├── core/
+│   ├── config.py              # YAML config loading
+│   └── registry.py            # Central registry for datasets/tasks/models
+├── datasets/
+│   ├── base.py                # BaseDataset ABC
+│   └── lepetitprince.py       # LePetitPrinceDataset (EN/CN/FR)
+├── tasks/
+│   ├── base.py                # BaseTask ABC
+│   ├── scalar.py              # SexClassificationTask, AgeRegressionTask
+│   └── timeseries.py          # TimeseriesTask (prosody, word features)
 ├── models/
-│   ├── baselines/         # Ridge, PCA+Ridge
-│   └── foundation/        # BrainJEPA, SwiFT, NeuroMamba
-├── preprocessing/         # ROIExtractor, VoxelResampler
-└── evaluation/            # Metrics, EvalResult
+│   ├── base.py                # BaseModel ABC with input_type
+│   ├── baselines/
+│   │   ├── ridge.py           # RidgeModel
+│   │   └── pca_ridge.py       # PCARidgeModel
+│   └── foundation/
+│       ├── brain_jepa.py      # BrainJEPAModel (ROI input)
+│       ├── swift.py           # SwiFTModel (voxel input)
+│       └── neuromamba.py      # NeuroMambaModel (voxel input)
+├── preprocessing/
+│   ├── base.py                # BasePreprocessor ABC
+│   ├── spatial.py             # SpatialSmoother (FWHM smoothing)
+│   ├── roi.py                 # ROIExtractor (Schaefer400 + Tian50)
+│   └── voxel.py               # VoxelResampler (96x96x96)
+├── evaluation/
+│   ├── metrics.py             # accuracy, correlation, mse
+│   └── results.py             # EvalResult dataclass
+└── cli.py                     # Entry point: `beacon run/list`
 
 scripts/
-├── run_benchmark.py       # Standard benchmark script
-└── slurm_benchmark.sh     # SLURM job template
+├── run_benchmark.py           # Standard benchmark script
+└── slurm_benchmark.sh         # SLURM job template
 
-results/                   # YAML output files
+configs/
+├── benchmarks/                # BM-SEX.yaml, BM-TIMESERIES.yaml
+└── datasets/                  # lepetitprince.yaml
+
+results/                       # YAML output files
 ```
 
-## Models & Environments
+## Component Responsibilities
 
-| Model | Input | Conda | Python Path |
-|-------|-------|-------|-------------|
-| Brain-JEPA | ROI (434) | brainjepa | `/scratch/connectome/kimbo/conda_envs/brainjepa/bin/python` |
-| SwiFT | Voxel (96³) | swiftio | `/home/connectome/kimbo/.conda/envs/swiftio/bin/python` |
-| NeuroMamba | Voxel (96³) | swiftio | (same as SwiFT) |
-| PCA+Ridge | Flattened | beacon | `/home/connectome/kimbo/.conda/envs/beacon/bin/python` |
+| Component | Role | Example |
+|-----------|------|---------|
+| **Dataset** | Load raw fMRI + metadata | `LePetitPrinceDataset` |
+| **Preprocessor** | Transform to model input format | ROI (BrainJEPA) or Voxel (SwiFT) |
+| **Model** | Predict outputs | Ridge, BrainJEPA, SwiFT |
+| **Task** | Prepare X,y pairs + define metrics | SexClassificationTask |
 
-## Lab Server Nodes
+## Data Flow
+
+```
+Dataset → Preprocessor → Model → Task → Metrics → eval.yaml
+(load)     (transform)    (predict) (prepare X,y) (evaluate) (save)
+```
+
+## Registry Pattern
+
+All components register via decorators:
+```python
+from beacon.core.registry import Registry
+
+@Registry.register_dataset("lepetitprince")
+class LePetitPrinceDataset(BaseDataset): ...
+
+@Registry.register_model("ridge")
+class RidgeModel(BaseModel): ...
+```
+
+## Models
+
+### Baselines
+
+| Model | Description | Input |
+|-------|-------------|-------|
+| `ridge` | Ridge Regression | Flattened voxels |
+| `pca_ridge` | PCA + Ridge | Flattened voxels |
+
+### Foundation Models
+
+| Model | Input Shape | Preprocessor | auto_preprocess |
+|-------|-------------|--------------|-----------------|
+| `brain_jepa` | (batch, 450, T) | `ROIExtractor` | Yes |
+| `swift` | (batch, 96, 96, 96, T) | `VoxelResampler` | Yes |
+| `neuromamba` | (batch, 96, 96, 96, T) | `VoxelResampler` | Yes |
+
+**auto_preprocess**: When enabled, models automatically handle preprocessing:
+```python
+model = SwiFTModel(
+    task_type="classification",
+    num_classes=2,
+    auto_preprocess=True,
+    data_dir="/path/to/dataset"  # For caching
+)
+# No need to manually call VoxelResampler
+model.fit(raw_fmri_data, labels, subject_ids=["sub-01", "sub-02"])
+```
+
+## Preprocessing
+
+### ROIExtractor (for BrainJEPA)
+```python
+from beacon.preprocessing import ROIExtractor
+
+extractor = ROIExtractor(
+    n_cortical_rois=400,      # Schaefer atlas
+    n_subcortical_rois=50,    # Tian atlas
+    roi_cache_dir="/path/to/cache"  # Optional caching
+)
+roi_data = extractor.transform(fmri_data, affine, subject_id="sub-01")
+# Output: (1, 450, T)
+```
+
+### VoxelResampler (for SwiFT, NeuroMamba)
+```python
+from beacon.preprocessing import VoxelResampler
+
+resampler = VoxelResampler(
+    target_shape=(96, 96, 96),
+    normalization_method="swift_znorm",
+    cache_dir="/path/to/cache"  # Optional caching
+)
+voxel_data = resampler.transform(fmri_data, affine, subject_id="sub-01")
+# Output: (1, 96, 96, 96, T)
+```
+
+## Conda Environments
+
+Each foundation model requires a specific environment:
+
+| Model | Conda Env | Python Path |
+|-------|-----------|-------------|
+| Brain-JEPA | brainjepa | `/scratch/connectome/kimbo/conda_envs/brainjepa/bin/python` |
+| SwiFT | swiftio | `/home/connectome/kimbo/.conda/envs/swiftio/bin/python` |
+| NeuroMamba | swiftio | (same as SwiFT) |
+| Baselines | beacon | `/home/connectome/kimbo/.conda/envs/beacon/bin/python` |
+
+## Lab Server
+
+### Nodes
 
 | Node | Type | Usage |
 |------|------|-------|
-| node1, node3 | GPU | Foundation Models (8x RTX A5000) |
+| node1, node3 | GPU (8x RTX A5000) | Foundation Models |
 | node2, node4 | CPU | fMRIPrep, Baselines |
+
+### Data Paths
+
+```bash
+# LePetitPrince dataset
+/storage/connectome/kimbo/ds003643/
+├── derivatives/           # fMRIPrep output
+│   └── sub-*/func/       # MNI152 normalized .nii.gz
+└── annotation/           # prosody, word features
+
+# Foundation model source code
+/scratch/connectome/kimbo/Brain-JEPA/
+/scratch/connectome/kimbo/SwiFT_v2/
+```
 
 ## Benchmark Protocol
 
@@ -59,51 +197,75 @@ results/                   # YAML output files
 - **Random state**: 42
 
 ```bash
-# Submit benchmark job
+# Submit SLURM job
 sbatch --nodelist=node1 --gres=gpu:1 \
-  --wrap="PYTHON_PATH -u scripts/run_benchmark.py --model MODEL --task TASK"
+  --wrap="/path/to/python -u scripts/run_benchmark.py --model MODEL --task TASK"
 ```
 
-## Data Paths
+## Usage Examples
 
-```bash
-# LePetitPrince dataset
-/storage/connectome/kimbo/ds003643/
-
-# Foundation model checkpoints
-/scratch/connectome/kimbo/Brain-JEPA/
-/scratch/connectome/kimbo/SwiFT_v2/
-```
-
-## Key APIs
-
+### Scalar Task (Sex Classification)
 ```python
-# Standard evaluation
 from beacon.datasets import LePetitPrinceDataset
-from beacon.models.foundation import NeuroMambaModel
+from beacon.tasks import SexClassificationTask
+from beacon.models import PCARidgeModel
 
 dataset = LePetitPrinceDataset(data_dir='...', language='EN')
-model = NeuroMambaModel(task_type="classification", num_classes=2)
+task = SexClassificationTask(dataset)
+model = PCARidgeModel(n_components=50)
+
+X_train, y_train, X_test, y_test = task.prepare_data()
 model.fit(X_train, y_train)
 predictions = model.predict(X_test)
+results = task.evaluate(predictions, y_test)
+```
+
+### Foundation Model with auto_preprocess
+```python
+from beacon.models.foundation import NeuroMambaModel
+
+model = NeuroMambaModel(
+    task_type="classification",
+    num_classes=2,
+    auto_preprocess=True,
+    data_dir="/storage/connectome/kimbo/ds003643"
+)
+# Pass raw fMRI data - preprocessing is handled internally
+model.fit(X_train, y_train, subject_ids=train_ids)
+predictions = model.predict(X_test, subject_ids=test_ids)
 ```
 
 ## Git Workflow
 
-Two remotes are configured:
+### Branches
 
-| Remote | URL | Purpose |
-|--------|-----|---------|
-| `origin` | github.com/BogyeomKim/beacon-benchmark | Personal backup |
-| `lab` | github.com/Transconnectome/beacon-benchmark | Lab sharing |
+| Branch | Content | Remote |
+|--------|---------|--------|
+| `main` | Code only | `lab` (Transconnectome) |
+| `full` | Code + logs/*.md + notes | `origin` (Personal) |
+
+### Remotes
+
+| Remote | URL | Branch |
+|--------|-----|--------|
+| `origin` | github.com/BogyeomKim/beacon-benchmark | full |
+| `lab` | github.com/Transconnectome/beacon-benchmark | main |
+
+### Workflow
 
 ```bash
-# Push to both remotes
-git push origin main   # Personal
-git push lab main      # Lab
+# Work on full branch (includes everything)
+git checkout full
+git add . && git commit -m "message"
+git push origin full    # Personal GitHub
 
-# Or push to both at once
-git push origin main && git push lab main
+# Share code with lab
+git checkout main
+git merge full
+git push lab main       # Lab GitHub
 ```
 
-**Note**: Both remotes receive the same content. Personal experiment logs in `logs/*.md` are gitignored and won't be pushed to either.
+**Key Points:**
+- `full` branch: Personal notes, experiment logs, everything
+- `main` branch: Clean code for lab sharing
+- `logs/*.md`: Only tracked in `full` branch
