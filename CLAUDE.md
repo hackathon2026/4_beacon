@@ -87,3 +87,23 @@ model = NeuroMambaModel(task_type="classification", num_classes=2)
 model.fit(X_train, y_train)
 predictions = model.predict(X_test)
 ```
+
+## Git Workflow
+
+Two remotes are configured:
+
+| Remote | URL | Purpose |
+|--------|-----|---------|
+| `origin` | github.com/BogyeomKim/beacon-benchmark | Personal backup |
+| `lab` | github.com/Transconnectome/beacon-benchmark | Lab sharing |
+
+```bash
+# Push to both remotes
+git push origin main   # Personal
+git push lab main      # Lab
+
+# Or push to both at once
+git push origin main && git push lab main
+```
+
+**Note**: Both remotes receive the same content. Personal experiment logs in `logs/*.md` are gitignored and won't be pushed to either.
