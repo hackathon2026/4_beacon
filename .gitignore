@@ -60,15 +60,6 @@ logs/slurm_*.err
 *.out
 *.err
 
-# Personal experiment logs (keep local only)
-logs/*.md
-logs/E*
-
-# Personal notes (Obsidian vault - not for lab GitHub)
-00-Index.md
-01-Daily/
-02-Experiments/
-03-Literature/
-04-Ideas/
-05-Published/
-NBB-CHECKLIST.md
+# Note: Personal notes (00-05 folders) are stored OUTSIDE this repo
+# Location: /scratch/connectome/kimbo/beacon-notes/
+# This keeps the repo clean and avoids git branch complications

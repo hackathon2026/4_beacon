@@ -261,37 +261,67 @@ model.fit(X_train, y_train, subject_ids=train_ids)
 predictions = model.predict(X_test, subject_ids=test_ids)
 ```
 
+## Folder Structure (IMPORTANT)
+
+**개인 노트와 코드 저장소를 분리**하여 git 문제 방지:
+
+```
+/scratch/connectome/kimbo/
+├── beacon-benchmark/     ← Git repo (코드만)
+│   ├── beacon/           # 패키지 코드
+│   ├── configs/          # YAML 설정
+│   ├── scripts/          # 실행 스크립트
+│   ├── tests/            # 테스트
+│   ├── logs/             # 실험 로그 (*.md, slurm_*.out/err)
+│   └── results/          # 벤치마크 결과
+│
+└── beacon-notes/         ← 개인 노트 (Git 밖)
+    ├── 00-Index.md       # 프로젝트 개요
+    ├── 01-Daily/         # 일일 작업 로그
+    ├── 02-Experiments/   # 실험 노트
+    ├── 03-Literature/    # 논문 읽기 노트
+    ├── 04-Ideas/         # 설계 문서
+    └── 05-Published/     # 정리본
+```
+
+**규칙:**
+- 개인 노트 (00-05)는 `beacon-notes/`에 저장 (Git repo 밖)
+- 코드와 실험 로그만 Git으로 관리
+- 이렇게 하면 브랜치 전환 시 파일 손실 없음
+
 ## Git Workflow
-
-### Branches
-
-| Branch | Content | Remote |
-|--------|---------|--------|
-| `main` | Code only | `lab` (Transconnectome) |
-| `full` | Code + logs/*.md + notes | `origin` (Personal) |
 
 ### Remotes
 
-| Remote | URL | Branch |
-|--------|-----|--------|
-| `origin` | github.com/BogyeomKim/beacon-benchmark | full |
-| `lab` | github.com/Transconnectome/beacon-benchmark | main |
+| Remote | URL | Purpose |
+|--------|-----|---------|
+| `origin` | github.com/BogyeomKim/beacon-benchmark | Personal backup |
+| `lab` | github.com/Transconnectome/beacon-benchmark | Lab sharing |
 
-### Workflow
+### Daily Workflow
 
 ```bash
-# Work on full branch (includes everything)
-git checkout full
+# 1. 코드 작업 (beacon-benchmark/ 안에서)
+cd /scratch/connectome/kimbo/beacon-benchmark
 git add . && git commit -m "message"
-git push origin full    # Personal GitHub
 
-# Share code with lab
-git checkout main
-git merge full
-git push lab main       # Lab GitHub
+# 2. Personal GitHub에 push
+git push origin main
+
+# 3. Lab GitHub에 push
+git push lab main
+```
+
+### 개인 노트 작업
+
+```bash
+# 개인 노트는 별도 폴더에서 관리 (Git 밖)
+cd /scratch/connectome/kimbo/beacon-notes
+# Obsidian이나 에디터로 편집
 ```
 
 **Key Points:**
-- `full` branch: Personal notes, experiment logs, everything
-- `main` branch: Clean code for lab sharing
-- `logs/*.md`: Only tracked in `full` branch
+- `beacon-benchmark/`: Git repo - 코드, configs, logs, results
+- `beacon-notes/`: Git 밖 - 개인 노트, 아이디어, 문헌 정리
+- 브랜치 전환 불필요 - `main` 브랜치만 사용
+- 실험 로그 (`logs/*.md`)는 Git에 포함
