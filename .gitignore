@@ -60,6 +60,6 @@ logs/slurm_*.err
 *.out
 *.err
 
-# Note: This is the 'full' branch
-# Personal notes (00-05, logs/*.md) ARE tracked here
-# They are excluded only in 'main' branch for lab sharing
+# Note: Personal notes (00-05 folders) are stored OUTSIDE this repo
+# Location: /scratch/connectome/kimbo/beacon-notes/
+# This keeps the repo clean and avoids git branch complications
