@@ -49,6 +49,8 @@ class ROIExtractor(BasePreprocessor):
         normalize: bool = True,
         normalization_method: str = "robust",  # "robust" (median/IQR) or "zscore"
         cache_dir: Optional[str] = None,
+        target_n_rois: Optional[int] = None,  # Pad to this many ROIs if specified
+        target_time_len: Optional[int] = None,  # Pad/truncate to this time length
     ):
         """Initialize ROI extractor.
 
@@ -58,6 +60,8 @@ class ROIExtractor(BasePreprocessor):
             normalize: Whether to apply normalization. Default True.
             normalization_method: "robust" for median/IQR (Brain-JEPA default) or "zscore".
             cache_dir: Directory to cache atlas files. Default ~/.beacon/atlases.
+            target_n_rois: Pad output to exactly this many ROIs (for Brain-JEPA: 450).
+            target_time_len: Pad/truncate time dimension to this length (for Brain-JEPA: 160).
         """
         super().__init__(
             n_cortical_rois=n_cortical_rois,
@@ -77,6 +81,8 @@ class ROIExtractor(BasePreprocessor):
         self.n_rois = n_cortical_rois + n_subcortical_rois  # 450 total
         self.normalize = normalize
         self.normalization_method = normalization_method
+        self.target_n_rois = target_n_rois if target_n_rois is not None else self.n_rois
+        self.target_time_len = target_time_len
 
         # Cache directory for atlases
         if cache_dir is None:
@@ -217,20 +223,43 @@ class ROIExtractor(BasePreprocessor):
         subcortical_ts = subcortical_masker.fit_transform(nii_img)  # (T, 50)
 
         # Concatenate: subcortical first (Brain-JEPA convention)
-        # Shape: (T, 450)
+        # Shape: (T, n_extracted_rois)
         roi_ts = np.concatenate([subcortical_ts, cortical_ts], axis=1)
+        T_orig = roi_ts.shape[0]
+        n_extracted = roi_ts.shape[1]
 
         # Transpose to (n_rois, T)
-        roi_ts = roi_ts.T  # (450, T)
+        roi_ts = roi_ts.T  # (n_extracted, T)
 
-        # Apply normalization
+        # Pad ROIs to target_n_rois if needed (fill with zeros)
+        if n_extracted < self.target_n_rois:
+            padding = np.zeros((self.target_n_rois - n_extracted, T_orig), dtype=roi_ts.dtype)
+            roi_ts = np.concatenate([roi_ts, padding], axis=0)
+        elif n_extracted > self.target_n_rois:
+            roi_ts = roi_ts[:self.target_n_rois, :]
+
+        # Apply normalization (before time padding to avoid normalizing zeros)
         if self.normalize:
             if self.normalization_method == "robust":
                 roi_ts = self._robust_scale(roi_ts)
             elif self.normalization_method == "zscore":
                 roi_ts = self._zscore(roi_ts)
 
-        # Add channel dimension for Brain-JEPA: (1, 450, T)
+        # Pad/truncate time dimension to target_time_len if specified
+        if self.target_time_len is not None:
+            T_current = roi_ts.shape[1]
+            if T_current < self.target_time_len:
+                # Pad with zeros (edge padding could also be used)
+                time_padding = np.zeros(
+                    (roi_ts.shape[0], self.target_time_len - T_current),
+                    dtype=roi_ts.dtype
+                )
+                roi_ts = np.concatenate([roi_ts, time_padding], axis=1)
+            elif T_current > self.target_time_len:
+                # Truncate to target length (take first target_time_len frames)
+                roi_ts = roi_ts[:, :self.target_time_len]
+
+        # Add channel dimension for Brain-JEPA: (1, n_rois, T)
         roi_ts = roi_ts[np.newaxis, :, :]
 
         return roi_ts.astype(np.float32)

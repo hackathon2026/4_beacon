@@ -1,13 +1,16 @@
 """Command-line interface for BEACON.
 
 Usage:
-    # Scalar tasks (per-subject prediction)
+    # Scalar tasks with baselines
     beacon run --task sex --model ridge --dataset lepetitprince --data-dir /path/to/data
     beacon run --task age --model pca_ridge --dataset lepetitprince --language EN
 
-    # Timeseries tasks (per-TR prediction)
+    # Scalar tasks with Foundation models (auto preprocessing)
+    beacon run --task sex --model brain_jepa --dataset lepetitprince --data-dir /path/to/data
+    beacon run --task sex --model swift --dataset lepetitprince --data-dir /path/to/data
+
+    # Timeseries tasks
     beacon run --task f0 --model pca_ridge --dataset lepetitprince --data-dir /path/to/data
-    beacon run --task f0 --hrf-method convolve --hrf-model spm --include-derivative
 
     beacon list datasets
     beacon list models
@@ -40,10 +43,21 @@ def main():
     run_parser.add_argument('--task', '-t', required=True,
                            choices=['sex', 'age', 'f0', 'intensity', 'logfreq'],
                            help='Task: sex/age (scalar) or f0/intensity/logfreq (timeseries)')
-    run_parser.add_argument('--model', '-m', required=True, choices=['ridge', 'pca_ridge'],
-                           help='Model to use')
+    run_parser.add_argument('--model', '-m', required=True,
+                           choices=['ridge', 'pca_ridge', 'brain_jepa', 'swift', 'neuromamba'],
+                           help='Model: baselines (ridge, pca_ridge) or foundation (brain_jepa, swift, neuromamba)')
     run_parser.add_argument('--dataset', '-d', required=True, choices=['lepetitprince'],
                            help='Dataset to use')
+
+    # Foundation model options
+    run_parser.add_argument('--checkpoint', type=str, default=None,
+                           help='Path to pretrained checkpoint (Foundation models)')
+    run_parser.add_argument('--freeze-encoder', action='store_true',
+                           help='Freeze encoder weights during finetuning')
+    run_parser.add_argument('--batch-size', type=int, default=8,
+                           help='Batch size for Foundation models (default: 8)')
+    run_parser.add_argument('--epochs', type=int, default=50,
+                           help='Training epochs for Foundation models (default: 50)')
     run_parser.add_argument('--data-dir', required=True, type=str,
                            help='Path to dataset directory')
     run_parser.add_argument('--language', type=str, default=None,
@@ -116,6 +130,19 @@ def run_benchmark(args):
     from beacon.evaluation import EvaluationEngine, EvalResult, EvaluationResult
     from beacon.preprocessing import SpatialSmoother
 
+    # Foundation model imports (optional)
+    FOUNDATION_MODELS = {'brain_jepa', 'swift', 'neuromamba'}
+    is_foundation = args.model in FOUNDATION_MODELS
+
+    if is_foundation:
+        try:
+            from beacon.models import BrainJEPAModel, SwiFTModel, NeuroMambaModel
+            from beacon.preprocessing import ROIExtractor, VoxelResampler
+        except ImportError as e:
+            print(f"Error: Foundation model dependencies not available: {e}")
+            print("Install with: pip install torch nibabel nilearn")
+            return 1
+
     verbose = not args.quiet
 
     # Determine if this is a scalar or timeseries task
@@ -152,9 +179,34 @@ def run_benchmark(args):
         if is_timeseries:
             print(f"  Run/Section: {args.run}")
 
-    # 2. Create preprocessor (if smoothing requested)
+    # 2. Create preprocessor (auto-routing based on model input_type)
     preprocessor = None
-    if args.smoothing is not None and args.smoothing > 0:
+
+    # Model → Preprocessor mapping
+    MODEL_PREPROCESSOR_MAP = {
+        'brain_jepa': 'roi',      # ROIExtractor (450 ROIs)
+        'swift': 'voxel',         # VoxelResampler (96³)
+        'neuromamba': 'voxel',    # VoxelResampler (96³)
+    }
+
+    if args.model in MODEL_PREPROCESSOR_MAP:
+        preproc_type = MODEL_PREPROCESSOR_MAP[args.model]
+        if preproc_type == 'roi':
+            preprocessor = ROIExtractor(
+                n_cortical_rois=400,
+                n_subcortical_rois=50,
+                normalize=True,
+                target_n_rois=450,
+                target_time_len=160,  # Brain-JEPA default
+            )
+        elif preproc_type == 'voxel':
+            preprocessor = VoxelResampler(
+                target_shape=(96, 96, 96),
+                normalization_method='swift_znorm',
+            )
+        if verbose:
+            print(f"\n[2/5] Auto-selecting preprocessor for {args.model}: {preprocessor.name}")
+    elif args.smoothing is not None and args.smoothing > 0:
         preprocessor = SpatialSmoother(fwhm=args.smoothing)
         if verbose:
             print(f"\n[2/5] Creating preprocessor: {preprocessor.name}")
@@ -214,12 +266,42 @@ def run_benchmark(args):
             task_type=task_type,
             n_components=args.n_components,
         )
+    elif args.model == 'brain_jepa':
+        model = BrainJEPAModel(
+            checkpoint_path=args.checkpoint,
+            task_type=task_type,
+            num_classes=2 if task_type == 'classification' else 1,
+            freeze_encoder=args.freeze_encoder,
+            batch_size=args.batch_size,
+            num_epochs=args.epochs,
+        )
+    elif args.model == 'swift':
+        model = SwiFTModel(
+            checkpoint_path=args.checkpoint,
+            task_type=task_type,
+            num_classes=2 if task_type == 'classification' else 1,
+            freeze_encoder=args.freeze_encoder,
+            batch_size=args.batch_size,
+            num_epochs=args.epochs,
+        )
+    elif args.model == 'neuromamba':
+        model = NeuroMambaModel(
+            checkpoint_path=args.checkpoint,
+            task_type=task_type,
+            num_classes=2 if task_type == 'classification' else 1,
+            freeze_encoder=args.freeze_encoder,
+            batch_size=args.batch_size,
+            num_epochs=args.epochs,
+        )
     else:
         print(f"Error: Unknown model '{args.model}'")
         return 1
 
     if verbose:
         print(f"  Model: {model.model_name}")
+        if is_foundation:
+            print(f"  Checkpoint: {args.checkpoint or 'None (random init)'}")
+            print(f"  Freeze encoder: {args.freeze_encoder}")
 
     # 5. Run evaluation (with 8:2 train-test split)
     if verbose:

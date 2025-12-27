@@ -341,14 +341,42 @@ class BrainJEPAModel(BaseModel):
 
         # Load pretrained weights if checkpoint provided
         if self.checkpoint_path is not None:
-            checkpoint = torch.load(self.checkpoint_path, map_location=self.device)
+            # Always load to CPU first to avoid GPU memory issues during deserialization
+            checkpoint = torch.load(self.checkpoint_path, map_location='cpu')
             if "encoder" in checkpoint:
-                encoder.load_state_dict(checkpoint["encoder"])
-                print(f"Loaded encoder weights from {self.checkpoint_path}")
+                state_dict = checkpoint["encoder"]
             else:
-                # Try loading directly
-                encoder.load_state_dict(checkpoint)
-                print(f"Loaded encoder weights from {self.checkpoint_path}")
+                state_dict = checkpoint
+
+            # Remove 'module.' prefix if saved with DDP/DataParallel
+            new_state_dict = {}
+            for k, v in state_dict.items():
+                if k.startswith("module."):
+                    new_state_dict[k[7:]] = v  # Remove 'module.' prefix
+                else:
+                    new_state_dict[k] = v
+
+            # Filter out positional embedding keys that may have size mismatch
+            # (due to different input sizes between pretraining and finetuning)
+            keys_to_skip = []
+            for k, v in new_state_dict.items():
+                if 'pos_embed' in k or 'emb_h' in k:
+                    # Check if shapes match
+                    if k in encoder.state_dict():
+                        if v.shape != encoder.state_dict()[k].shape:
+                            print(f"Skipping {k}: checkpoint {v.shape} vs model {encoder.state_dict()[k].shape}")
+                            keys_to_skip.append(k)
+
+            for k in keys_to_skip:
+                del new_state_dict[k]
+
+            # Load with strict=False to allow missing/extra keys
+            missing, unexpected = encoder.load_state_dict(new_state_dict, strict=False)
+            if missing:
+                print(f"Missing keys (will be randomly initialized): {len(missing)} keys")
+            if unexpected:
+                print(f"Unexpected keys (ignored): {len(unexpected)} keys")
+            print(f"Loaded encoder weights from {self.checkpoint_path}")
 
         return encoder
 
