@@ -9,10 +9,10 @@ description = "Benchmark for Ecological Assessment of Cognitive/Neural function"
 readme = "README.md"
 license = {text = "MIT"}
 authors = [
-    {name = "Bogyeom Kim", email = "bogyeom.kim@example.com"}
+    {name = "Transconnectome Lab"}
 ]
 maintainers = [
-    {name = "Bogyeom Kim", email = "bogyeom.kim@example.com"}
+    {name = "Transconnectome Lab"}
 ]
 keywords = [
     "fmri",

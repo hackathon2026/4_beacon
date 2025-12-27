@@ -1,0 +1,39 @@
+# Timeseries Prediction Benchmark
+
+benchmark_id: BM-TIMESERIES
+name: "Timeseries Prediction"
+description: "TR-level feature prediction from fMRI"
+status: ready
+
+# Task
+task_type: timeseries
+task_class: TimeseriesTask
+output: sequence  # (T, D) features per TR
+
+# Targets
+targets:
+  - prosody      # pitch, intensity, rms
+  - word_info    # frequency, surprisal
+
+# Evaluation
+metrics:
+  primary: correlation
+  secondary:
+    - mse
+    - non_zero_mse  # for sparse targets
+
+# Protocol
+cv_folds: 5
+test_size: 0.2
+random_state: 42
+
+# Compatible
+datasets:
+  - lepetitprince
+models:
+  - ridge
+  - pca_ridge
+  # Foundation models need Seq2Seq wrapper
+  - brain_jepa + CrossAttentionDecoder
+  - swift + CrossAttentionDecoder
+  - neuromamba + CrossAttentionDecoder

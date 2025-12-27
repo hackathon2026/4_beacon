@@ -1,44 +1,34 @@
-# Narratives Dataset Configuration
-# Reference: Nastase et al. (2021) "Narratives fMRI dataset"
+# Narratives Dataset
+# OpenNeuro: https://openneuro.org/datasets/ds002345
+# Reference: Nastase et al. (2021)
 
-dataset_id: DS-NARRATIVES
-name: "Narratives (Nastase et al. 2021)"
-modality: fmri
-paradigm: naturalistic
+dataset_id: narratives
+name: "Narratives"
+description: "Multi-story naturalistic fMRI dataset"
+openneuro_id: ds002345
+status: planned  # Not yet implemented
 
-# Dataset statistics
-n_subjects: 345
-n_stories: 27
-total_duration_hours: 4.6
-tr_seconds: 1.5
+# Subjects
+subjects:
+  total: 345
+  stories: 27
 
-# Data paths (set via environment variable or override)
-data_path: "${BEACON_DATA_ROOT}/ds002345"
-derivatives_path: "${BEACON_DATA_ROOT}/ds002345/derivatives"
+# Acquisition
+tr: 1.5
+duration_hours: 4.6
 
-# Preprocessing variants
-preprocessing:
-  - name: afni-smooth
-    description: "6mm FWHM smoothed (recommended for ISC, temporal alignment)"
-  - name: afni-nosmooth
-    description: "Non-smoothed (recommended for MVPA)"
-
-# Available annotations
-annotations:
-  - word_onset      # from Gentle forced-alignment
-  - transcript      # story transcripts
-  - surprisal       # GPT-2 surprisal (derivatives)
-  - acoustic        # acoustic features
-
-# Metadata columns
-metadata_columns:
-  - participant_id
-  - age
+# Available labels
+labels:
   - sex
-  - story_id
+  - age
+
+# Annotations
+annotations:
+  - word_onset    # Gentle forced-alignment
+  - transcript
+  - surprisal     # GPT-2
 
 # Notes
 notes: |
-  Primary dataset for BEACON.
-  60+ derivative studies available.
+  Primary dataset for Phase 2.
   ISC: ~0.55 (EAC left), ~0.49 (EAC right)

@@ -60,5 +60,6 @@ logs/slurm_*.err
 *.out
 *.err
 
-# Note: logs/*.md are tracked in 'full' branch (personal GitHub)
-# but excluded from 'main' branch (lab GitHub)
+# Note: This is the 'full' branch
+# Personal notes (00-05, logs/*.md) ARE tracked here
+# They are excluded only in 'main' branch for lab sharing

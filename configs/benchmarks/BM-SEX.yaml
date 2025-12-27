@@ -1,38 +1,34 @@
 # Sex Classification Benchmark
-# First benchmark for BEACON Alpha milestone
 
 benchmark_id: BM-SEX
 name: "Sex Classification"
-description: "Binary sex classification from fMRI data"
+description: "Binary sex classification from fMRI"
+status: ready
 
-# Task specification
-output_type: scalar
-target_complexity: demographic
+# Task
+task_type: scalar
 task_class: SexClassificationTask
+output: binary  # M=0, F=1
 
 # Evaluation
-primary_metric: auroc
-secondary_metrics:
-  - accuracy
-  - balanced_accuracy
+metrics:
+  primary: balanced_accuracy
+  secondary:
+    - accuracy
+    - auroc
 
-# Dataset compatibility
-compatible_datasets:
-  - DS-NARRATIVES
-  - DS-SHERLOCK
-  - DS-EMOFILM
-
-# Cross-validation
+# Protocol
 cv_folds: 5
+test_size: 0.2
+random_state: 42
 stratified: true
 
-# Baseline reference
-baseline:
-  model: ridge
-  expected_auroc: 0.80  # approximate
-
-# Notes
-notes: |
-  Demographic scalar task.
-  Used as sanity check for pipeline.
-  Most datasets have sex labels available.
+# Compatible
+datasets:
+  - lepetitprince
+models:
+  - ridge
+  - pca_ridge
+  - brain_jepa
+  - swift
+  - neuromamba
