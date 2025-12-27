@@ -519,6 +519,10 @@ class BrainJEPAModel(BaseModel):
         best_loss = float("inf")
         patience_counter = 0
 
+        # Use mixed precision for flash_attn compatibility (requires fp16/bf16)
+        use_amp = torch.cuda.is_available()
+        scaler = torch.cuda.amp.GradScaler() if use_amp else None
+
         model.train()
         for epoch in range(self.num_epochs):
             epoch_loss = 0.0
@@ -527,10 +531,20 @@ class BrainJEPAModel(BaseModel):
                 batch_y = batch_y.to(self.device)
 
                 optimizer.zero_grad()
-                outputs = model(batch_X)
-                loss = criterion(outputs, batch_y)
-                loss.backward()
-                optimizer.step()
+
+                # Use automatic mixed precision for flash_attn (requires fp16/bf16)
+                if use_amp:
+                    with torch.cuda.amp.autocast():
+                        outputs = model(batch_X)
+                        loss = criterion(outputs, batch_y)
+                    scaler.scale(loss).backward()
+                    scaler.step(optimizer)
+                    scaler.update()
+                else:
+                    outputs = model(batch_X)
+                    loss = criterion(outputs, batch_y)
+                    loss.backward()
+                    optimizer.step()
 
                 epoch_loss += loss.item()
 
@@ -577,10 +591,16 @@ class BrainJEPAModel(BaseModel):
         loader = DataLoader(dataset, batch_size=self.batch_size, shuffle=False)
 
         predictions = []
+        use_amp = torch.cuda.is_available()
         with torch.no_grad():
             for (batch_X,) in loader:
                 batch_X = batch_X.to(self.device)
-                outputs = model(batch_X)
+                # Use autocast for flash_attn compatibility
+                if use_amp:
+                    with torch.cuda.amp.autocast():
+                        outputs = model(batch_X)
+                else:
+                    outputs = model(batch_X)
 
                 if self.task_type == "classification":
                     preds = outputs.argmax(dim=1)
