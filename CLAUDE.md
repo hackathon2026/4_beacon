@@ -45,10 +45,14 @@ beacon/
 │   ├── baselines/
 │   │   ├── ridge.py           # RidgeModel
 │   │   └── pca_ridge.py       # PCARidgeModel
-│   └── foundation/
-│       ├── brain_jepa.py      # BrainJEPAModel (ROI input)
-│       ├── swift.py           # SwiFTModel (voxel input)
-│       └── neuromamba.py      # NeuroMambaModel (voxel input)
+│   ├── foundation/
+│   │   ├── brain_jepa.py      # BrainJEPAModel (ROI input)
+│   │   ├── swift.py           # SwiFTModel (voxel input)
+│   │   └── neuromamba.py      # NeuroMambaModel (voxel input)
+│   └── wrappers/              # Seq2Seq wrappers (Timeseries용)
+│       ├── base.py            # BaseSeq2SeqWrapper ABC
+│       ├── interpolation.py   # SimpleSeq2SeqWrapper
+│       └── cross_attention.py # CrossAttentionDecoder (권장)
 ├── preprocessing/
 │   ├── base.py                # BasePreprocessor ABC
 │   ├── spatial.py             # SpatialSmoother (FWHM smoothing)
@@ -115,6 +119,28 @@ class RidgeModel(BaseModel): ...
 | `brain_jepa` | (batch, 450, T) | `ROIExtractor` | Yes |
 | `swift` | (batch, 96, 96, 96, T) | `VoxelResampler` | Yes |
 | `neuromamba` | (batch, 96, 96, 96, T) | `VoxelResampler` | Yes |
+
+### Seq2Seq Wrappers (for Timeseries Tasks)
+
+Wrappers to match encoder output length (T') to target length (T):
+
+| Wrapper | Method | Use Case |
+|---------|--------|----------|
+| `SimpleSeq2SeqWrapper` | Linear interpolation | Fast baseline |
+| `CrossAttentionDecoder` | Cross-attention | Recommended |
+
+```python
+from beacon.models.wrappers import CrossAttentionDecoder
+
+# Wrap a foundation model for timeseries prediction
+encoder = SwiFTModel(task_type="regression")
+model = CrossAttentionDecoder(
+    encoder=encoder,
+    encoder_dim=768,
+    target_seq_len=300,  # Number of TRs to predict
+    output_dim=3         # Prosody features (pitch, intensity, rms)
+)
+```
 
 **auto_preprocess**: When enabled, models automatically handle preprocessing:
 ```python
