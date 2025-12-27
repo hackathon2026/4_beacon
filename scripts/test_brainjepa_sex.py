@@ -5,8 +5,20 @@ import sys
 import time
 from pathlib import Path
 import numpy as np
+import gc
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
+
+# Clean up GPU memory before starting
+import torch
+if torch.cuda.is_available():
+    torch.cuda.empty_cache()
+    gc.collect()
+    # Print GPU info
+    print(f"CUDA device: {torch.cuda.current_device()}")
+    print(f"GPU memory: {torch.cuda.get_device_properties(0).total_memory / 1e9:.1f} GB")
+    print(f"Allocated: {torch.cuda.memory_allocated() / 1e6:.1f} MB")
+    print(f"Cached: {torch.cuda.memory_reserved() / 1e6:.1f} MB")
 
 CHECKPOINT_PRETRAIN = "/scratch/connectome/kimbo/Brain-JEPA/checkpoints/BrainJEPA-Checkpoints/Pretraining/jepa-ep300.pth.tar"
 DATA_DIR = "/storage/connectome/kimbo/ds003643"
@@ -70,6 +82,12 @@ def test_classification(X, y, use_pretrained):
     print(f"\n{'='*50}")
     print(f"Training with {tag} weights")
     print(f"{'='*50}")
+
+    # Check GPU status before model loading
+    import subprocess
+    print("\n[GPU Status before model creation]")
+    subprocess.run(["nvidia-smi", "--query-gpu=index,memory.used,memory.free", "--format=csv"], check=False)
+    print()
 
     # Brain-JEPA original config: 450 ROIs, 160 time
     model = BrainJEPAModel(

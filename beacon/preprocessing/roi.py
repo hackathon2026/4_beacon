@@ -1,14 +1,22 @@
 """ROI extraction preprocessor for Brain-JEPA compatibility.
 
 Converts 4D voxel fMRI data to ROI timeseries using Schaefer + Tian parcellation.
+Includes caching support to avoid repeated extraction.
 """
 
 from pathlib import Path
-from typing import Optional, Tuple, Union
+from typing import Optional, Sequence, Tuple, Union
 
 import numpy as np
 
 from beacon.preprocessing.base import BasePreprocessor
+
+# Try importing torch for caching
+try:
+    import torch
+    TORCH_AVAILABLE = True
+except ImportError:
+    TORCH_AVAILABLE = False
 
 # Try importing nilearn - optional dependency
 try:
@@ -48,7 +56,8 @@ class ROIExtractor(BasePreprocessor):
         n_subcortical_rois: int = 50,
         normalize: bool = True,
         normalization_method: str = "robust",  # "robust" (median/IQR) or "zscore"
-        cache_dir: Optional[str] = None,
+        atlas_cache_dir: Optional[str] = None,
+        roi_cache_dir: Optional[str] = None,  # Cache for extracted ROI .pt files
         target_n_rois: Optional[int] = None,  # Pad to this many ROIs if specified
         target_time_len: Optional[int] = None,  # Pad/truncate to this time length
     ):
@@ -59,7 +68,8 @@ class ROIExtractor(BasePreprocessor):
             n_subcortical_rois: Number of subcortical ROIs (Tian atlas). Default 50.
             normalize: Whether to apply normalization. Default True.
             normalization_method: "robust" for median/IQR (Brain-JEPA default) or "zscore".
-            cache_dir: Directory to cache atlas files. Default ~/.beacon/atlases.
+            atlas_cache_dir: Directory to cache atlas files. Default ~/.beacon/atlases.
+            roi_cache_dir: Directory to cache extracted ROI .pt files. If set, enables caching.
             target_n_rois: Pad output to exactly this many ROIs (for Brain-JEPA: 450).
             target_time_len: Pad/truncate time dimension to this length (for Brain-JEPA: 160).
         """
@@ -85,10 +95,15 @@ class ROIExtractor(BasePreprocessor):
         self.target_time_len = target_time_len
 
         # Cache directory for atlases
-        if cache_dir is None:
-            cache_dir = Path.home() / ".beacon" / "atlases"
-        self.cache_dir = Path(cache_dir)
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        if atlas_cache_dir is None:
+            atlas_cache_dir = Path.home() / ".beacon" / "atlases"
+        self.atlas_cache_dir = Path(atlas_cache_dir)
+        self.atlas_cache_dir.mkdir(parents=True, exist_ok=True)
+
+        # Cache directory for extracted ROI .pt files
+        self.roi_cache_dir = Path(roi_cache_dir) if roi_cache_dir else None
+        if self.roi_cache_dir:
+            self.roi_cache_dir.mkdir(parents=True, exist_ok=True)
 
         # Load atlases (lazy loading)
         self._cortical_masker = None
@@ -102,7 +117,7 @@ class ROIExtractor(BasePreprocessor):
                 n_rois=self.n_cortical_rois,
                 yeo_networks=7,  # 7 networks version
                 resolution_mm=2,
-                data_dir=str(self.cache_dir),
+                data_dir=str(self.atlas_cache_dir),
             )
             self._cortical_masker = NiftiLabelsMasker(
                 labels_img=schaefer["maps"],
@@ -114,7 +129,7 @@ class ROIExtractor(BasePreprocessor):
         """Load Tian subcortical atlas and create masker."""
         if self._subcortical_masker is None:
             # Tian atlas needs to be downloaded manually
-            tian_path = self.cache_dir / self.TIAN_FILENAME
+            tian_path = self.atlas_cache_dir / self.TIAN_FILENAME
 
             if not tian_path.exists():
                 # Try to download
@@ -135,6 +150,41 @@ class ROIExtractor(BasePreprocessor):
                 standardize=False,
             )
         return self._subcortical_masker
+
+    def _get_cache_path(self, subject_id: str) -> Path:
+        """Get cache file path for a subject."""
+        if self.roi_cache_dir is None:
+            return None
+        return self.roi_cache_dir / f"{subject_id}_roi.pt"
+
+    def _load_from_cache(self, subject_id: str) -> Optional[np.ndarray]:
+        """Load cached ROI data if available."""
+        if not TORCH_AVAILABLE or self.roi_cache_dir is None:
+            return None
+
+        cache_path = self._get_cache_path(subject_id)
+        if cache_path and cache_path.exists():
+            try:
+                data = torch.load(cache_path)
+                if isinstance(data, torch.Tensor):
+                    return data.numpy()
+                return data
+            except Exception as e:
+                print(f"Warning: Failed to load cache for {subject_id}: {e}")
+                return None
+        return None
+
+    def _save_to_cache(self, subject_id: str, data: np.ndarray) -> None:
+        """Save ROI data to cache."""
+        if not TORCH_AVAILABLE or self.roi_cache_dir is None:
+            return
+
+        cache_path = self._get_cache_path(subject_id)
+        if cache_path:
+            try:
+                torch.save(torch.from_numpy(data), cache_path)
+            except Exception as e:
+                print(f"Warning: Failed to save cache for {subject_id}: {e}")
 
     def _robust_scale(self, data: np.ndarray) -> np.ndarray:
         """Apply robust scaling (median/IQR) per ROI.
@@ -177,6 +227,7 @@ class ROIExtractor(BasePreprocessor):
         self,
         data: np.ndarray,
         affine: Optional[np.ndarray] = None,
+        subject_id: Optional[str] = None,
         **kwargs,
     ) -> np.ndarray:
         """Transform 4D voxel fMRI to ROI timeseries.
@@ -186,6 +237,8 @@ class ROIExtractor(BasePreprocessor):
                 - np.ndarray (T, X, Y, Z) or (X, Y, Z, T) voxels
                 - nibabel Nifti1Image
             affine: Affine transformation matrix (required if data is ndarray)
+            subject_id: Subject identifier for caching. If provided and roi_cache_dir
+                is set, will check cache first and save result to cache.
             **kwargs: Additional arguments (unused)
 
         Returns:
@@ -193,6 +246,11 @@ class ROIExtractor(BasePreprocessor):
             - First 50 ROIs: Subcortical (Tian S3)
             - Last 400 ROIs: Cortical (Schaefer 400)
         """
+        # Check cache first
+        if subject_id:
+            cached = self._load_from_cache(subject_id)
+            if cached is not None:
+                return cached
         # Handle nibabel image input
         if hasattr(data, 'get_fdata'):
             # It's a nibabel image
@@ -261,8 +319,13 @@ class ROIExtractor(BasePreprocessor):
 
         # Add channel dimension for Brain-JEPA: (1, n_rois, T)
         roi_ts = roi_ts[np.newaxis, :, :]
+        roi_ts = roi_ts.astype(np.float32)
 
-        return roi_ts.astype(np.float32)
+        # Save to cache
+        if subject_id:
+            self._save_to_cache(subject_id, roi_ts)
+
+        return roi_ts
 
     @property
     def name(self) -> str:

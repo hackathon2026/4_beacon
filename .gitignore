@@ -53,3 +53,13 @@ data/
 *.h5
 *.hdf5
 pip-wheel-metadata/
+
+# SLURM logs
+logs/slurm_*.out
+logs/slurm_*.err
+*.out
+*.err
+
+# Personal experiment logs (keep local only)
+logs/*.md
+logs/E*

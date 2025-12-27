@@ -9,7 +9,7 @@ for classification (e.g., sex) or regression (e.g., age) tasks.
 
 import sys
 from pathlib import Path
-from typing import Dict, Optional, Tuple, Union
+from typing import Dict, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
@@ -78,6 +78,9 @@ class BrainJEPAModel(BaseModel):
 
     input_type = "roi"  # Expects ROI timeseries input
 
+    # Default cache subdirectory
+    DEFAULT_CACHE_SUBDIR = "roi_cache"
+
     def __init__(
         self,
         checkpoint_path: Optional[str] = None,
@@ -96,6 +99,10 @@ class BrainJEPAModel(BaseModel):
         # Timeseries-specific parameters
         output_len: Optional[int] = None,
         seq2seq_wrapper: str = "cross_attention",
+        # Auto preprocessing parameters
+        auto_preprocess: bool = False,
+        cache_dir: Optional[str] = None,
+        data_dir: Optional[str] = None,
         **kwargs,
     ):
         """Initialize Brain-JEPA model.
@@ -165,6 +172,71 @@ class BrainJEPAModel(BaseModel):
         self._head = None
         self._wrapper = None  # Seq2Seq wrapper for timeseries
         self._model = None
+
+        # Auto preprocessing settings
+        self.auto_preprocess = auto_preprocess
+        self.data_dir = Path(data_dir) if data_dir else None
+
+        # Set up cache directory
+        if cache_dir:
+            self.cache_dir = Path(cache_dir)
+        elif data_dir:
+            self.cache_dir = Path(data_dir) / "derivatives" / ".beacon_cache" / self.DEFAULT_CACHE_SUBDIR
+        else:
+            self.cache_dir = None
+
+        if self.cache_dir:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+
+        # ROI extractor (lazy loading)
+        self._extractor = None
+
+    def _get_extractor(self):
+        """Get or create ROIExtractor with caching enabled."""
+        if self._extractor is None:
+            from beacon.preprocessing import ROIExtractor
+            self._extractor = ROIExtractor(
+                n_cortical_rois=400,
+                n_subcortical_rois=50,
+                normalize=True,
+                normalization_method="robust",
+                roi_cache_dir=str(self.cache_dir) if self.cache_dir else None,
+                target_n_rois=self.n_rois,
+                target_time_len=self.crop_size[1] if self.crop_size else None,
+            )
+        return self._extractor
+
+    def _preprocess_data(
+        self,
+        X: Union[np.ndarray, "Sequence"],
+        subject_ids: Optional["Sequence[str]"] = None,
+        affine: Optional[np.ndarray] = None,
+    ) -> np.ndarray:
+        """Preprocess raw fMRI data to ROI format.
+
+        Args:
+            X: Raw fMRI data - either single 4D array or list of subjects.
+            subject_ids: Subject identifiers for caching.
+            affine: Affine matrix for the fMRI data.
+
+        Returns:
+            ROI data in (N, 1, n_rois, T) format.
+        """
+        extractor = self._get_extractor()
+
+        # Handle list of subjects
+        if isinstance(X, (list, tuple)):
+            results = []
+            for i, x in enumerate(X):
+                sid = subject_ids[i] if subject_ids else None
+                roi = extractor.transform(x, affine=affine, subject_id=sid)
+                results.append(roi)
+            return np.stack(results, axis=0)
+
+        # Single subject
+        sid = subject_ids[0] if subject_ids else None
+        roi = extractor.transform(X, affine=affine, subject_id=sid)
+        return roi[np.newaxis, ...]  # Add batch dim
 
     def _add_brain_jepa_to_path(self):
         """Add Brain-JEPA source to Python path."""
@@ -461,25 +533,52 @@ class BrainJEPAModel(BaseModel):
 
         return self._model
 
-    def fit(self, X: np.ndarray, y: np.ndarray) -> "BrainJEPAModel":
+    def fit(
+        self,
+        X: Union[np.ndarray, Sequence],
+        y: np.ndarray,
+        subject_ids: Optional[Sequence[str]] = None,
+        affine: Optional[np.ndarray] = None,
+    ) -> "BrainJEPAModel":
         """Train the model.
 
         Args:
-            X: Input features (N, 1, 450, T) or (N, 450, T)
+            X: Input features - either:
+                - ROI format: (N, 1, 450, T) or (N, 450, T)
+                - Raw fMRI: list of 4D arrays (if auto_preprocess=True)
             y: Target values
                 - (N,) for classification/regression
                 - (N, T, C) for timeseries
+            subject_ids: Subject identifiers for caching (if auto_preprocess=True).
+            affine: Affine matrix for raw fMRI (if auto_preprocess=True).
 
         Returns:
             self for method chaining
         """
-        # Workaround for cuDNN initialization issues on multi-GPU systems
+        # Auto preprocess if enabled
+        if self.auto_preprocess:
+            X = self._preprocess_data(X, subject_ids=subject_ids, affine=affine)
+
+        # Workaround for CUDA initialization issues on multi-GPU systems
         if torch.cuda.is_available():
-            torch.backends.cudnn.enabled = True
-            torch.backends.cudnn.benchmark = False
-            torch.backends.cudnn.deterministic = True
-            # Force cuDNN initialization with a small tensor
-            _ = torch.zeros(1, device=self.device)
+            # Clear any existing GPU memory first
+            torch.cuda.empty_cache()
+            import gc
+            gc.collect()
+
+            # Disable cuDNN to use basic CUDA kernels (more reliable)
+            torch.backends.cudnn.enabled = False
+
+            # Force full CUDA context initialization:
+            # 1. Create tensor to init CUDA context
+            # 2. Run matmul to init cuBLAS
+            device_idx = self.device.index if self.device.index is not None else 0
+            torch.cuda.set_device(device_idx)
+            a = torch.randn(2, 2, device=self.device)
+            b = torch.randn(2, 2, device=self.device)
+            _ = torch.matmul(a, b)  # Init cuBLAS
+            del a, b
+            torch.cuda.empty_cache()
 
         # Build model
         model = self._build_model()
@@ -574,11 +673,20 @@ class BrainJEPAModel(BaseModel):
         self._is_fitted = True
         return self
 
-    def predict(self, X: np.ndarray) -> np.ndarray:
+    def predict(
+        self,
+        X: Union[np.ndarray, Sequence],
+        subject_ids: Optional[Sequence[str]] = None,
+        affine: Optional[np.ndarray] = None,
+    ) -> np.ndarray:
         """Generate predictions.
 
         Args:
-            X: Input features (N, 1, 450, T) or (N, 450, T)
+            X: Input features - either:
+                - ROI format: (N, 1, 450, T) or (N, 450, T)
+                - Raw fMRI: list of 4D arrays (if auto_preprocess=True)
+            subject_ids: Subject identifiers for caching (if auto_preprocess=True).
+            affine: Affine matrix for raw fMRI (if auto_preprocess=True).
 
         Returns:
             - (N,) for classification (class labels)
@@ -587,6 +695,10 @@ class BrainJEPAModel(BaseModel):
         """
         if not self._is_fitted:
             raise RuntimeError("Model must be fitted before prediction")
+
+        # Auto preprocess if enabled
+        if self.auto_preprocess:
+            X = self._preprocess_data(X, subject_ids=subject_ids, affine=affine)
 
         model = self._model
         model.eval()

@@ -75,6 +75,16 @@ class NeuroMambaModel(BaseModel):
         - T: time points (must be divisible by patch_size[3]=2)
 
     Example:
+        >>> # With auto preprocessing (recommended)
+        >>> model = NeuroMambaModel(
+        ...     task_type="classification",
+        ...     num_classes=2,
+        ...     auto_preprocess=True,
+        ...     cache_dir="/path/to/cache",
+        ... )
+        >>> model.fit(X_raw, y_train, subject_ids=["sub-01", "sub-02"])
+        >>>
+        >>> # Without auto preprocessing (manual VoxelResampler)
         >>> model = NeuroMambaModel(
         ...     checkpoint_path="/path/to/checkpoint.ckpt",
         ...     task_type="classification",
@@ -88,6 +98,9 @@ class NeuroMambaModel(BaseModel):
     """
 
     input_type = "voxel"
+
+    # Default cache directory (shared with SwiFT)
+    DEFAULT_CACHE_SUBDIR = "voxel_cache"
 
     def __init__(
         self,
@@ -109,6 +122,10 @@ class NeuroMambaModel(BaseModel):
         # Timeseries-specific parameters
         output_len: Optional[int] = None,
         seq2seq_wrapper: str = "cross_attention",
+        # Auto preprocessing parameters
+        auto_preprocess: bool = False,
+        cache_dir: Optional[str] = None,
+        data_dir: Optional[str] = None,
         **kwargs,
     ):
         """Initialize NeuroMamba model.
@@ -132,6 +149,13 @@ class NeuroMambaModel(BaseModel):
             fmamba_path: Path to FMamba source code.
             output_len: Target sequence length for timeseries task (required if task_type="timeseries").
             seq2seq_wrapper: Wrapper type for timeseries ("interpolation", "cross_attention").
+            auto_preprocess: If True, automatically preprocess raw fMRI data using VoxelResampler.
+                Uses caching to avoid re-preprocessing on subsequent runs.
+                SwiFT-preprocessed cache files are reused if available.
+            cache_dir: Directory for caching preprocessed .pt files.
+                If None, uses data_dir/derivatives/.beacon_cache/voxel_cache.
+                Shared with SwiFT for cache reuse.
+            data_dir: Base data directory (for auto cache path). Only used if cache_dir is None.
         """
         super().__init__(**kwargs)
 
@@ -178,6 +202,75 @@ class NeuroMambaModel(BaseModel):
         self._head = None
         self._wrapper = None  # Seq2Seq wrapper for timeseries
         self._model = None
+
+        # Auto preprocessing parameters
+        self.auto_preprocess = auto_preprocess
+        self.data_dir = data_dir
+        self._resampler = None
+
+        # Setup cache directory (shared with SwiFT)
+        if cache_dir is not None:
+            self.cache_dir = Path(cache_dir)
+        elif data_dir is not None:
+            self.cache_dir = Path(data_dir) / 'derivatives' / '.beacon_cache' / self.DEFAULT_CACHE_SUBDIR
+        else:
+            self.cache_dir = None
+
+    def _get_resampler(self):
+        """Get or create VoxelResampler with caching enabled."""
+        if self._resampler is None:
+            from beacon.preprocessing import VoxelResampler
+            self._resampler = VoxelResampler(
+                target_shape=self.img_size[:3],
+                normalization_method='swift_znorm',
+                background_mode='minback',
+                cache_dir=str(self.cache_dir) if self.cache_dir else None,
+                target_time_len=self.sequence_length,
+                use_center_padding=True,  # SwiFT style
+            )
+        return self._resampler
+
+    def _preprocess_data(
+        self,
+        X: Union[np.ndarray, Sequence],
+        subject_ids: Optional[Sequence[str]] = None,
+        affine: Optional[np.ndarray] = None,
+    ) -> np.ndarray:
+        """Preprocess raw fMRI data using VoxelResampler with caching.
+
+        Args:
+            X: Raw fMRI data - either:
+                - List of 4D arrays [(T, X, Y, Z), ...]
+                - Single 4D array (T, X, Y, Z) for one subject
+                - Already preprocessed (N, 1, 96, 96, 96, T) - passed through
+            subject_ids: Subject identifiers for caching. Required for caching.
+            affine: Affine matrix (required for raw data).
+
+        Returns:
+            Preprocessed data (N, 1, 96, 96, 96, T)
+        """
+        X = np.asarray(X) if not isinstance(X, (list, tuple)) else X
+
+        # Check if already preprocessed (6D with correct shape)
+        if isinstance(X, np.ndarray) and X.ndim == 6:
+            if X.shape[1:5] == (1,) + self.img_size[:3]:
+                return X  # Already preprocessed
+
+        # Get resampler
+        resampler = self._get_resampler()
+
+        # Handle list of subjects
+        if isinstance(X, (list, tuple)):
+            X_list = []
+            for i, x in enumerate(X):
+                subj_id = subject_ids[i] if subject_ids else None
+                processed = resampler.transform(x, affine=affine, subject_id=subj_id)
+                X_list.append(processed)
+            return np.concatenate(X_list, axis=0)
+
+        # Single subject case
+        subj_id = subject_ids[0] if subject_ids else None
+        return resampler.transform(X, affine=affine, subject_id=subj_id)
 
     def _add_fmamba_to_path(self):
         """Add FMamba source to Python path."""
@@ -478,15 +571,33 @@ class NeuroMambaModel(BaseModel):
 
         return X
 
-    def fit(self, X: np.ndarray, y: np.ndarray) -> "NeuroMambaModel":
+    def fit(
+        self,
+        X: Union[np.ndarray, Sequence],
+        y: np.ndarray,
+        subject_ids: Optional[Sequence[str]] = None,
+        affine: Optional[np.ndarray] = None,
+    ) -> "NeuroMambaModel":
         """Train the model.
 
         Args:
-            X: Input features (N, 1, D, H, W, T) or (N, D, H, W, T)
+            X: Input features - one of:
+                - (N, 1, D, H, W, T) or (N, D, H, W, T): preprocessed voxel data
+                - List of (T, X, Y, Z) arrays: raw fMRI (requires auto_preprocess=True)
             y: Target values
                 - (N,) for classification/regression
                 - (N, T, C) for timeseries
+            subject_ids: Subject identifiers for caching (required if auto_preprocess=True).
+                Cached .pt files are shared with SwiFT.
+            affine: Affine matrix for raw data (required if auto_preprocess=True and raw input).
+
+        Returns:
+            self for method chaining
         """
+        # Auto preprocess if enabled
+        if self.auto_preprocess:
+            X = self._preprocess_data(X, subject_ids=subject_ids, affine=affine)
+
         model = self._build_model()
 
         X = self._prepare_input(X)
@@ -534,7 +645,8 @@ class NeuroMambaModel(BaseModel):
                 outputs = model(batch_X)
 
                 if self.task_type == "classification":
-                    outputs = outputs.squeeze()
+                    # Use view(-1) instead of squeeze() to handle batch_size=1
+                    outputs = outputs.view(-1)
                     loss = criterion(outputs, batch_y)
                 else:
                     loss = criterion(outputs, batch_y)
@@ -560,8 +672,18 @@ class NeuroMambaModel(BaseModel):
         self._is_fitted = True
         return self
 
-    def predict(self, X: np.ndarray) -> np.ndarray:
+    def predict(
+        self,
+        X: Union[np.ndarray, Sequence],
+        subject_ids: Optional[Sequence[str]] = None,
+        affine: Optional[np.ndarray] = None,
+    ) -> np.ndarray:
         """Generate predictions.
+
+        Args:
+            X: Input features - same format as fit().
+            subject_ids: Subject identifiers for caching (if auto_preprocess=True).
+            affine: Affine matrix (if auto_preprocess=True and raw input).
 
         Returns:
             - (N,) for classification (class labels)
@@ -570,6 +692,10 @@ class NeuroMambaModel(BaseModel):
         """
         if not self._is_fitted:
             raise RuntimeError("Model must be fitted before prediction")
+
+        # Auto preprocess if enabled
+        if self.auto_preprocess:
+            X = self._preprocess_data(X, subject_ids=subject_ids, affine=affine)
 
         model = self._model
         model.eval()
@@ -587,24 +713,43 @@ class NeuroMambaModel(BaseModel):
                 outputs = model(batch_X)
 
                 if self.task_type == "classification":
-                    probs = torch.sigmoid(outputs.squeeze())
+                    outputs = outputs.view(-1)  # Always (batch_size,)
+                    probs = torch.sigmoid(outputs)
                     preds = (probs > 0.5).long()
                 elif self.task_type == "timeseries":
                     preds = outputs  # (B, T, C)
                 else:  # regression
-                    preds = outputs.squeeze()
+                    preds = outputs.view(-1)  # Always (batch_size,)
 
                 predictions.append(preds.cpu().numpy())
 
         return np.concatenate(predictions)
 
-    def predict_proba(self, X: np.ndarray) -> np.ndarray:
-        """Get prediction probabilities (classification only)."""
+    def predict_proba(
+        self,
+        X: Union[np.ndarray, Sequence],
+        subject_ids: Optional[Sequence[str]] = None,
+        affine: Optional[np.ndarray] = None,
+    ) -> np.ndarray:
+        """Get prediction probabilities (classification only).
+
+        Args:
+            X: Input features - same format as fit().
+            subject_ids: Subject identifiers for caching (if auto_preprocess=True).
+            affine: Affine matrix (if auto_preprocess=True and raw input).
+
+        Returns:
+            Probabilities (N, 2) for binary classification.
+        """
         if self.task_type != "classification":
             raise ValueError("predict_proba only available for classification")
 
         if not self._is_fitted:
             raise RuntimeError("Model must be fitted before prediction")
+
+        # Auto preprocess if enabled
+        if self.auto_preprocess:
+            X = self._preprocess_data(X, subject_ids=subject_ids, affine=affine)
 
         model = self._model
         model.eval()
@@ -620,7 +765,8 @@ class NeuroMambaModel(BaseModel):
             for (batch_X,) in loader:
                 batch_X = batch_X.to(self.device)
                 outputs = model(batch_X)
-                probs = torch.sigmoid(outputs.squeeze())
+                outputs = outputs.view(-1)  # Always (batch_size,)
+                probs = torch.sigmoid(outputs)
                 prob_neg = 1 - probs
                 probs_2d = torch.stack([prob_neg, probs], dim=-1)
                 probabilities.append(probs_2d.cpu().numpy())
