@@ -1,0 +1,33 @@
+# Age Regression Benchmark
+
+benchmark_id: BM-AGE
+name: "Age Regression"
+description: "Age prediction from fMRI"
+status: ready
+
+# Task
+task_type: scalar
+task_class: AgeRegressionTask
+output: continuous  # years
+
+# Evaluation
+metrics:
+  primary: mae
+  secondary:
+    - mse
+    - r2
+
+# Protocol
+cv_folds: 5
+test_size: 0.2
+random_state: 42
+
+# Compatible
+datasets:
+  - lepetitprince
+models:
+  - ridge
+  - pca_ridge
+  - brain_jepa
+  - swift
+  - neuromamba
