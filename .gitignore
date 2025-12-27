@@ -60,6 +60,5 @@ logs/slurm_*.err
 *.out
 *.err
 
-# Personal experiment logs (keep local only)
-logs/*.md
-logs/E*
+# Note: logs/*.md are tracked in 'full' branch (personal GitHub)
+# but excluded from 'main' branch (lab GitHub)

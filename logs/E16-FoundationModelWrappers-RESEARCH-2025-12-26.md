@@ -542,4 +542,75 @@ PYTHONPATH=~/.local/lib/python3.7/site-packages:$PYTHONPATH python scripts/test_
 
 ---
 
+## Troubleshooting (2025-12-27)
+
+### 1. cuDNN Initialization Error
+
+**에러 메시지:**
+```
+RuntimeError: cuDNN error: CUDNN_STATUS_NOT_INITIALIZED
+```
+
+**발생 위치:** `Conv2d` 연산 (Brain-JEPA의 `patch_embed` 레이어)
+
+**원인:**
+- cuDNN은 **lazy initialization** 방식 사용
+- 첫 번째 cuDNN 연산(Conv2d 등) 호출 시 초기화 시도
+- 멀티 GPU 서버에서 여러 프로세스가 동시에 GPU 접근 시 초기화 충돌 발생 가능
+
+**해결책 (적용됨):**
+```python
+# beacon/models/foundation/brain_jepa.py
+torch.backends.cudnn.enabled = False  # cuDNN 비활성화
+```
+
+**영향:**
+| 항목 | cuDNN ON | cuDNN OFF |
+|------|----------|-----------|
+| Conv2d 속도 | 빠름 | 10-30% 느림 |
+| 안정성 | 환경 의존적 | 안정적 |
+| 정확도 | 동일 | 동일 |
+
+**참고:** Brain-JEPA는 Transformer 기반이라 Conv2d는 `patch_embed` 하나뿐. 성능 영향 미미.
+
+### 2. cuBLAS Initialization Error
+
+**에러 메시지:**
+```
+RuntimeError: CUDA error: CUBLAS_STATUS_NOT_INITIALIZED when calling `cublasCreate(handle)`
+```
+
+**원인:** cuBLAS도 lazy initialization. 멀티 GPU 환경에서 첫 matmul 호출 시 초기화 실패 가능.
+
+**해결책:** matmul 워밍업 추가
+```python
+torch.cuda.set_device(self.device)
+a = torch.randn(2, 2, device=self.device)
+b = torch.randn(2, 2, device=self.device)
+_ = torch.matmul(a, b)  # Force cuBLAS init
+```
+
+### 3. FlashAttention fp16 Error
+
+**에러 메시지:**
+```
+RuntimeError: FlashAttention only support fp16 and bf16 data type
+```
+
+**해결책:** Automatic Mixed Precision (AMP) 적용
+```python
+with torch.cuda.amp.autocast():
+    outputs = model(batch_X)
+```
+
+### 3. SwiFT CUDA Out of Memory
+
+**에러:** 96×96×96×T 볼륨 데이터는 메모리 집약적
+
+**해결책:**
+- `batch_size=1` 또는 `batch_size=2` 사용
+- Gradient checkpointing 고려 (미구현)
+
+---
+
 #beacon #e16 #foundation-models #brain-jepa #swift #research #2025-12-26
