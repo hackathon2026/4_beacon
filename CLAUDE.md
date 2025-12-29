@@ -285,43 +285,44 @@ predictions = model.predict(X_test, subject_ids=test_ids)
 ```
 
 **규칙:**
-- 개인 노트 (00-05)는 `beacon-notes/`에 저장 (Git repo 밖)
-- 코드와 실험 로그만 Git으로 관리
-- 이렇게 하면 브랜치 전환 시 파일 손실 없음
+- 개인 노트 (00-05)는 `beacon-notes/`에 저장
+- 코드와 실험 로그는 `beacon-benchmark/`에서 관리
+- 두 repo 모두 GitHub에 백업
 
 ## Git Workflow
 
 ### Remotes
+
+#### beacon-benchmark (코드)
 
 | Remote | URL | Purpose |
 |--------|-----|---------|
 | `origin` | github.com/BogyeomKim/beacon-benchmark | Personal backup |
 | `lab` | github.com/Transconnectome/beacon-benchmark | Lab sharing |
 
+#### beacon-notes (개인 노트)
+
+| Remote | URL | Purpose |
+|--------|-----|---------|
+| `origin` | github.com/BogyeomKim/beacon-notes | Personal backup (private) |
+
 ### Daily Workflow
 
 ```bash
-# 1. 코드 작업 (beacon-benchmark/ 안에서)
+# 1. 코드 작업 (beacon-benchmark/)
 cd /scratch/connectome/kimbo/beacon-benchmark
 git add . && git commit -m "message"
+git push origin main   # Personal GitHub
+git push lab main      # Lab GitHub
 
-# 2. Personal GitHub에 push
-git push origin main
-
-# 3. Lab GitHub에 push
-git push lab main
-```
-
-### 개인 노트 작업
-
-```bash
-# 개인 노트는 별도 폴더에서 관리 (Git 밖)
+# 2. 노트 작업 (beacon-notes/)
 cd /scratch/connectome/kimbo/beacon-notes
-# Obsidian이나 에디터로 편집
+git add -A && git commit -m "Update notes"
+git push origin main   # Personal GitHub (private)
 ```
 
 **Key Points:**
-- `beacon-benchmark/`: Git repo - 코드, configs, logs, results
-- `beacon-notes/`: Git 밖 - 개인 노트, 아이디어, 문헌 정리
-- 브랜치 전환 불필요 - `main` 브랜치만 사용
-- 실험 로그 (`logs/*.md`)는 Git에 포함
+- `beacon-benchmark/`: 코드 repo → origin (개인) + lab (공유)
+- `beacon-notes/`: 노트 repo → origin만 (private, 백업용)
+- 브랜치 전환 불필요 - 둘 다 `main` 브랜치만 사용
+- 실험 로그 (`logs/*.md`)는 beacon-benchmark Git에 포함
