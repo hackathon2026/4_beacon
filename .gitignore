@@ -48,6 +48,7 @@ results/
 
 # Data (large files)
 data/
+!beacon/web/data/
 *.nii
 *.nii.gz
 *.h5
@@ -60,6 +61,13 @@ logs/slurm_*.err
 *.out
 *.err
 
+# Web app logs
+logs/*.log
+
 # Note: Personal notes (00-05 folders) are stored OUTSIDE this repo
 # Location: /scratch/connectome/kimbo/beacon-notes/
 # This keeps the repo clean and avoids git branch complications
+
+# Local planning docs (copied from beacon-notes for Claude context)
+prd.md
+execution-plan.md
