@@ -61,6 +61,11 @@ beacon/
 ├── evaluation/
 │   ├── metrics.py             # accuracy, correlation, mse
 │   └── results.py             # EvalResult dataclass
+├── web/                       # Gradio Web Platform
+│   ├── app.py                 # Main app (port 7860)
+│   ├── config.py              # WebConfig
+│   ├── data/                  # Data loading & schemas
+│   └── tabs/                  # Leaderboard, Datasets, Comparison, Submit
 └── cli.py                     # Entry point: `beacon run/list`
 
 scripts/
@@ -260,6 +265,35 @@ model = NeuroMambaModel(
 model.fit(X_train, y_train, subject_ids=train_ids)
 predictions = model.predict(X_test, subject_ids=test_ids)
 ```
+
+## Web Platform
+
+Gradio-based dashboard for visualizing and sharing benchmark results.
+
+### Launch
+
+```bash
+python -m beacon.web.app
+# → http://localhost:7860
+```
+
+### Tabs
+
+| Tab | Purpose |
+|-----|---------|
+| Leaderboard | Rankings by benchmark, filterable by metric |
+| Datasets | 5 datasets, 555 subjects, task catalog with difficulty |
+| Comparison | Multi-model comparison with Radar & Bar charts |
+| Submit | Upload eval.yaml, auto-validate, add to leaderboard |
+
+### When to Use
+
+| Scenario | Action |
+|----------|--------|
+| "How does my model rank?" | Submit result → Check Leaderboard |
+| "Compare against baselines" | Comparison tab (multi-select) |
+| "Which tasks are hardest?" | Datasets tab (difficulty levels) |
+| "Need figures for paper" | Comparison tab (Radar/Bar charts) |
 
 ## Folder Structure (IMPORTANT)
 

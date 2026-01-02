@@ -24,6 +24,7 @@ Brain Foundation Models (Brain-JEPA, SwiFT, NeuroMamba, etc.) are pretrained on 
 | **Auto Preprocessing** | ROI extraction (450 regions) or voxel resampling (96³) |
 | **Caching** | Preprocessed data cached as `.pt` files |
 | **CLI + Python API** | Use via command line or import as library |
+| **Web Dashboard** | Gradio-based leaderboard, comparison, and result submission |
 
 ## Installation
 
@@ -130,6 +131,57 @@ model = CrossAttentionDecoder(
 )
 ```
 
+## Web Platform
+
+Interactive dashboard for exploring benchmark results and comparing models.
+
+### Launch
+
+```bash
+python -m beacon.web.app
+# Open http://localhost:7860
+```
+
+### When to Use
+
+| Scenario | Action |
+|----------|--------|
+| **"How does my model rank?"** | Submit result → Check Leaderboard |
+| **"Compare against baselines"** | Comparison tab (multi-select models) |
+| **"Which tasks are hardest?"** | Datasets tab (see difficulty levels) |
+| **"Need figures for paper"** | Comparison tab (Radar/Bar charts) |
+| **"Share results with team"** | Submit eval.yaml → Share URL |
+
+### Tabs
+
+| Tab | Purpose |
+|-----|---------|
+| **Leaderboard** | Rankings by benchmark, filterable by metric |
+| **Datasets** | 5 datasets, 555 subjects, detailed task catalog with difficulty |
+| **Comparison** | Multi-model comparison with Radar & Bar charts |
+| **Submit** | Upload eval.yaml, auto-validate, add to leaderboard |
+
+### Usage Scenarios
+
+**Scenario 1: Quick Feedback During Model Development**
+> "How does my fine-tuned SwiFT compare to baselines?"
+1. Run `scripts/run_benchmark.py` → generates `results/eval_001.yaml`
+2. Upload via Submit tab
+3. Check ranking on Leaderboard
+4. Compare with pca_ridge in Comparison tab
+
+**Scenario 2: Planning New Experiments**
+> "Which tasks are most challenging in the SONG dataset?"
+1. Expand SONG card in Datasets tab
+2. Review difficulty levels: Easy (Context-3) → Very Hard (State Decoding)
+3. Select tasks aligned with research goals
+
+**Scenario 3: Preparing Paper/Presentation Figures**
+> "I need a figure comparing 3 foundation models"
+1. Select brain_jepa, swift, neuromamba in Comparison tab
+2. Use Radar chart for capability profiles
+3. Use Bar chart for task-by-task comparison
+
 ## Models
 
 ### Baselines
@@ -196,6 +248,9 @@ beacon/
 │   ├── roi.py          # ROIExtractor (Schaefer 400 + Tian 50)
 │   └── voxel.py        # VoxelResampler (96x96x96)
 ├── evaluation/         # Metrics and result handling
+├── web/                # Gradio dashboard
+│   ├── app.py          # Main app (port 7860)
+│   └── tabs/           # Leaderboard, Datasets, Comparison, Submit
 └── cli.py              # Command-line interface
 
 configs/                # YAML benchmark configurations
