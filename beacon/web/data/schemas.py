@@ -73,6 +73,10 @@ class DatasetInfo:
     detailed_tasks: List[TaskInfo] = field(default_factory=list)  # Detailed task info
     openneuro_id: Optional[str] = None
     storage_path: Optional[str] = None
+    # fMRI technical specs
+    voxel_size: str = "2×2×2 mm"  # Voxel dimensions
+    mni_space: str = "MNI152NLin2009cAsym"  # MNI template space
+    matrix_size: str = "97×115×97"  # Volume dimensions
 
 
 # Le Petit Prince detailed tasks (from EDA report)
@@ -211,6 +215,115 @@ LPP_TASKS = [
     ),
 ]
 
+# SONG detailed tasks (from EDA report)
+SONG_TASKS = [
+    # Demographic Tasks
+    TaskInfo(
+        task_id="BM-SEX",
+        name="Sex Classification",
+        target="Sex (F:15, M:12)",
+        task_type="Scalar Classification",
+        description="성별에 따른 뇌 구조/기능 차이 검증. 균형 잡힌 클래스(55:45)로 baseline 평가에 적합. Cross-run generalization 테스트 가능.",
+        difficulty="Easy",
+        metrics=["Accuracy", "AUC", "F1"],
+    ),
+    TaskInfo(
+        task_id="BM-AGE",
+        name="Age Regression",
+        target="Age (18-30)",
+        task_type="Scalar Regression",
+        description="뇌 연령 예측(brain age gap) 연구의 기초. 12년 범위로 적당한 변동성 제공. N=27로 pilot 수준.",
+        difficulty="Medium",
+        metrics=["MAE", "Correlation"],
+    ),
+    # Affective Tasks
+    TaskInfo(
+        task_id="BM-ENGAGE-TS",
+        name="Engagement Prediction ⭐",
+        target="Continuous Engagement (1-9)",
+        task_type="Timeseries Regression",
+        description="시청 중 연속 평가한 주관적 몰입도(1-9 Likert) 예측. Affective Computing 핵심: '뇌에서 주관적 경험을 해독할 수 있는가?' HRF convolved 버전 사용.",
+        difficulty="Hard",
+        metrics=["Correlation", "CCC", "MSE"],
+    ),
+    TaskInfo(
+        task_id="BM-ENGAGE-TRAIT",
+        name="Trait Engagement",
+        target="Overall Engagement (1-9)",
+        task_type="Scalar Regression",
+        description="콘텐츠별 전체 몰입도 예측. Run-averaged fMRI에서 trait-level 예측. 휴식 상태 → trait engagement 예측 가능성 탐색.",
+        difficulty="Medium",
+        metrics=["Correlation"],
+    ),
+    # Cognitive Tasks
+    TaskInfo(
+        task_id="BM-RTV",
+        name="Attention (RTV)",
+        target="1/RTV (Response Time Variability)",
+        task_type="Timeseries Regression",
+        description="gradCPT에서 측정한 반응시간 변동성의 역수(높을수록 높은 주의력). 자기보고가 아닌 행동 측정치(objective). ADHD, 수면장애 등 임상 연관.",
+        difficulty="Hard",
+        metrics=["Correlation"],
+    ),
+    TaskInfo(
+        task_id="BM-WM",
+        name="Working Memory",
+        target="Working Memory K (1.5-4.4)",
+        task_type="Scalar Regression",
+        description="색상 작업기억 과제에서 측정한 인지 용량(K). 휴식 상태 fMRI에서 인지 능력 예측. Brain-behavior relationship의 핵심.",
+        difficulty="Medium",
+        metrics=["Correlation"],
+    ),
+    # Neural Dynamics Tasks
+    TaskInfo(
+        task_id="BM-STATE-TS",
+        name="HMM State Decoding ⭐",
+        target="HMM State (1-4) per TR",
+        task_type="Timeseries Classification",
+        description="HMM으로 추론한 4가지 신경 상태 해독. State1=DMN(내적사고), State2=DAN(외부주의), State3=SM(주의산만), State4=Base(전환허브). Data-driven ground truth로 neural dynamics 평가.",
+        difficulty="Hard",
+        metrics=["Accuracy", "F1-macro"],
+    ),
+    TaskInfo(
+        task_id="BM-STATE-PROB",
+        name="State Probability",
+        target="4-dim Probability Vector",
+        task_type="Timeseries Regression (Multivariate)",
+        description="각 TR에서 4개 상태의 확률 분포 예측. Hard label 대신 soft probability로 상태 전환의 불확실성 포착.",
+        difficulty="Hard",
+        metrics=["KL Divergence", "Correlation"],
+    ),
+    # Context Tasks
+    TaskInfo(
+        task_id="BM-CONTEXT-7",
+        name="7-way Context",
+        target="7 Classes (sitcom×2, docu, CPT×2, rest×2)",
+        task_type="Scalar Classification",
+        description="7가지 인지 맥락 구분. 다른 맥락이 뇌에 남기는 '지문(signature)' 평가. Confusion pattern 분석으로 유사 맥락 파악.",
+        difficulty="Medium",
+        metrics=["Accuracy"],
+    ),
+    TaskInfo(
+        task_id="BM-CONTEXT-3",
+        name="3-way Context",
+        target="Movie / Task / Rest",
+        task_type="Scalar Classification",
+        description="Naturalistic(movie) vs Task-based(CPT) vs Resting 구분. 기본적인 맥락 구분 능력 평가.",
+        difficulty="Easy",
+        metrics=["Accuracy"],
+    ),
+    # Cross-run Tasks
+    TaskInfo(
+        task_id="BM-SITCOM-EP",
+        name="Episode Classification",
+        target="Sitcom Ep1 vs Ep2",
+        task_type="Scalar Classification",
+        description="같은 장르(시트콤)의 다른 에피소드 구분. 콘텐츠 특이적 brain pattern 평가.",
+        difficulty="Easy",
+        metrics=["Accuracy"],
+    ),
+]
+
 # Pre-defined dataset catalog
 DATASETS = [
     DatasetInfo(
@@ -224,7 +337,10 @@ DATASETS = [
         tasks=["Sex", "Age", "Prosody", "Syntax", "Semantics"],
         detailed_tasks=LPP_TASKS,
         openneuro_id="ds003643",
-        storage_path="/storage/connectome/kimbo/ds003643/derivatives/"
+        storage_path="/storage/connectome/kimbo/ds003643/derivatives/",
+        voxel_size="2×2×2 mm",
+        mni_space="MNIColin27",
+        matrix_size="73×90×74",
     ),
     DatasetInfo(
         dataset_id="narratives",
@@ -265,14 +381,18 @@ DATASETS = [
     DatasetInfo(
         dataset_id="song",
         name="SONG",
-        description="Sustained attention and engagement during naturalistic viewing. Includes sitcom, documentary, and gradCPT tasks.",
+        description="다중맥락(시트콤/다큐/CPT/Rest) fMRI. 연속 engagement 평가 + gradCPT 객관적 주의력 측정 + HMM 신경 상태 레이블 제공. TR 1.0s로 temporal dynamics 포착에 최적.",
         n_subjects=27,
-        paradigm="Movie + CPT",
+        paradigm="Movie + CPT + Rest",
         tr=1.0,
         status="ready",
-        tasks=["Engagement", "RTV", "State", "Context", "Sex", "WM"],
+        tasks=["Engagement", "Attention", "HMM State", "Context"],
+        detailed_tasks=SONG_TASKS,
         openneuro_id="ds004592",
-        storage_path="/storage/connectome/kimbo/ds004592/derivatives/"
+        storage_path="/storage/connectome/kimbo/ds004592/derivatives/",
+        voxel_size="2×2×2 mm",
+        mni_space="MNI152NLin2009cAsym",
+        matrix_size="97×115×97",
     ),
 ]
 

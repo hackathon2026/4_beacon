@@ -47,6 +47,9 @@ def create_tab(cache: ResultCache) -> None:
 | **Paradigm** | {dataset.paradigm} |
 | **Subjects** | {dataset.n_subjects} |
 | **TR** | {dataset.tr}s |
+| **Voxel Size** | {dataset.voxel_size} |
+| **Matrix Size** | {dataset.matrix_size} |
+| **MNI Space** | {dataset.mni_space} |
 | **Status** | <span style="color:{status_color}">{dataset.status.upper()}</span> |
             """)
 
