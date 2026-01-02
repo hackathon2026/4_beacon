@@ -50,9 +50,53 @@ def create_tab(cache: ResultCache) -> None:
 | **Status** | <span style="color:{status_color}">{dataset.status.upper()}</span> |
             """)
 
-            # Available tasks
+            # Available tasks (summary)
             tasks_str = ", ".join(f"`{t}`" for t in dataset.tasks)
-            gr.Markdown(f"**Available Tasks**: {tasks_str}")
+            gr.Markdown(f"**Task Categories**: {tasks_str}")
+
+            # Detailed tasks (if available)
+            if dataset.detailed_tasks:
+                gr.Markdown("#### Detailed Task List")
+
+                # Group by difficulty
+                difficulty_order = {"Easy": 0, "Medium": 1, "Hard": 2, "Very Hard": 3}
+                sorted_tasks = sorted(
+                    dataset.detailed_tasks,
+                    key=lambda t: difficulty_order.get(t.difficulty, 99)
+                )
+
+                # Create task table
+                task_rows = []
+                for task in sorted_tasks:
+                    diff_emoji = {
+                        "Easy": "🟢",
+                        "Medium": "🟡",
+                        "Hard": "🟠",
+                        "Very Hard": "🔴"
+                    }.get(task.difficulty, "⚪")
+                    metrics = ", ".join(task.metrics[:2])  # Show first 2 metrics
+                    task_rows.append(
+                        f"| `{task.task_id}` | {task.name} | {task.task_type} | {diff_emoji} {task.difficulty} | {metrics} |"
+                    )
+
+                gr.Markdown(f"""
+| Task ID | Name | Type | Difficulty | Metrics |
+|---------|------|------|------------|---------|
+{chr(10).join(task_rows)}
+                """)
+
+                # Expandable details for each task
+                with gr.Accordion("📖 Task Descriptions", open=False):
+                    for task in sorted_tasks:
+                        gr.Markdown(f"""
+**{task.task_id}: {task.name}**
+- **Target**: {task.target}
+- **Type**: {task.task_type}
+- **Difficulty**: {task.difficulty}
+- **Description**: {task.description}
+- **Metrics**: {', '.join(task.metrics)}
+---
+                        """)
 
             # OpenNeuro link
             if dataset.openneuro_id:
