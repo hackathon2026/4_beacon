@@ -202,6 +202,83 @@ configs/                # YAML benchmark configurations
 results/                # Output files (eval.yaml)
 ```
 
+## Preprocessing Pipeline
+
+BEACON uses a two-stage preprocessing pipeline:
+
+1. **fMRIPrep** (standardized preprocessing)
+2. **BEACON Preprocessing** (model-specific transformations)
+
+```
+Raw BIDS Data
+     │
+     ▼
+┌─────────────────────────────────────────────────────────────┐
+│  fMRIPrep 23.2.1                                            │
+│  ├─ Anatomical                                              │
+│  │   • Skull-stripping (ANTs antsBrainExtraction)           │
+│  │   • Tissue segmentation (FSL FAST)                       │
+│  │   • MNI normalization (ANTs SyN, nonlinear)              │
+│  │                                                          │
+│  └─ Functional                                              │
+│      • Motion correction (FSL MCFLIRT, 6-param rigid)       │
+│      • Slice timing correction (AFNI 3dTshift)              │
+│      • Susceptibility distortion correction (ANTs SyN-SDC)  │
+│      • EPI→T1w registration (FSL FLIRT + BBR)               │
+│      • MNI resampling (single interpolation)                │
+│      • Confounds: 24-param motion, FD, DVARS, aCompCor      │
+└─────────────────────────────────────────────────────────────┘
+     │
+     ▼  MNI152NLin2009cAsym 2mm (91×109×91, T)
+     │
+┌─────────────────────────────────────────────────────────────┐
+│  BEACON Preprocessing (beacon/preprocessing/)               │
+│                                                             │
+│  ┌─────────────────────┐     ┌─────────────────────┐       │
+│  │    ROIExtractor     │     │   VoxelResampler    │       │
+│  │    (Brain-JEPA)     │     │  (SwiFT/NeuroMamba) │       │
+│  │                     │     │                     │       │
+│  │  • Schaefer 400     │     │  • Center-pad to    │       │
+│  │    (cortical)       │     │    96×96×96         │       │
+│  │  • Tian S3 50       │     │  • No resampling    │       │
+│  │    (subcortical)    │     │    (preserve res)   │       │
+│  │                     │     │                     │       │
+│  │  • Robust scaling   │     │  • SwiFT z-norm     │       │
+│  │    (median/IQR)     │     │    (brain-only)     │       │
+│  │                     │     │                     │       │
+│  │  Output: (1,450,T)  │     │  Output: (1,96³,T)  │       │
+│  └──────────┬──────────┘     └──────────┬──────────┘       │
+│             │                           │                   │
+│             ▼                           ▼                   │
+│         .pt cache                   .pt cache               │
+└─────────────────────────────────────────────────────────────┘
+     │                                    │
+     ▼                                    ▼
+ Brain-JEPA                        SwiFT / NeuroMamba
+```
+
+### Key Design Decisions
+
+| Decision | Rationale |
+|----------|-----------|
+| **No spatial smoothing** | Foundation models learn spatial features; smoothing loses information |
+| **Brain-only normalization** | Background voxels excluded from mean/std calculation |
+| **Center-padding vs resampling** | Preserves native 2mm resolution, avoids interpolation artifacts |
+| **ROI parcellation** | Brain-JEPA designed for region-level representations (Schaefer + Tian) |
+| **`.pt` caching** | Preprocessed tensors cached to avoid redundant computation |
+
+### Preprocessing Details
+
+**ROIExtractor** (for Brain-JEPA):
+- 400 cortical ROIs from [Schaefer et al. (2018)](https://doi.org/10.1093/cercor/bhx179)
+- 50 subcortical ROIs from [Tian et al. (2020)](https://doi.org/10.1038/s41593-020-00711-6)
+- Robust scaling: `(x - median) / IQR` per ROI (outlier-resistant)
+
+**VoxelResampler** (for SwiFT, NeuroMamba):
+- Center-pads to 96×96×96 (fits most brains in MNI 2mm space)
+- Global z-normalization on brain voxels only
+- Background filled with `min(z-score)` of brain (SwiFT convention)
+
 ## Evaluation Protocol
 
 - **Train/Test Split**: 80% / 20% (stratified for classification)
