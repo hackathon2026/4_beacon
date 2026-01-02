@@ -1,329 +1,398 @@
 # BEACON Datasets
 
-Curated datasets for brain foundation model benchmarking.
+Curated fMRI datasets for brain foundation model benchmarking.
 
-> **Last Updated**: 2025-12-26
-> **Status Check**: 실제 파일 시스템 확인 기반 정보
-
----
-
-## 데이터셋 현황 요약
-
-### 전처리된 데이터 (Derivatives 존재)
-
-| Dataset | OpenNeuro ID | Storage Path | Preprocessing | Subjects | Status |
-|---------|--------------|--------------|---------------|----------|--------|
-| **Le Petit Prince** | ds003643 | `/storage/connectome/kimbo/ds003643` | fMRIPrep (MNIColin27) | 112 (CN:35, EN:49, FR:28) | **사용 중** |
-| **Naturalistic DB** | ds002837 | `/storage/connectome/kimbo/ds002837` | AFNI (blur, censor, ICA) | 14 (derivatives) | 미구현 |
-| **LPP Multi-talker** | ds005345 | `/storage/connectome/kimbo/ds005345` | fMRIPrep | 19 (derivatives) | 미구현 |
-| **Sherlock** | ds001132 | `/storage/bigdata/Sherlock` | Raw BOLD only | 16 | 미구현 |
-
-### Raw 데이터만 있는 데이터셋 (전처리 필요)
-
-| Dataset | OpenNeuro ID | Storage Path | Subjects | 비고 |
-|---------|--------------|--------------|----------|------|
-| **Narratives** | ds002345 | `/storage/connectome/kimbo/ds002345` | 345 | 전처리 필요 |
-| **Grand Budapest Hotel** | ds003017 | `/storage/connectome/kimbo/ds003017` | 25 | 전처리 필요 |
-| **Huth Lab Language** | ds003020 | `/storage/connectome/kimbo/ds003020` | 9 | 전처리 필요 |
-| **iEEG-fMRI Film** | ds003688 | `/storage/connectome/kimbo/ds003688` | 63 | iEEG+fMRI, 전처리 필요 |
-| **FilmFestival** | ds004042 | `/storage/connectome/kimbo/ds004042` | 20 | 전처리 필요 |
-| **SONG** | ds004592 | `/storage/connectome/kimbo/ds004592` | 27 | 행동 데이터 있음 (neuraldynamics) |
-| **Hippocampal Subspaces** | ds005468 | `/storage/connectome/kimbo/ds005468` | 24 | 행동 데이터 있음 (Hippocampal-subspaces) |
-| **Narrative Puzzle** | ds005215 | `/storage/connectome/kimbo/ds005215` | 65 | 행동 데이터 있음 (NarrativePuzzle) |
-| **Public Speaking** | ds005920 | `/storage/connectome/kimbo/ds005920` | 31 | 전처리 필요 |
-| **Stanford Emotional Narratives** | ds006111 | `/storage/connectome/kimbo/ds006111` | 100 | 전처리 필요 |
+> **Last Updated**: 2026-01-02
 
 ---
 
-## Dataset Registry
+## 📊 Dashboard
 
-| Dataset | Links | Modality | Stimuli | N | Preproc | BEACON Status |
-|---------|-------|----------|---------|---|---------|---------------|
-| **Le Petit Prince** (ds003643) | [Paper](https://doi.org/10.1038/s41597-022-01763-8) [Data](https://openneuro.org/datasets/ds003643) | 3T fMRI | Audio (CN/EN/FR) | 112 | **fMRIPrep** | **사용 중** |
-| **Narratives** (ds002345) | [Paper](https://doi.org/10.1038/s41597-021-01033-3) [Data](https://openneuro.org/datasets/ds002345) | 3T fMRI | Audio (27 stories) | 345 | Raw only | 미구현 |
-| **Sherlock** (ds001132) | [Paper](https://doi.org/10.1038/nn.4450) [Data](https://openneuro.org/datasets/ds001132) | 3T fMRI | Movie (Sherlock) | 16 | Raw only | 미구현 |
-| **Naturalistic DB** (ds002837) | [Paper](https://doi.org/10.1038/s41597-020-00680-2) [Data](https://openneuro.org/datasets/ds002837) | 3T fMRI | Movie (500 Days of Summer) | 14 | **AFNI** | 미구현 |
-| **LPP Multi-talker** (ds005345) | [Data](https://openneuro.org/datasets/ds005345) | 7T fMRI + EEG | Audio (French, Multi-talker) | 19 | **fMRIPrep** | 미구현 |
-| **Grand Budapest Hotel** (ds003017) | [Paper](https://doi.org/10.1038/s41597-020-00735-4) [Data](https://openneuro.org/datasets/ds003017) | 3T fMRI | Movie | 25 | Raw only | 미구현 |
-| **Huth Lab Language** (ds003020) | [Paper](https://doi.org/10.1038/s41597-023-02437-z) [Data](https://openneuro.org/datasets/ds003020) | 3T fMRI | Audio (natural language) | 9 | Raw only | 미구현 |
-| **iEEG-fMRI Film** (ds003688) | [Paper](https://doi.org/10.1038/s41597-022-01173-0) [Data](https://openneuro.org/datasets/ds003688) | iEEG + fMRI | Audiovisual film | 63 | Raw only | 미구현 |
-| **FilmFestival** (ds004042) | [Paper](https://doi.org/10.1038/s41467-022-32215-3) [Data](https://openneuro.org/datasets/ds004042) | 3T fMRI | Movie (short films) | 20 | Raw only | 미구현 |
-| **SONG** (ds004592) | [Data](https://openneuro.org/datasets/ds004592) [GitHub](https://github.com/hyssong/neuraldynamics) | 3T fMRI | Movie/Attention | 27 | Raw only | 미구현 |
-| **Hippocampal Subspaces** (ds005468) | [Data](https://openneuro.org/datasets/ds005468) [GitHub](https://github.com/somvid/Hippocampal-subspaces) | 3T fMRI | Movie (memory) | 24 | Raw only | 미구현 |
-| **Narrative Puzzle** (ds005215) | [Data](https://openneuro.org/datasets/ds005215) [GitHub](https://github.com/jwparks/NarrativePuzzle) | 3T fMRI | Movie (scrambled) | 65 | Raw only | 미구현 |
-| **Public Speaking** (ds005920) | [Data](https://openneuro.org/datasets/ds005920) | 3T fMRI | Audio (public speaking) | 31 | Raw only | 미구현 |
-| **Stanford Emotional Narratives** (ds006111) | [Data](https://openneuro.org/datasets/ds006111) | 3T fMRI | Emotional narratives | 100 | Raw only | 미구현 |
+| Status | Count | Subjects | Description |
+|--------|-------|----------|-------------|
+| ✅ Ready | 5 | 555 | Preprocessed, ready for benchmarking |
+| ⏸️ Blocked | 2 | 124 | Issues to resolve |
+| 📦 Raw | 6 | 172 | Need preprocessing |
+| **Total** | **13** | **851** | |
 
 ---
 
-## Dataset Details
+## ✅ Ready to Use
 
-### Le Petit Prince (ds003643) - **현재 사용 중**
+| Dataset | ID | N | Stimuli | Duration | Key Tasks |
+|---------|-----|-----|---------|----------|-----------|
+| **Le Petit Prince** | ds003643 | 112 | Audio (CN/EN/FR) | 90 min | Surprisal, Prosody |
+| **Narratives** | ds002345 | 345 | Audio (27 stories) | 4.6 hrs | Semantic, ISC |
+| **Sherlock** | ds001132 | 16 | Movie (mystery) | 50 min | Arousal, Event |
+| **Mr. Bean** | ds005215 | 55 | Movie (comedy) | 10 min | Content, Ordering |
+| **SONG** | ds004592 | 27 | Movie + CPT | 100 min | Engagement, Attention |
 
-**Full Name**: Le Petit Prince: A multilingual fMRI corpus using ecological stimuli
+### Storage Paths
 
-**Citation**:
-> Li, J., Bhattasali, S., Zhang, S., Franzluebbers, B., Luh, W., Spreng, R. N., Brennen, J., Yang, Y., Pallier, C., & Hale, J. (2022). Le Petit Prince multilingual naturalistic fMRI corpus. Scientific Data, 9, 530.
-
-**Storage Path**: `/storage/connectome/kimbo/ds003643`
-
-**Preprocessing Status**:
-- **fMRIPrep derivatives 존재** (`derivatives/sub-*/func/*_space-MNIColin27_desc-preproc_bold.nii.gz`)
-- 112개 피험자 전처리 완료
-
-**Subjects**: 112 (CN: 35, EN: 49, FR: 28)
-
-**Key Annotations** (`annotation/` 폴더):
-- Prosody features (f0, intensity) - 10ms resolution
-- Word-level information (logfreq, surprisal)
-- Language labels (CN/EN/FR)
-
-**BEACON Status**: **사용 중** (LePetitPrinceDataset 구현 완료)
+```
+/storage/connectome/kimbo/ds003643/derivatives/    # Le Petit Prince
+/storage/connectome/kimbo/ds002345/derivatives/    # Narratives
+/storage/connectome/kimbo/Sherlock/derivatives/    # Sherlock
+/storage/connectome/kimbo/Mr_Bean/derivatives/     # Mr. Bean
+/storage/connectome/kimbo/ds004592/derivatives/    # SONG
+```
 
 ---
 
-### Narratives (ds002345)
+## ⏸️ Blocked
 
-**Full Name**: Narratives: fMRI data for evaluating models of naturalistic language comprehension
+| Dataset | ID | N | Issue | Status |
+|---------|-----|-----|-------|--------|
+| **Stanford Emotional** | ds006111 | 100 | T1w 미다운로드 (git-annex) | 저자 문의 중 (2026-01-01) |
+| **Love Playlist** | ds005468 | 24 | Annotation 미공개 | 저자 요청 필요 |
 
-**Citation**:
-> Nastase, S. A., Liu, Y.-F., Hillman, H., et al. (2021). The "Narratives" fMRI dataset for evaluating models of naturalistic language comprehension. Scientific Data, 8, 250.
+### Resolution Notes
 
-**Storage Path**: `/storage/connectome/kimbo/ds002345`
+**ds006111 (Stanford Emotional)**:
+- OpenNeuro 댓글로 저자에게 T1w 파일 요청함
+- 대안: `--skull-strip-template` 옵션으로 template-based 전처리 시도했으나 실패
+- T1w 확보 시 100명 대규모 empathy task 가능
 
-**Preprocessing Status**:
-- **Derivatives 없음** - Raw 데이터만 존재
-- fMRIPrep 전처리 필요
-
-**Subjects**: 345
-
-**Key Features**:
-- 27 stories, ~4.6 hours audio
-- Time-stamped transcripts (Gentle forced-alignment)
-- GPT-2 surprisal, acoustic features
-
-**BEACON Priority**: 높음 (Semantic timeseries task 필수)
+**ds005468 (Love Playlist)**:
+- Raw fMRI는 다운로드 가능
+- Event boundaries, memorability scores 등 annotation 미공개
+- 연락처: Dasom Kwon (ektha1810@gmail.com)
 
 ---
 
-### Sherlock (ds001132)
+## 📦 Raw Only
 
-**Full Name**: Sherlock: A Naturalistic fMRI Dataset for Narrative Comprehension
-
-**Citation**:
-> Chen, J., Leong, Y. C., Honey, C. J., Yong, C. H., Norman, K. A., & Hasson, U. (2017). Shared memories reveal shared structure in neural activity across individuals. Nature Neuroscience, 20(1), 115-125.
-
-**Storage Path**: `/storage/bigdata/Sherlock`
-
-**Preprocessing Status**:
-- **Raw BOLD 데이터 존재** (`sub-*/func/*_bold.nii.gz`)
-- Derivatives 폴더는 거의 비어있음 (PCC ROI만 존재)
-- **Task**: `sherlockPart1`, `sherlockPart2`, `freerecall`
-
-**Subjects**: 16
-
-**Key Annotations**:
-- Event boundary annotations (Chen et al., 2017)
-- Free recall transcripts
-- Scene segmentation
-
-**BEACON Priority**: 높음 (Event Task 필수 데이터셋)
+| Dataset | ID | N | Stimuli | Priority |
+|---------|-----|-----|---------|----------|
+| **Grand Budapest Hotel** | ds003017 | 25 | Movie | Medium |
+| **Huth Lab Language** | ds003020 | 9 | Audio (20h/subj) | High |
+| **iEEG-fMRI Film** | ds003688 | 63 | Audiovisual | Low |
+| **FilmFestival** | ds004042 | 20 | Short films | Medium |
+| **Public Speaking** | ds005920 | 31 | Audio | Low |
+| **Naturalistic DB** | ds002837 | 14 | Movie (500 Days) | Low |
 
 ---
 
-### Naturalistic Neuroimaging Database (ds002837)
+## 📖 Dataset Details
 
-**Full Name**: Naturalistic Neuroimaging Database
+<details>
+<summary><b>Le Petit Prince (ds003643)</b> — Multilingual audio story listening</summary>
 
-**Citation**:
-> Aliko, S., Huang, J., Gheorghiu, F., Meliss, S., & Skipper, J. I. (2020). A naturalistic neuroimaging database for understanding the brain using ecological stimuli. Scientific Data, 7(1), 347.
+### Overview
+| Item | Value |
+|------|-------|
+| **Description** | Multilingual fMRI corpus during audiobook listening |
+| **Stimuli** | "The Little Prince" audiobook in Chinese, English, French |
+| **N** | 112 (CN: 35, EN: 49, FR: 28) |
+| **Duration** | ~90 minutes per language |
+| **TR** | 2.0s |
+| **Scanner** | 3T |
 
-**Storage Path**: `/storage/connectome/kimbo/ds002837`
+### Citation
+> Li, J., et al. (2022). Le Petit Prince multilingual naturalistic fMRI corpus. *Scientific Data*, 9, 530. [DOI](https://doi.org/10.1038/s41597-022-01763-8)
 
-**Preprocessing Status**:
-- **AFNI derivatives 존재** (`derivatives/sub-*/func/*_bold_blur*.nii.gz`)
-- 14 subjects 전처리 완료
-- Preprocessing: blur, censor, ICA variants 제공
-- Task: `500daysofsummer`
+### Annotations
+- Prosody features (f0, intensity) — 10ms resolution
+- Word-level info (logfreq, surprisal)
+- Phoneme/word timestamps (Gentle forced alignment)
 
-**Subjects**: 14 (in derivatives)
+### Possible BEACON Tasks
+| Task | Type | Description |
+|------|------|-------------|
+| **BM-SURPRISAL** | Timeseries | Predict word surprisal from brain activity |
+| **BM-PROSODY** | Timeseries | Predict prosodic features (pitch, intensity) |
+| **BM-SEX** | Scalar | Sex classification |
+| **BM-LANGUAGE** | Scalar | Language identification (CN/EN/FR) |
+
+### Status
+✅ **Ready** — fMRIPrep derivatives exist, `LePetitPrinceDataset` implemented
+
+</details>
+
+<details>
+<summary><b>Narratives (ds002345)</b> — Largest naturalistic language fMRI</summary>
+
+### Overview
+| Item | Value |
+|------|-------|
+| **Description** | 27 diverse spoken stories for language comprehension research |
+| **Stimuli** | Radio broadcasts, literary readings, live storytelling |
+| **N** | 345 subjects, 891 scans |
+| **Duration** | ~4.6 hours total (~43,000 words) |
+| **TR** | 1.5s |
+| **Scanner** | 3T Siemens (Skyra & Prisma) |
+
+### Citation
+> Nastase, S.A., et al. (2021). The "Narratives" fMRI dataset for evaluating models of naturalistic language comprehension. *Scientific Data*, 8, 250. [DOI](https://doi.org/10.1038/s41597-021-01033-3)
+
+### Annotations
+- Time-stamped transcripts (Gentle forced alignment)
+- Word/phoneme boundaries
+- Comprehension scores (subset)
+
+### Possible BEACON Tasks
+| Task | Type | Description |
+|------|------|-------------|
+| **BM-SEMANTIC** | Timeseries | Predict GPT-2 embeddings from brain |
+| **BM-ISC** | Scalar | Predict inter-subject correlation |
+| **BM-STORY** | Scalar | Story classification (27 classes) |
+| **BM-COMPREHENSION** | Scalar | Comprehension score prediction |
+
+### Status
+✅ **Ready** — fMRIPrep w/o recon-all 완료 (2025-12-30)
+
+</details>
+
+<details>
+<summary><b>Sherlock (ds001132)</b> — Movie watching & recall with emotion annotations</summary>
+
+### Overview
+| Item | Value |
+|------|-------|
+| **Description** | BBC Sherlock watching + free verbal recall |
+| **Stimuli** | "A Study in Pink" (Season 1, Episode 1) |
+| **N** | 16 |
+| **Duration** | 50 min (Part 1: 25min, Part 2: 25min) |
+| **TR** | 1.5s |
+| **Scenes** | 50 manually segmented |
+
+### Citation
+> Chen, J., et al. (2017). Shared memories reveal shared structure in neural activity across individuals. *Nature Neuroscience*, 20(1), 115-125. [DOI](https://doi.org/10.1038/nn.4450)
+
+### Annotations (from derivative studies)
+- **Arousal ratings** — Ke et al. (2025), 120 raters, continuous
+- **Engagement ratings** — Song et al. (2021), 17 raters
+- **Event boundaries** — Baldassano et al. (2017), ~20 events
+- **Scene-level emotion** — Chen et al. (2017), 4 raters
+
+### Possible BEACON Tasks
+| Task | Type | Description |
+|------|------|-------------|
+| **BM-AROUSAL** | Timeseries | Predict continuous arousal ratings |
+| **BM-ENGAGEMENT** | Timeseries | Predict engagement level |
+| **BM-EVENT** | Event | Detect narrative event boundaries |
+| **BM-SCENE** | Scalar | Scene classification (50 classes) |
+| **BM-RECALL** | Timeseries | Movie-recall pattern similarity |
+
+### Status
+✅ **Ready** — fMRIPrep w/o recon-all 완료 (2025-12-29)
+
+</details>
+
+<details>
+<summary><b>Mr. Bean (ds005215)</b> — Scrambled narrative memory study</summary>
+
+### Overview
+| Item | Value |
+|------|-------|
+| **Description** | Temporally scrambled movie for event sequencing study |
+| **Stimuli** | Mr. Bean museum visit (non-verbal comedy) |
+| **N** | 55 (60 - 5 excluded for data corruption) |
+| **Duration** | 10 min (610 TRs) |
+| **TR** | 1.0s |
+| **Events** | 46 sub-events, 17 scrambled segments |
+
+### Citation
+> Park, J., Song, H., & Shim, W.M. (2025). Hippocampal Systems for Event Encoding and Sequencing. *Communications Biology*. [DOI](https://doi.org/10.1038/s42003-025-08377-1)
+
+### Annotations
+- Event structure (46 sub-events with descriptions)
+- BERT NSP values (narrative coherence)
+- Content/Ordering behavioral scores
+
+### Possible BEACON Tasks
+| Task | Type | Description |
+|------|------|-------------|
+| **BM-CONTENT** | Scalar | Predict content memory score |
+| **BM-ORDERING** | Scalar | Predict temporal ordering score |
+| **BM-EVENT** | Event | Event boundary detection |
+| **BM-COHERENCE** | Timeseries | Predict BERT NSP narrative coherence |
+
+### Status
+✅ **Ready** — fMRIPrep w/o recon-all 완료 (2025-12-30)
+
+</details>
+
+<details>
+<summary><b>SONG (ds004592)</b> — Multi-context engagement & attention study</summary>
+
+### Overview
+| Item | Value |
+|------|-------|
+| **Description** | Sitcom, documentary, gradCPT, and rest states |
+| **Stimuli** | Korean sitcom (2 eps), nature documentary, gradCPT (face/scene) |
+| **N** | 27 (15F, 12M) |
+| **Duration** | ~100 min total (7 runs/subject) |
+| **TR** | 1.0s |
+| **Age** | 18-30 (mean 23) |
+
+### Citation
+> Song, H., Shim, W.M., & Rosenberg, M.D. (2023). Large-scale neural dynamics in a shared low-dimensional state space reflect cognitive and attentional dynamics. *eLife*, 12, e85487. [DOI](https://doi.org/10.7554/eLife.85487)
+
+### Annotations
+- **Engagement ratings** — Continuous 1-9 scale during movie
+- **Response time variability** — gradCPT attention measure
+- **HMM states** — 4 neural states (DMN, DAN, SM, Base)
+- **Working memory K** — Behavioral trait score
+
+### Possible BEACON Tasks
+| Task | Type | Description |
+|------|------|-------------|
+| **BM-ENGAGE** | Timeseries | Predict continuous engagement |
+| **BM-RTV** | Timeseries | Predict attention (1/RTV) |
+| **BM-STATE** | Timeseries | Decode HMM neural state (4 classes) |
+| **BM-CONTEXT** | Scalar | Context classification (7 conditions) |
+| **BM-SEX** | Scalar | Sex classification (balanced) |
+| **BM-WM** | Scalar | Working memory capacity prediction |
+
+### Status
+✅ **Ready** — fMRIPrep w/o recon-all 완료 (2026-01-02, 27/27 success)
+
+</details>
+
+<details>
+<summary><b>Stanford Emotional (ds006111)</b> — Empathic accuracy with Intent/Inference</summary>
+
+### Overview
+| Item | Value |
+|------|-------|
+| **Description** | Observers rate targets' emotions during autobiographical videos |
+| **Stimuli** | 24 emotional narrative videos (AV/A/V conditions) |
+| **N** | 100 |
+| **Duration** | ~35 min (2 runs × 17 min) |
+| **TR** | 2.0s |
+
+### Citation
+> Reddan, M.C., et al. (2025). Shared and distinct neural coding of empathic accuracy. *Nature Communications*. [DOI](https://doi.org/10.1038/s41467-025-59931-8)
+
+### Annotations (via SEND/OSF)
+- **Intent ratings** — Target's self-reported emotion
+- **Inference ratings** — Observer's inferred emotion
+- **Empathic accuracy** — Intent-Inference alignment
+
+### Possible BEACON Tasks
+| Task | Type | Description |
+|------|------|-------------|
+| **BM-INTENT** | Timeseries | Predict target's actual emotion |
+| **BM-INFERENCE** | Timeseries | Predict observer's inferred emotion |
+| **BM-EMPATHY** | Scalar | Classify high/low empathic accuracy |
+| **BM-VALENCE** | Scalar | Positive/negative classification |
+| **BM-MODALITY** | Scalar | AV/A/V modality classification |
+
+### Status
+⏸️ **Blocked** — T1w 파일 git-annex로 미다운로드, OpenNeuro 저자 문의 중
+
+</details>
+
+<details>
+<summary><b>Love Playlist (ds005468)</b> — Korean web drama social memory study</summary>
+
+### Overview
+| Item | Value |
+|------|-------|
+| **Description** | Korean romance web drama watching + verbal recall |
+| **Stimuli** | "Love Playlist" web drama (3 episodes) |
+| **N** | 24 (6F, 18M) |
+| **Duration** | ~43 min movie + variable recall |
+| **TR** | 1.0s |
+| **Language** | Korean |
+
+### Citation
+> Kwon, D., et al. (2025). Dissociable hippocampal subspaces for encoding and retrieval. *Nature Communications*. [DOI](https://doi.org/10.1038/s41467-025-55833-x)
+
+### Annotations (not yet available)
+- Event boundaries
+- Co-occurrence novelty (character combinations)
+- Valence novelty (relationship sentiment)
+- Memorability scores
+
+### Possible BEACON Tasks
+| Task | Type | Description |
+|------|------|-------------|
+| **BM-MEMORY** | Scalar | Event memorability prediction |
+| **BM-NOVELTY** | Timeseries | Social novelty prediction |
+| **BM-EVENT** | Event | Event boundary detection |
+| **BM-RECALL** | Timeseries | Recall-movie pattern similarity |
+
+### Status
+⏸️ **Blocked** — Annotation 미공개, 저자 연락 필요 (ektha1810@gmail.com)
+
+</details>
+
+<details>
+<summary><b>Naturalistic DB (ds002837)</b> — AFNI-preprocessed movie data</summary>
+
+### Overview
+| Item | Value |
+|------|-------|
+| **Description** | Movie watching with AFNI preprocessing |
+| **Stimuli** | "500 Days of Summer" |
+| **N** | 14 (in derivatives) |
+| **Preprocessing** | AFNI (blur, censor, ICA) |
+
+### Citation
+> Aliko, S., et al. (2020). A naturalistic neuroimaging database. *Scientific Data*, 7(1), 347.
+
+### Status
+📦 **Raw** — AFNI derivatives exist but not fMRIPrep; 미구현
+
+</details>
 
 ---
 
-### LPP Multi-talker (ds005345)
+## Preprocessing Notes
 
-**Full Name**: Le Petit Prince (LPP) Multi-talker: Naturalistic 7T fMRI and EEG Dataset
+### fMRIPrep Standard Settings
 
-**Citation**:
-> Ma, Z., Wang, N., & Li, J. (2025). Le Petit Prince (LPP) Multi-talker: Naturalistic 7T fMRI and EEG Dataset. OpenNeuro. doi:10.18112/openneuro.ds005345.v1.0.1
+```bash
+singularity run fmriprep-23.2.1.sif \
+    /data /out participant \
+    --output-spaces MNI152NLin2009cAsym:res-2 \
+    --use-syn-sdc \           # If PhaseEncodingDirection available
+    --fs-no-reconall \        # Skip FreeSurfer for speed
+    --nprocs 8 \
+    --mem-mb 30000
+```
 
-**Storage Path**: `/storage/connectome/kimbo/ds005345`
+### Dataset-specific Notes
 
-**Preprocessing Status**:
-- **fMRIPrep derivatives 존재** (`derivatives/sub-*/func/*_desc-preproc_bold.nii.gz`)
-- **EEG derivatives도 존재**
-- 19 subjects 전처리 완료
-
-**Modality**: 7T fMRI + EEG
-
-**Key Features**:
-- Multi-talker speech separation paradigm
-- High-resolution 7T imaging
-
----
-
-### Grand Budapest Hotel (ds003017)
-
-**Full Name**: An fMRI dataset in response to "The Grand Budapest Hotel", a socially-rich, naturalistic movie
-
-**Citation**:
-> Visconti di Oleggio Castello, M., Chauhan, V., Jiahui, G., & Gobbini, M. I. (2020). Sci Data 7, 383.
-
-**Storage Path**: `/storage/connectome/kimbo/ds003017`
-
-**Preprocessing Status**: Raw only (derivatives 없음)
-
-**Subjects**: 25
+| Dataset | SDC | Notes |
+|---------|-----|-------|
+| Le Petit Prince | N/A | Already preprocessed |
+| Narratives | N/A | Already preprocessed |
+| Sherlock | `--ignore fieldmaps` | No PhaseEncodingDirection |
+| Mr. Bean | `--use-syn-sdc` | PhaseEncodingDirection available |
+| SONG | `--use-syn-sdc` | PhaseEncodingDirection available |
 
 ---
 
-### Huth Lab Language Dataset (ds003020)
+## Quick Reference
 
-**Full Name**: An fMRI dataset during a passive natural language listening task
+### By Task Type
 
-**Citation**:
-> LeBel, A., Wagner, L., Jain, S. et al. (2023). A natural language fMRI dataset for voxelwise encoding models. Sci Data 10, 555.
+| Task Type | Datasets |
+|-----------|----------|
+| **Scalar (Demographic)** | All (Sex, Age) |
+| **Scalar (Classification)** | Sherlock (Scene), SONG (Context), Stanford (Valence) |
+| **Timeseries (Affective)** | Sherlock (Arousal), SONG (Engagement), Stanford (Intent) |
+| **Timeseries (Semantic)** | Le Petit Prince (Surprisal), Narratives (Embedding) |
+| **Timeseries (Memory)** | Mr. Bean (Content), Love Playlist (Memorability) |
+| **Event (Narrative)** | Sherlock, Mr. Bean, Love Playlist (Boundary) |
 
-**Storage Path**: `/storage/connectome/kimbo/ds003020`
+### By Language
 
-**Preprocessing Status**: Raw only (derivatives 없음)
-
-**Subjects**: 9
-
-**Key Features**:
-- 20 hours of stories per subject
-- Encoding model benchmark dataset
-
----
-
-### iEEG-fMRI Film Dataset (ds003688)
-
-**Full Name**: Open multimodal iEEG-fMRI dataset from naturalistic stimulation with a short audiovisual film
-
-**Citation**:
-> Berezutskaya, J., et al. (2022). Open multimodal iEEG-fMRI dataset from naturalistic stimulation with a short audiovisual film. Sci Data.
-
-**Storage Path**: `/storage/connectome/kimbo/ds003688`
-
-**Preprocessing Status**: Raw only (derivatives 없음)
-
-**Subjects**: 63
-
-**Modality**: iEEG + fMRI
+| Language | Datasets |
+|----------|----------|
+| **English** | Narratives, Sherlock, Stanford Emotional |
+| **Multilingual** | Le Petit Prince (CN/EN/FR) |
+| **Korean** | SONG, Love Playlist, Mr. Bean (non-verbal) |
+| **Non-verbal** | Mr. Bean |
 
 ---
 
-### FilmFestival (ds004042)
+## Changelog
 
-**Full Name**: FilmFestival - Naturalistic movie watching and recall dataset
-
-**Citation**:
-> Lee, H. & Chen, J. (2022). Predicting memory from the network structure of naturalistic events. Nature Communications, 13, 4235.
-
-**Storage Path**: `/storage/connectome/kimbo/ds004042`
-
-**Preprocessing Status**: Raw only (derivatives 없음)
-
-**Subjects**: 20
-
-**Key Features**:
-- Short cinematic films
-- Narrated recall data
-
----
-
-### SONG Dataset (ds004592)
-
-**Storage Path**: `/storage/connectome/kimbo/ds004592`
-
-**Preprocessing Status**: Raw only (derivatives 없음)
-
-**Subjects**: 27
-
-**Authors**: Hayoung Song, Won Mok Shim, Monica D. Rosenberg
-
----
-
-### Public Speaking Dataset (ds005920)
-
-**Full Name**: A naturalistic fMRI dataset in response to public speaking
-
-**Storage Path**: `/storage/connectome/kimbo/ds005920`
-
-**Preprocessing Status**: Raw only (derivatives 없음)
-
-**Subjects**: 31
-
-**Authors**: Bolong Wang, XuanXuan Zhang, Xiangzhen Kong
-
----
-
-### Stanford Emotional Narratives (ds006111)
-
-**Full Name**: Stanford Emotional Narratives fMRI Dataset
-
-**Storage Path**: `/storage/connectome/kimbo/ds006111`
-
-**Preprocessing Status**: Raw only (derivatives 없음)
-
-**Subjects**: 100
-
-**Authors**: Marianne C. Reddan, Desmond Ong, Tor D. Wager, Jamil Zaki
-
-**Key Features**:
-- Emotional narrative stimuli
-- Large sample size
-
----
-
-## BEACON 우선순위별 구현 계획
-
-### Phase 1: 즉시 사용 가능
-
-1. **Le Petit Prince** (ds003643) - **완료**
-   - fMRIPrep derivatives 존재
-   - 112 subjects
-   - Prosody/Surprisal annotations
-
-### Phase 2: 전처리 필요
-
-2. **Narratives** (ds002345)
-   - 345 subjects (가장 큰 샘플)
-   - fMRIPrep 전처리 필요
-
-3. **Sherlock** (ds001132)
-   - Event boundary detection task
-   - fMRIPrep 전처리 필요
-
-### Phase 3: AFNI derivatives 활용
-
-4. **Naturalistic DB** (ds002837)
-   - 14 subjects
-   - AFNI derivatives 존재
-
-5. **LPP Multi-talker** (ds005345)
-   - 7T 고해상도
-   - fMRIPrep derivatives 존재
-
----
-
-## Notes
-
-- **확인 날짜**: 2025-12-26
-- **Sherlock**: `/storage/bigdata/Sherlock`에 위치 (kimbo 경로 아님)
-- **ds002837**: derivatives에 14 subjects 존재 (원본보다 적을 수 있음)
-- **ds005345**: 7T 데이터 → 전처리 파이프라인 특별 확인 필요
-
----
-
-#beacon #datasets #preprocessing #status
+- **2026-01-02**: SONG 전처리 완료 (27/27 subjects)
+- **2026-01-01**: ds006111 저자 문의, SONG 전처리 시작
+- **2025-12-30**: Narratives, Mr. Bean 전처리 완료
+- **2025-12-29**: Sherlock 전처리 완료
