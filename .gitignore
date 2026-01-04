@@ -46,6 +46,9 @@ results/
 # Claude Code
 .claude/
 
+# Cache (preprocessed tensors)
+.cache/
+
 # Data (large files)
 data/
 !beacon/web/data/

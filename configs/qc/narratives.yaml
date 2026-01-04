@@ -1,0 +1,60 @@
+# Narratives Dataset (ds002345) QC Configuration
+# Naturalistic spoken story listening paradigm
+# Reference: Nastase et al. (2021) Scientific Data
+
+dataset_id: narratives
+data_dir: /storage/connectome/kimbo/ds002345
+
+# No sessions
+sessions: null
+
+# All 19 tasks/stories
+tasks:
+  - 21styear
+  - black
+  - bronx
+  - forgot
+  - lucy
+  - merlin
+  - milkyway
+  - notthefallintact
+  - notthefalllongscram
+  - notthefallshortscram
+  - pieman
+  - piemanpni
+  - prettymouth
+  - schema
+  - shapesphysical
+  - shapessocial
+  - sherlock
+  - slumlordreach
+  - tunnel
+
+# Acquisition parameters (varies by story)
+tr: 1.5  # Most common TR
+
+# Output space
+space: MNI152NLin2009cAsym
+
+# QC Thresholds (from Nastase et al. 2021)
+# They used FD > 0.5mm for outlier annotation
+thresholds:
+  motion:
+    fd_warning: 0.3
+    fd_exclude: 0.5
+    fd_spike: 0.5  # As per original paper
+    max_fd_warning: 3.0
+    max_fd_exclude: 5.0
+    dvars_warning: 1.5
+    dvars_exclude: 2.0
+    pct_high_motion_warning: 20
+    pct_high_motion_exclude: 30
+  tsnr:
+    warning: 40
+    exclude: 30
+
+# Notes
+notes: |
+  - 345 subjects, 891 scans, 27 stories (~4.6 hours total)
+  - Original paper used FD > 0.5mm and DVARS > 1.5 for motion outliers
+  - Reference: Nastase et al. (2021) Sci Data. doi:10.1038/s41597-021-01033-3

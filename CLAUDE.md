@@ -114,8 +114,7 @@ class RidgeModel(BaseModel): ...
 
 | Model | Description | Input |
 |-------|-------------|-------|
-| `ridge` | Ridge Regression | Flattened voxels |
-| `pca_ridge` | PCA + Ridge | Flattened voxels |
+| `pca_ridge` | PCA (n=50) + Ridge Regression (default baseline) | Flattened voxels |
 
 ### Foundation Models
 
@@ -189,14 +188,15 @@ voxel_data = resampler.transform(fmri_data, affine, subject_id="sub-01")
 
 ## Conda Environments
 
-Each foundation model requires a specific environment:
+**모든 환경은 `/scratch/` 아래에 있어야 노드 간 공유 가능.**
 
-| Model | Conda Env | Python Path |
-|-------|-----------|-------------|
-| Brain-JEPA | brainjepa | `/scratch/connectome/kimbo/conda_envs/brainjepa/bin/python` |
-| SwiFT | swiftio | `/home/connectome/kimbo/.conda/envs/swiftio/bin/python` |
-| NeuroMamba | swiftio | (same as SwiFT) |
-| Baselines | beacon | `/home/connectome/kimbo/.conda/envs/beacon/bin/python` |
+| Model | Python Path | Note |
+|-------|-------------|------|
+| Brain-JEPA | `/scratch/connectome/kimbo/conda_envs/brainjepa/bin/python` | GPU (node1) |
+| SwiFT | `/home/connectome/kimbo/.conda/envs/swiftio/bin/python` | GPU (node1만 접근 가능) |
+| Baselines (pca_ridge) | `/scratch/connectome/kimbo/env/neuromamba/bin/python` | CPU (node2 가능) |
+
+**Note**: NeuroMamba는 `mamba-ssm` 패키지 호환성 문제로 현재 비활성화.
 
 ## Lab Server
 
@@ -206,6 +206,10 @@ Each foundation model requires a specific environment:
 |------|------|-------|
 | node1, node3 | GPU (8x RTX A5000) | Foundation Models |
 | node2, node4 | CPU | fMRIPrep, Baselines |
+
+**IMPORTANT**: node1/node3만 `/home` 경로 접근 가능. node2/node4는 `/scratch` 경로만 접근 가능.
+- GPU 작업 (foundation models): node1 또는 node3 사용
+- CPU 작업 (baselines): node1 사용 권장 (환경 접근 가능)
 
 ### Data Paths
 

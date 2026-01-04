@@ -238,6 +238,28 @@ class BrainJEPAModel(BaseModel):
         roi = extractor.transform(X, affine=affine, subject_id=sid)
         return roi[np.newaxis, ...]  # Add batch dim
 
+    def _preprocess_single(
+        self,
+        X: np.ndarray,
+        subject_id: str,
+        affine: np.ndarray,
+    ) -> np.ndarray:
+        """Preprocess single subject for timeseries task.
+
+        Used by timeseries benchmark script to preprocess one subject at a time.
+
+        Args:
+            X: Raw fMRI data (T, X, Y, Z) for single subject
+            subject_id: Subject identifier for caching
+            affine: Affine matrix
+
+        Returns:
+            Preprocessed ROI data (1, 1, n_rois, T)
+        """
+        extractor = self._get_extractor()
+        roi = extractor.transform(X, affine=affine, subject_id=subject_id)
+        return roi[np.newaxis, ...]  # Add batch dim
+
     def _add_brain_jepa_to_path(self):
         """Add Brain-JEPA source to Python path."""
         if str(self.brain_jepa_path) not in sys.path:

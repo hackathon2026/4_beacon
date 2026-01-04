@@ -2,7 +2,7 @@
 
 Curated fMRI datasets for brain foundation model benchmarking.
 
-> **Last Updated**: 2026-01-02
+> **Last Updated**: 2026-01-03
 
 ---
 
@@ -10,10 +10,10 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Status | Count | Subjects | Description |
 |--------|-------|----------|-------------|
-| ✅ Ready | 5 | 555 | Preprocessed, ready for benchmarking |
+| ✅ Ready | 5 | 553 | Preprocessed, ready for benchmarking |
 | ⏸️ Blocked | 2 | 124 | Issues to resolve |
 | 📦 Raw | 6 | 172 | Need preprocessing |
-| **Total** | **13** | **851** | |
+| **Total** | **13** | **849** | |
 
 ---
 
@@ -24,7 +24,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Le Petit Prince** | ds003643 | 112 | Audio (CN/EN/FR) | 90 min | Surprisal, Prosody |
 | **Narratives** | ds002345 | 345 | Audio (27 stories) | 4.6 hrs | Semantic, ISC |
 | **Sherlock** | ds001132 | 16 | Movie (mystery) | 50 min | Arousal, Event |
-| **Mr. Bean** | ds005215 | 55 | Movie (comedy) | 10 min | Content, Ordering |
+| **Mr. Bean** | ds005215 | 53 | Movie (comedy) | 10 min | Content, Ordering |
 | **SONG** | ds004592 | 27 | Movie + CPT | 100 min | Engagement, Attention |
 
 ### Storage Paths
@@ -187,7 +187,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 |------|-------|
 | **Description** | Temporally scrambled movie for event sequencing study |
 | **Stimuli** | Mr. Bean museum visit (non-verbal comedy) |
-| **N** | 55 (60 - 5 excluded for data corruption) |
+| **N** | 53 (65 total - 12 corrupted on OpenNeuro) |
 | **Duration** | 10 min (610 TRs) |
 | **TR** | 1.0s |
 | **Events** | 46 sub-events, 17 scrambled segments |
@@ -209,7 +209,14 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **BM-COHERENCE** | Timeseries | Predict BERT NSP narrative coherence |
 
 ### Status
-✅ **Ready** — fMRIPrep w/o recon-all 완료 (2025-12-30)
+✅ **Ready** — fMRIPrep 완료 (53/65 subjects)
+
+### Known Issues
+**12 subjects with corrupted source data on OpenNeuro** (2026-01-03):
+- Affected: `sub-BBN4K`, `sub-BG4CW`, `sub-EDOP8`, `sub-NZJZN`, `sub-PQ8JD`, `sub-RTFX9`, `sub-S3I4J`, `sub-TIJD1`, `sub-TPNCU`, `sub-TV7EF`, `sub-WF939`, `sub-WLC4O`
+- Error: "Compressed file ended before the end-of-stream marker was reached"
+- Cause: BOLD NIfTI files truncated at source (36-65 MB instead of ~250 MB)
+- Action: OpenNeuro 저자에게 재업로드 요청 댓글 작성 (2026-01-03)
 
 </details>
 
@@ -392,7 +399,8 @@ singularity run fmriprep-23.2.1.sif \
 
 ## Changelog
 
-- **2026-01-02**: SONG 전처리 완료 (27/27 subjects)
+- **2026-01-03**: Mr. Bean 12명 원본 데이터 손상 확인, OpenNeuro 저자 문의 (53/65 사용 가능)
+- **2026-01-02**: SONG 전처리 완료 (27/27 subjects), QC 파이프라인 구축
 - **2026-01-01**: ds006111 저자 문의, SONG 전처리 시작
 - **2025-12-30**: Narratives, Mr. Bean 전처리 완료
 - **2025-12-29**: Sherlock 전처리 완료

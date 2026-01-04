@@ -43,7 +43,7 @@ Example:
     ...                       hrf_model='spm', include_derivative=True)
 """
 
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING, Union
 from pathlib import Path
 
 try:
@@ -62,6 +62,22 @@ from beacon.evaluation.metrics import correlation, mse, mae
 # Available timeseries targets for Le Petit Prince
 PROSODY_TARGETS = {'f0', 'intensity'}  # From prosody.csv
 LINGUISTIC_TARGETS = {'logfreq'}  # From word_information.csv
+
+# Syntactic complexity targets (from word_information.csv)
+# Based on Brennan et al. (2016) - measures phrase-structure building complexity
+SYNTACTIC_TARGETS = {
+    'top_down',      # Top-down parsing complexity (1-6)
+    'bottom_up',     # Bottom-up parsing complexity (1-24)
+    'left_corner',   # Left-corner parsing complexity (1-5)
+}
+
+# Semantic embedding targets
+# Based on Caucheteux & King (2022) - word embedding → brain mapping
+# Multi-dimensional output (50 dimensions after PCA)
+EMBEDDING_TARGETS = {
+    'glove',  # GloVe embeddings (300→50 via PCA)
+    'bert',   # BERT embeddings (768→50 via PCA)
+}
 
 
 # HRF correction methods
@@ -201,11 +217,19 @@ class TimeseriesTask(BaseTask):
             self.annotation_dir = self._find_annotation_dir()
 
         # Validate target
-        if target not in PROSODY_TARGETS and target not in LINGUISTIC_TARGETS:
+        all_targets = PROSODY_TARGETS | LINGUISTIC_TARGETS | SYNTACTIC_TARGETS | EMBEDDING_TARGETS
+        if target not in all_targets:
             raise ValueError(
                 f"Unknown target '{target}'. "
-                f"Available: {PROSODY_TARGETS | LINGUISTIC_TARGETS}"
+                f"Available: {all_targets}"
             )
+
+        # Embedding-specific settings
+        self.n_components = kwargs.get('n_components', 50)  # PCA components
+        self.apply_hrf_to_embedding = kwargs.get('apply_hrf_to_embedding', True)
+
+        # Cache for embedding loader
+        self._embedding_loader = None
 
         # Cache for loaded annotations
         self._annotation_cache = {}
@@ -303,11 +327,38 @@ class TimeseriesTask(BaseTask):
 
         Returns:
             Dictionary with 'time' and 'value' arrays, plus metadata
+            For embeddings, returns special format with 'embedding_loader' key
         """
         if self.target in PROSODY_TARGETS:
             return self._load_prosody()
+        elif self.target in EMBEDDING_TARGETS:
+            return self._load_embedding()
         else:
             return self._load_word_info()
+
+    def _load_embedding(self) -> Dict[str, Any]:
+        """Load embedding data for GloVe/BERT targets.
+
+        Based on:
+        - Caucheteux & King (2022) Communications Biology
+        - Schrimpf et al. (2021) PNAS
+
+        Returns:
+            Dictionary with 'embedding_loader' for lazy loading
+        """
+        from beacon.preprocessing.embeddings import EmbeddingLoader
+
+        if self._embedding_loader is None:
+            lang = getattr(self.dataset, 'language', 'EN')
+            self._embedding_loader = EmbeddingLoader(
+                self.annotation_dir, language=lang
+            )
+
+        return {
+            'embedding_loader': self._embedding_loader,
+            'type': 'embedding',
+            'target': self.target,
+        }
 
     def _load_prosody(self) -> Dict[str, np.ndarray]:
         """Load prosody.csv file.
@@ -390,8 +441,14 @@ class TimeseriesTask(BaseTask):
             tr: Repetition time in seconds
 
         Returns:
-            Aligned target values, shape (n_trs,)
+            Aligned target values:
+            - For scalar targets: shape (n_trs,)
+            - For embedding targets: shape (n_trs, n_components)
         """
+        # Handle embedding targets separately
+        if annotation.get('type') == 'embedding':
+            return self._align_embedding(annotation, section, n_trs, tr)
+
         # Filter by section
         section_mask = annotation['section'] == section
         times = annotation['time'][section_mask]
@@ -407,6 +464,50 @@ class TimeseriesTask(BaseTask):
             return self._align_with_convolution(times, values, n_trs, tr)
         else:
             raise ValueError(f"Unknown hrf_method: {self.hrf_method}")
+
+    def _align_embedding(
+        self,
+        annotation: Dict[str, Any],
+        section: int,
+        n_trs: int,
+        tr: float,
+    ) -> np.ndarray:
+        """Align word embeddings to fMRI TRs.
+
+        Based on Schrimpf et al. (2021) PNAS:
+        - Map each word's onset to corresponding TR
+        - Average embeddings of words within same TR
+        - Apply PCA (Caucheteux & King 2022)
+        - Apply HRF convolution (Brennan et al. 2016)
+
+        Args:
+            annotation: Dict with 'embedding_loader' key
+            section: Section number (1-9)
+            n_trs: Number of TRs
+            tr: Repetition time
+
+        Returns:
+            Aligned embeddings, shape (n_trs, n_components)
+        """
+        loader = annotation['embedding_loader']
+        embedding_type = annotation['target']  # 'glove' or 'bert'
+
+        # Use the EmbeddingLoader which handles:
+        # 1. Loading embeddings
+        # 2. Aligning to TRs
+        # 3. PCA
+        # 4. HRF convolution
+        aligned = loader.get_aligned_embeddings(
+            embedding_type=embedding_type,
+            section=section,
+            n_trs=n_trs,
+            tr=tr,
+            n_components=self.n_components,
+            apply_hrf=self.apply_hrf_to_embedding,
+            hrf_model=self.hrf_model,
+        )
+
+        return aligned
 
     def _align_with_shift(
         self,
@@ -777,6 +878,10 @@ class TimeseriesTask(BaseTask):
             return 'perceptual'  # Low-level auditory features
         elif self.target in LINGUISTIC_TARGETS:
             return 'semantic'  # Word-level linguistic features
+        elif self.target in SYNTACTIC_TARGETS:
+            return 'semantic'  # Syntactic complexity (Brennan et al., 2016)
+        elif self.target in EMBEDDING_TARGETS:
+            return 'semantic'  # Word embeddings (Caucheteux & King 2022)
         else:
             return 'perceptual'
 
@@ -797,6 +902,11 @@ class TimeseriesTask(BaseTask):
             'f0': 'Pitch',
             'intensity': 'Intensity',
             'logfreq': 'WordFrequency',
+            'top_down': 'SyntaxTopDown',
+            'bottom_up': 'SyntaxBottomUp',
+            'left_corner': 'SyntaxLeftCorner',
+            'glove': 'GloVeEmbedding',
+            'bert': 'BERTEmbedding',
         }
         return f"{target_names.get(self.target, self.target)}Prediction"
 
@@ -814,5 +924,8 @@ class TimeseriesTask(BaseTask):
             # Aggregation settings
             'aggregation': self.aggregation,
             'annotation_dir': str(self.annotation_dir),
+            # Embedding-specific settings (only for embedding targets)
+            'n_components': self.n_components,
+            'apply_hrf_to_embedding': self.apply_hrf_to_embedding,
         })
         return config

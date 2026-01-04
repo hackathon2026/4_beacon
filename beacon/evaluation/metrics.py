@@ -221,6 +221,80 @@ def non_zero_mse(
     return float(np.mean((y_true[mask] - y_pred[mask]) ** 2))
 
 
+def non_zero_correlation(
+    y_true: np.ndarray, y_pred: np.ndarray, threshold: float = 1e-6
+) -> float:
+    """Calculate Pearson correlation only on non-zero targets.
+
+    For sparse signals like intensity where ~25% are silence (zero).
+    Focuses on how well the model captures the active signal dynamics.
+
+    Args:
+        y_true: Ground truth
+        y_pred: Predictions
+        threshold: Values below this are considered zero
+
+    Returns:
+        Correlation on non-zero targets only
+    """
+    mask = np.abs(y_true) > threshold
+    if mask.sum() < 2:  # Need at least 2 points
+        return float("nan")
+    return correlation(y_true[mask], y_pred[mask])
+
+
+def silence_detection_metrics(
+    y_true: np.ndarray, y_pred: np.ndarray, threshold: float = 1e-6
+) -> Dict[str, float]:
+    """Calculate binary classification metrics for silence detection.
+
+    Treats the problem as: Is this timepoint silent (y=0) or not?
+    Useful for evaluating if the model captures silence vs activity structure.
+
+    Args:
+        y_true: Ground truth signal
+        y_pred: Predicted signal
+        threshold: Values below this are considered silence
+
+    Returns:
+        Dictionary with silence detection metrics:
+        - silence_accuracy: Overall accuracy of silence/non-silence classification
+        - silence_precision: Of predicted non-silence, how many are correct
+        - silence_recall: Of actual non-silence, how many are detected
+        - silence_f1: Harmonic mean of precision and recall
+        - sparsity: Proportion of zeros in ground truth
+    """
+    y_true = np.asarray(y_true).flatten()
+    y_pred = np.asarray(y_pred).flatten()
+
+    # Binary labels: 0 = silence, 1 = active
+    y_true_bin = (np.abs(y_true) > threshold).astype(int)
+    y_pred_bin = (np.abs(y_pred) > threshold).astype(int)
+
+    # Confusion matrix elements
+    tp = np.sum((y_true_bin == 1) & (y_pred_bin == 1))  # Active correct
+    tn = np.sum((y_true_bin == 0) & (y_pred_bin == 0))  # Silence correct
+    fp = np.sum((y_true_bin == 0) & (y_pred_bin == 1))  # False active
+    fn = np.sum((y_true_bin == 1) & (y_pred_bin == 0))  # Missed active
+
+    total = len(y_true_bin)
+    sparsity = np.sum(y_true_bin == 0) / total if total > 0 else 0.0
+
+    # Metrics (for detecting non-silence)
+    acc = (tp + tn) / total if total > 0 else 0.0
+    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
+
+    return {
+        'silence_accuracy': float(acc),
+        'silence_precision': float(precision),
+        'silence_recall': float(recall),
+        'silence_f1': float(f1),
+        'sparsity': float(sparsity),
+    }
+
+
 def peak_f1(
     y_true: np.ndarray,
     y_pred: np.ndarray,
@@ -294,6 +368,7 @@ def timeseries_metrics(
     y_true: np.ndarray,
     y_pred: np.ndarray,
     tolerance: int = 2,
+    include_sparse_metrics: bool = True,
 ) -> Dict[str, float]:
     """Calculate all timeseries prediction metrics at once.
 
@@ -303,6 +378,7 @@ def timeseries_metrics(
         y_true: Ground truth timeseries (n_timepoints,) or (n_subjects, n_timepoints)
         y_pred: Predicted timeseries (same shape as y_true)
         tolerance: Tolerance for peak matching in peak_f1
+        include_sparse_metrics: Whether to include sparse-aware metrics (default: True)
 
     Returns:
         Dictionary with timeseries metrics:
@@ -311,7 +387,9 @@ def timeseries_metrics(
         - mse: Mean Squared Error
         - mae: Mean Absolute Error
         - non_zero_mse: MSE on non-zero targets (for sparse signals)
+        - non_zero_correlation: Correlation on non-zero targets
         - peak_f1: F1 score for peak detection
+        - (if include_sparse_metrics) silence_* metrics for sparse signals
     """
     y_true = np.asarray(y_true).flatten()
     y_pred = np.asarray(y_pred).flatten()
@@ -322,10 +400,77 @@ def timeseries_metrics(
         'mse': mse(y_true, y_pred),
         'mae': mae(y_true, y_pred),
         'non_zero_mse': non_zero_mse(y_true, y_pred),
+        'non_zero_correlation': non_zero_correlation(y_true, y_pred),
         'peak_f1': peak_f1(y_true, y_pred, tolerance=tolerance),
     }
 
+    # Add sparse-aware metrics for zero-inflated data (e.g., intensity)
+    if include_sparse_metrics:
+        silence_metrics = silence_detection_metrics(y_true, y_pred)
+        metrics_dict.update(silence_metrics)
+
     return metrics_dict
+
+
+def multioutput_timeseries_metrics(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+) -> Dict[str, float]:
+    """Calculate metrics for multi-output timeseries prediction.
+
+    For embedding prediction tasks (GloVe, BERT) where target is
+    (n_timepoints, n_components).
+
+    Based on Caucheteux & King (2022) Communications Biology:
+    - Compute correlation per dimension
+    - Average across dimensions
+
+    Args:
+        y_true: Ground truth (n_timepoints, n_components) or (n_samples, n_components)
+        y_pred: Predictions (same shape)
+
+    Returns:
+        Dictionary with:
+        - correlation: Average Pearson correlation across dimensions
+        - r_squared: Average R² across dimensions
+        - mse: Average MSE across dimensions
+        - mae: Average MAE across dimensions
+        - per_dim_correlation: List of per-dimension correlations
+    """
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+
+    # Ensure 2D
+    if y_true.ndim == 1:
+        y_true = y_true.reshape(-1, 1)
+        y_pred = y_pred.reshape(-1, 1)
+
+    n_dims = y_true.shape[1]
+
+    # Compute per-dimension metrics
+    dim_correlations = []
+    dim_r2 = []
+    dim_mse = []
+    dim_mae = []
+
+    for d in range(n_dims):
+        dim_correlations.append(correlation(y_true[:, d], y_pred[:, d]))
+        dim_r2.append(r_squared(y_true[:, d], y_pred[:, d]))
+        dim_mse.append(mse(y_true[:, d], y_pred[:, d]))
+        dim_mae.append(mae(y_true[:, d], y_pred[:, d]))
+
+    # Average across dimensions (excluding NaN)
+    valid_corrs = [c for c in dim_correlations if not np.isnan(c)]
+    valid_r2 = [r for r in dim_r2 if not np.isnan(r)]
+
+    return {
+        'correlation': float(np.mean(valid_corrs)) if valid_corrs else float('nan'),
+        'r_squared': float(np.mean(valid_r2)) if valid_r2 else float('nan'),
+        'mse': float(np.mean(dim_mse)),
+        'mae': float(np.mean(dim_mae)),
+        'per_dim_correlation': dim_correlations,
+        'n_dimensions': n_dims,
+    }
 
 
 def subject_averaged_correlation(

@@ -1,0 +1,70 @@
+# SONG Dataset (ds004592) QC Configuration
+# Multi-context engagement & attention study
+# Song et al., 2023, eLife
+
+# Dataset info
+dataset_id: song
+openneuro_id: ds004592
+data_dir: /storage/connectome/kimbo/ds004592
+
+# Dataset characteristics
+tr: 1.0  # seconds
+n_subjects: 27
+sessions:
+  - ses-01
+  - ses-02
+
+# Tasks per session
+tasks:
+  ses-01:
+    - documentary    # Nature documentary
+    - sitcomep1      # Korean sitcom episode 1
+  ses-02:
+    - rest1          # Resting state
+    - rest2          # Resting state
+    - gradCPTface    # gradCPT with faces
+    - gradCPTscene   # gradCPT with scenes
+    - sitcomep2      # Korean sitcom episode 2
+
+# Task-specific considerations
+# - documentary/sitcom: Naturalistic viewing, moderate motion expected
+# - rest: Eyes open, stricter motion criteria
+# - gradCPT: Active task, higher motion during response periods
+
+# Thresholds (based on default + task adjustments)
+thresholds:
+  motion:
+    # Standard thresholds for movie watching
+    fd_warning: 0.3
+    fd_exclude: 0.5
+    high_motion_threshold: 0.5
+    pct_high_motion_warning: 20
+    pct_high_motion_exclude: 40
+    dvars_warning: 1.5
+    dvars_exclude: 2.0
+
+  tsnr:
+    # Standard thresholds
+    warning: 40
+    exclude: 30
+
+  # Multi-run consistency (SONG-specific)
+  consistency:
+    fd_run_ratio_warning: 2.0     # max/min FD ratio across runs
+    tsnr_run_diff_warning: 30     # % difference in tSNR across runs
+
+# Required files
+required_files:
+  - "*_space-MNI152NLin2009cAsym_res-2_desc-preproc_bold.nii.gz"
+  - "*_desc-confounds_timeseries.tsv"
+  - "*_space-MNI152NLin2009cAsym_res-2_desc-brain_mask.nii.gz"
+
+# Output space
+space: MNI152NLin2009cAsym
+
+# Demographics file for group-level QC
+demographics_file: participants.tsv
+demographics_columns:
+  - age
+  - sex
+  - handedness

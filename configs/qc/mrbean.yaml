@@ -1,0 +1,40 @@
+# Mr. Bean Dataset QC Configuration
+# Film recall paradigm after watching Mr. Bean clips
+
+dataset_id: mrbean
+data_dir: /storage/connectome/kimbo/Mr_Bean
+
+# No sessions
+sessions: null
+
+# Tasks (only filmrecall in derivatives)
+tasks:
+  - filmrecall
+
+# Acquisition parameters
+tr: 2.0  # To be verified
+
+# Output space
+space: MNI152NLin2009cAsym
+
+# QC Thresholds (resting-state based - for reference only)
+thresholds:
+  motion:
+    fd_warning: 0.3
+    fd_exclude: 0.5
+    fd_spike: 0.3
+    max_fd_warning: 3.0
+    max_fd_exclude: 5.0
+    dvars_warning: 1.5
+    dvars_exclude: 2.0
+    pct_high_motion_warning: 20
+    pct_high_motion_exclude: 30
+  tsnr:
+    warning: 40
+    exclude: 30
+
+# Notes
+notes: |
+  - Film recall task (verbal recall after watching Mr. Bean)
+  - Only recall portion preprocessed with fMRIPrep
+  - Movie watching portion may need separate preprocessing

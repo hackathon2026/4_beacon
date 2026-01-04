@@ -235,13 +235,22 @@ class LePetitPrinceDataset(BaseDataset):
         # Extract language from subject ID (e.g., sub-CN001 -> CN)
         language = subject_id.split('-')[1][:2] if '-' in subject_id else None
 
+        # Calculate quiz score as percentage (correct / total * 100)
+        correct = row.get('correct_quiz_questions')
+        total = row.get('total_quiz_questions')
+        if pd.notna(correct) and pd.notna(total) and total > 0:
+            quiz_score = float(correct) / float(total) * 100.0
+        else:
+            quiz_score = None
+
         return {
             'subject_id': subject_id,
             'age': int(row['age']) if pd.notna(row.get('age')) else None,
             'sex': row['sex'] if pd.notna(row.get('sex')) else None,
             'language': language,
-            'quiz_score': row.get('correct_quiz_questions'),
-            'quiz_total': row.get('total_quiz_questions'),
+            'quiz_score': quiz_score,  # Percentage (0-100)
+            'quiz_correct': correct,   # Raw count
+            'quiz_total': total,       # Total questions
         }
 
     def get_subjects(self) -> List[str]:

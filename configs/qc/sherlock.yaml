@@ -1,0 +1,43 @@
+# Sherlock Dataset QC Configuration
+# Movie watching paradigm - Sherlock BBC series
+
+dataset_id: sherlock
+data_dir: /storage/connectome/kimbo/Sherlock
+
+# No sessions, flat structure
+sessions: null
+
+# Tasks
+tasks:
+  - sherlockPart1
+  - sherlockPart2
+  - freerecall
+
+# Acquisition parameters
+tr: 1.5  # Check this value
+
+# Output space
+space: MNI152NLin2009cAsym
+
+# QC Thresholds (resting-state based - for reference only)
+thresholds:
+  motion:
+    fd_warning: 0.3
+    fd_exclude: 0.5
+    fd_spike: 0.3
+    max_fd_warning: 3.0
+    max_fd_exclude: 5.0
+    dvars_warning: 1.5
+    dvars_exclude: 2.0
+    pct_high_motion_warning: 20
+    pct_high_motion_exclude: 30
+  tsnr:
+    warning: 40
+    exclude: 30
+
+# Notes
+notes: |
+  - Naturalistic movie watching paradigm
+  - Sherlock BBC series Part 1 & 2
+  - Free recall task after viewing
+  - Thresholds are resting-state based (for reference)

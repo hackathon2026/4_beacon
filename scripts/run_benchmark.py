@@ -185,6 +185,33 @@ def create_model(model_name: str, task_type: str, config: Dict):
 
 
 # ============================================================
+# Preprocessing Helpers
+# ============================================================
+
+def preprocess_for_baselines(X_raw: List) -> np.ndarray:
+    """Preprocess fMRI data for baseline models (ridge, pca_ridge).
+
+    For baseline models, we need to convert 4D fMRI arrays to 2D feature matrix:
+    1. Take temporal mean of each 4D fMRI: (x, y, z, t) → (x, y, z)
+    2. Flatten to 1D: (x, y, z) → (x*y*z,)
+    3. Stack all subjects: (n_samples, n_features)
+    """
+    features = []
+    for fmri in X_raw:
+        # fmri shape: (x, y, z, t) - take temporal mean
+        mean_fmri = np.mean(fmri, axis=-1)  # (x, y, z)
+        flat = mean_fmri.flatten()  # (x*y*z,)
+        features.append(flat)
+
+    return np.stack(features)  # (n_samples, n_features)
+
+
+def is_baseline_model(model_name: str) -> bool:
+    """Check if model requires flattened features."""
+    return model_name in ["ridge", "pca_ridge"]
+
+
+# ============================================================
 # Evaluation Engine (Standard Protocol)
 # ============================================================
 
@@ -243,6 +270,14 @@ def run_evaluation(
     ids_pool = [subject_ids[i] for i in train_idx]
     ids_test = [subject_ids[i] for i in test_idx]
 
+    # For baseline models, preprocess to flattened features
+    use_baseline_format = is_baseline_model(model_name)
+    if use_baseline_format:
+        print("\n  Preprocessing for baseline model (temporal mean → flatten)...")
+        X_pool = preprocess_for_baselines(X_pool)  # (n_train, n_features)
+        X_test = preprocess_for_baselines(X_test)  # (n_test, n_features)
+        print(f"  Feature shape: {X_pool.shape}")
+
     print(f"\nTrain pool: {len(X_pool)} samples")
     print(f"Test set: {len(X_test)} samples")
 
@@ -269,8 +304,14 @@ def run_evaluation(
         print(f"\n  Fold {fold_idx + 1}/{EVAL_CONFIG['n_folds']}...")
 
         # Split fold data
-        X_fold_train = [X_pool[i] for i in fold_train_idx]
-        X_fold_val = [X_pool[i] for i in fold_val_idx]
+        if use_baseline_format:
+            # Numpy array indexing for baseline models
+            X_fold_train = X_pool[fold_train_idx]
+            X_fold_val = X_pool[fold_val_idx]
+        else:
+            # List indexing for foundation models
+            X_fold_train = [X_pool[i] for i in fold_train_idx]
+            X_fold_val = [X_pool[i] for i in fold_val_idx]
         y_fold_train = y_pool[fold_train_idx]
         y_fold_val = y_pool[fold_val_idx]
         ids_fold_train = [ids_pool[i] for i in fold_train_idx]

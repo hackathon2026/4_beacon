@@ -272,6 +272,27 @@ class NeuroMambaModel(BaseModel):
         subj_id = subject_ids[0] if subject_ids else None
         return resampler.transform(X, affine=affine, subject_id=subj_id)
 
+    def _preprocess_single(
+        self,
+        X: np.ndarray,
+        subject_id: str,
+        affine: np.ndarray,
+    ) -> np.ndarray:
+        """Preprocess single subject for timeseries task.
+
+        Used by timeseries benchmark script to preprocess one subject at a time.
+
+        Args:
+            X: Raw fMRI data (T, X, Y, Z) for single subject
+            subject_id: Subject identifier for caching
+            affine: Affine matrix
+
+        Returns:
+            Preprocessed data (1, 1, 96, 96, 96, T)
+        """
+        resampler = self._get_resampler()
+        return resampler.transform(X, affine=affine, subject_id=subject_id)
+
     def _add_fmamba_to_path(self):
         """Add FMamba source to Python path."""
         if str(self.fmamba_path) not in sys.path:

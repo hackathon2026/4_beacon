@@ -1,0 +1,40 @@
+# Default QC Configuration
+# Based on fMRI-QC-Guide.md recommendations
+
+# Thresholds for QC metrics
+thresholds:
+  motion:
+    # FD thresholds (Power et al., 2012, 2014)
+    fd_warning: 0.3      # Mean FD warning threshold (mm)
+    fd_exclude: 0.5      # Mean FD exclusion threshold (mm)
+    high_motion_threshold: 0.5  # Threshold for "high motion" volumes
+    pct_high_motion_warning: 20  # % of high-motion volumes for warning
+    pct_high_motion_exclude: 40  # % of high-motion volumes for exclusion
+
+    # DVARS thresholds (standardized)
+    dvars_warning: 1.5   # Mean std_dvars warning
+    dvars_exclude: 2.0   # Mean std_dvars exclusion
+
+  tsnr:
+    # tSNR thresholds (Murphy et al., 2007)
+    warning: 40          # Mean tSNR warning threshold
+    exclude: 30          # Mean tSNR exclusion threshold
+
+# Required fMRIPrep output files
+required_files:
+  - "*_desc-preproc_bold.nii.gz"
+  - "*_desc-confounds_timeseries.tsv"
+  - "*_desc-brain_mask.nii.gz"
+
+# Required confound columns
+required_columns:
+  - framewise_displacement
+  - trans_x
+  - trans_y
+  - trans_z
+  - rot_x
+  - rot_y
+  - rot_z
+
+# Output space (for file discovery)
+space: MNI152NLin2009cAsym

@@ -1,0 +1,527 @@
+#!/usr/bin/env python
+"""Foundation Model Timeseries Benchmark Script for BEACON.
+
+Usage:
+    python scripts/run_benchmark_timeseries_fm.py --model neuromamba --target f0
+    python scripts/run_benchmark_timeseries_fm.py --model swift --target f0 --wrapper cross_attention
+    python scripts/run_benchmark_timeseries_fm.py --model brainjepa --target f0 --wrapper cross_attention
+
+Models: neuromamba, swift, brainjepa
+Targets: f0, intensity, logfreq, top_down, bottom_up, left_corner
+"""
+
+import argparse
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+import torch
+import torch.nn as nn
+import torch.optim as optim
+from torch.utils.data import DataLoader, TensorDataset
+
+from beacon.evaluation.results import EvalResult
+from beacon.evaluation.metrics import timeseries_metrics
+
+# ============================================================
+# Configuration
+# ============================================================
+
+DATA_DIR = "/storage/connectome/kimbo/ds003643"
+RESULTS_DIR = Path("/scratch/connectome/kimbo/beacon-benchmark/results")
+CACHE_DIR = Path("/scratch/connectome/kimbo/beacon-benchmark/.cache")
+
+# Training configuration
+TRAIN_CONFIG = {
+    "learning_rate": 1e-4,
+    "num_epochs": 50,
+    "patience": 10,
+    "freeze_encoder": True,
+}
+
+# Model configurations
+MODEL_CONFIGS = {
+    "neuromamba": {
+        "model_name": "fmamba_small",
+        "embed_dim": 512,
+    },
+    "swift": {
+        "model_name": "swin4d_small",
+        "embed_dim": 192,  # SwiFT final layer output dim (after all stages)
+    },
+    "brainjepa": {
+        "model_name": "vit_base",
+        "embed_dim": 768,
+    },
+}
+
+# Target-specific settings
+TARGET_INFO = {
+    "f0": {"name": "Pitch", "category": "prosody", "sparse": False},
+    "intensity": {"name": "Intensity", "category": "prosody", "sparse": True},
+    "logfreq": {"name": "WordFrequency", "category": "linguistic", "sparse": False},
+    "top_down": {"name": "SyntaxTopDown", "category": "syntactic", "sparse": False},
+    "bottom_up": {"name": "SyntaxBottomUp", "category": "syntactic", "sparse": False},
+    "left_corner": {"name": "SyntaxLeftCorner", "category": "syntactic", "sparse": False},
+}
+
+
+# ============================================================
+# Data Loading
+# ============================================================
+
+def load_timeseries_data(target: str, hrf_method: str = "convolve", section: int = 1):
+    """Load fMRI and aligned timeseries targets."""
+    from beacon.datasets import LePetitPrinceDataset
+    from beacon.tasks import TimeseriesTask
+
+    print(f"Target: {target}, HRF: {hrf_method}, Section: {section}")
+
+    ds = LePetitPrinceDataset(
+        data_dir=DATA_DIR,
+        language='EN',
+        run=section,
+    )
+    print(f"Total subjects: {len(ds)}")
+
+    task = TimeseriesTask(
+        dataset=ds,
+        target=target,
+        hrf_method=hrf_method,
+        hrf_model="spm",
+        aggregation="mean",
+    )
+
+    X_list = []
+    y_list = []
+    subject_ids = []
+    affine = None
+
+    for i in range(len(ds)):
+        fmri, meta = ds[i]
+        subj_id = meta['subject_id']
+
+        annotation = task._load_annotation()
+        section_num = meta.get('section', section)
+        n_trs = fmri.shape[0]
+        tr = meta.get('tr', 2.0)
+
+        aligned_target = task._align_to_trs(
+            annotation=annotation,
+            section=section_num,
+            n_trs=n_trs,
+            tr=tr,
+        )
+
+        if aligned_target is None:
+            continue
+
+        print(f"  [{i+1}/{len(ds)}] {subj_id}: fMRI={fmri.shape}, target={aligned_target.shape}")
+
+        X_list.append(fmri)  # Keep raw fMRI (T, X, Y, Z)
+        y_list.append(aligned_target)
+        subject_ids.append(subj_id)
+
+        if affine is None:
+            affine = meta.get('affine', np.eye(4))
+
+    print(f"\nLoaded {len(X_list)} subjects")
+
+    return X_list, y_list, subject_ids, affine
+
+
+# ============================================================
+# Model Components
+# ============================================================
+
+def create_encoder(model_name: str, config: Dict):
+    """Create foundation model encoder."""
+
+    if model_name == "neuromamba":
+        from beacon.models.foundation.neuromamba import NeuroMambaModel
+        model = NeuroMambaModel(
+            task_type="regression",
+            num_classes=1,
+            model_name=config["model_name"],
+            auto_preprocess=True,
+            data_dir=DATA_DIR,
+            cache_dir=str(CACHE_DIR / "voxel_cache"),
+        )
+        return model
+
+    elif model_name == "swift":
+        from beacon.models.foundation.swift import SwiFTModel
+        model = SwiFTModel(
+            task_type="regression",
+            num_classes=1,
+            model_name=config["model_name"],
+            auto_preprocess=True,
+            data_dir=DATA_DIR,
+            cache_dir=str(CACHE_DIR / "voxel_cache"),
+        )
+        return model
+
+    elif model_name == "brainjepa":
+        from beacon.models.foundation.brain_jepa import BrainJEPAModel
+        model = BrainJEPAModel(
+            task_type="regression",
+            num_classes=1,
+            model_name=config["model_name"],
+            auto_preprocess=True,
+            data_dir=DATA_DIR,
+            cache_dir=str(CACHE_DIR / "roi_cache"),
+        )
+        return model
+
+    else:
+        raise ValueError(f"Unknown model: {model_name}")
+
+
+def create_wrapper(wrapper_type: str, d_model: int, output_len: int, num_classes: int = 1):
+    """Create Seq2Seq wrapper."""
+
+    if wrapper_type == "cross_attention":
+        from beacon.models.wrappers import CrossAttentionDecoder
+        return CrossAttentionDecoder(
+            d_model=d_model,
+            output_len=output_len,
+            num_classes=num_classes,
+            num_heads=8,
+            num_layers=2,
+        )
+    elif wrapper_type == "interpolation":
+        from beacon.models.wrappers import SimpleSeq2SeqWrapper
+        return SimpleSeq2SeqWrapper(
+            d_model=d_model,
+            output_len=output_len,
+            num_classes=num_classes,
+        )
+    else:
+        raise ValueError(f"Unknown wrapper: {wrapper_type}")
+
+
+class Seq2SeqModel(nn.Module):
+    """Combined Encoder + Wrapper for timeseries prediction."""
+
+    def __init__(self, encoder, wrapper, freeze_encoder: bool = True):
+        super().__init__()
+        self.encoder = encoder
+        self.wrapper = wrapper
+        self.freeze_encoder = freeze_encoder
+
+        if freeze_encoder:
+            for param in self.encoder.parameters():
+                param.requires_grad = False
+
+    def forward(self, x):
+        # x is already preprocessed: (B, 1, D, H, W, T) for voxel or (B, 1, 450, T) for ROI
+        # Run through encoder
+        with torch.no_grad() if self.freeze_encoder else torch.enable_grad():
+            encoder_out = self.encoder(x)
+
+        # Reshape encoder output to temporal features
+        # SwiFT: (B, C, d, h, w, t) -> (B, t, C)
+        # NeuroMamba: (B, num_patches, D) -> need reshape
+        # BrainJEPA: (B, num_patches, D) -> need reshape
+        if encoder_out.ndim == 6:
+            # SwiFT output: (B, C, d, h, w, t) -> (B, t, C) via global avg pooling
+            features = encoder_out.permute(0, 5, 1, 2, 3, 4)  # (B, t, C, d, h, w)
+            features = features.mean(dim=(3, 4, 5))  # Average over spatial dims (d,h,w) -> (B, t, C)
+        else:
+            # NeuroMamba/BrainJEPA: (B, num_patches, D)
+            features = encoder_out
+
+        # Apply wrapper
+        output = self.wrapper(features)
+        return output.squeeze(-1)
+
+
+# ============================================================
+# Training
+# ============================================================
+
+def train_model(
+    model: nn.Module,
+    X_train: List[np.ndarray],
+    y_train: List[np.ndarray],
+    X_val: List[np.ndarray],
+    y_val: List[np.ndarray],
+    device: torch.device,
+) -> Dict[str, float]:
+    """Train the Seq2Seq model."""
+
+    model = model.to(device)
+    optimizer = optim.AdamW(
+        filter(lambda p: p.requires_grad, model.parameters()),
+        lr=TRAIN_CONFIG["learning_rate"],
+    )
+    criterion = nn.MSELoss()
+
+    best_val_loss = float('inf')
+    patience_counter = 0
+
+    for epoch in range(TRAIN_CONFIG["num_epochs"]):
+        model.train()
+        train_losses = []
+
+        for i, (X_subj, y_subj) in enumerate(zip(X_train, y_train)):
+            optimizer.zero_grad()
+
+            # Add batch and channel dims: (H,W,D,T) -> (1,1,H,W,D,T)
+            X_tensor = torch.FloatTensor(X_subj).unsqueeze(0).unsqueeze(0).to(device)
+            y_tensor = torch.FloatTensor(y_subj).unsqueeze(0).to(device)
+
+            y_pred = model(X_tensor)
+
+            min_len = min(y_pred.shape[1], y_tensor.shape[1])
+            loss = criterion(y_pred[:, :min_len], y_tensor[:, :min_len])
+
+            loss.backward()
+            optimizer.step()
+            train_losses.append(loss.item())
+
+        # Validation
+        model.eval()
+        val_losses = []
+        with torch.no_grad():
+            for X_subj, y_subj in zip(X_val, y_val):
+                # Add batch and channel dims: (H,W,D,T) -> (1,1,H,W,D,T)
+                X_tensor = torch.FloatTensor(X_subj).unsqueeze(0).unsqueeze(0).to(device)
+                y_tensor = torch.FloatTensor(y_subj).unsqueeze(0).to(device)
+
+                y_pred = model(X_tensor)
+                min_len = min(y_pred.shape[1], y_tensor.shape[1])
+                loss = criterion(y_pred[:, :min_len], y_tensor[:, :min_len])
+                val_losses.append(loss.item())
+
+        train_loss = np.mean(train_losses)
+        val_loss = np.mean(val_losses)
+
+        print(f"  Epoch {epoch+1}/{TRAIN_CONFIG['num_epochs']}: train_loss={train_loss:.4f}, val_loss={val_loss:.4f}")
+
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+            patience_counter = 0
+        else:
+            patience_counter += 1
+            if patience_counter >= TRAIN_CONFIG["patience"]:
+                print(f"  Early stopping at epoch {epoch+1}")
+                break
+
+    return {"best_val_loss": best_val_loss}
+
+
+def evaluate_model(
+    model: nn.Module,
+    X_test: List[np.ndarray],
+    y_test: List[np.ndarray],
+    subject_ids: List[str],
+    device: torch.device,
+    is_sparse: bool = False,
+) -> Dict[str, float]:
+    """Evaluate model on test set."""
+
+    model.eval()
+    all_metrics = []
+
+    with torch.no_grad():
+        for X_subj, y_subj, subj_id in zip(X_test, y_test, subject_ids):
+            # Add batch and channel dims: (H,W,D,T) -> (1,1,H,W,D,T)
+            X_tensor = torch.FloatTensor(X_subj).unsqueeze(0).unsqueeze(0).to(device)
+            y_pred = model(X_tensor).cpu().numpy().squeeze()
+
+            min_len = min(len(y_pred), len(y_subj))
+            metrics = timeseries_metrics(y_subj[:min_len], y_pred[:min_len], include_sparse_metrics=is_sparse)
+            all_metrics.append(metrics)
+            print(f"  {subj_id}: corr={metrics['correlation']:.4f}")
+
+    # Average metrics
+    avg_metrics = {}
+    for key in all_metrics[0].keys():
+        values = [m[key] for m in all_metrics if not np.isnan(m[key])]
+        avg_metrics[key] = float(np.mean(values)) if values else float('nan')
+
+    return avg_metrics
+
+
+# ============================================================
+# Main
+# ============================================================
+
+def main():
+    parser = argparse.ArgumentParser(description="Foundation Model Timeseries Benchmark")
+    parser.add_argument("--model", required=True,
+                        choices=["neuromamba", "swift", "brainjepa"])
+    parser.add_argument("--target", required=True,
+                        choices=list(TARGET_INFO.keys()))
+    parser.add_argument("--hrf-method", default="convolve",
+                        choices=["convolve", "shift"])
+    parser.add_argument("--wrapper", default="cross_attention",
+                        choices=["cross_attention", "interpolation"])
+    args = parser.parse_args()
+
+    # Generate experiment ID
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    hrf_tag = "conv" if args.hrf_method == "convolve" else "shift"
+    wrapper_tag = "cros" if args.wrapper == "cross_attention" else "intp"
+    experiment_id = f"{args.model}_{args.target}_{hrf_tag}_{wrapper_tag}_{timestamp}"
+
+    print("=" * 60)
+    print("Foundation Model Timeseries Benchmark")
+    print("=" * 60)
+    print(f"Model: {args.model}")
+    print(f"Target: {args.target}")
+    print(f"HRF Method: {args.hrf_method}")
+    print(f"Wrapper: {args.wrapper}")
+    print(f"Experiment ID: {experiment_id}")
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"Device: {device}")
+
+    # Load data
+    print("Loading LePetitPrince dataset...")
+    X_list, y_list, subject_ids, affine = load_timeseries_data(
+        target=args.target,
+        hrf_method=args.hrf_method,
+        section=1,
+    )
+
+    if len(X_list) == 0:
+        print("ERROR: No valid subjects!")
+        sys.exit(1)
+
+    # Train/Val/Test split (60/20/20)
+    from sklearn.model_selection import train_test_split
+
+    indices = np.arange(len(X_list))
+    train_idx, test_idx = train_test_split(indices, test_size=0.2, random_state=42)
+    train_idx, val_idx = train_test_split(train_idx, test_size=0.25, random_state=42)
+
+    X_train = [X_list[i] for i in train_idx]
+    y_train = [y_list[i] for i in train_idx]
+    X_val = [X_list[i] for i in val_idx]
+    y_val = [y_list[i] for i in val_idx]
+    X_test = [X_list[i] for i in test_idx]
+    y_test = [y_list[i] for i in test_idx]
+    ids_test = [subject_ids[i] for i in test_idx]
+
+    print(f"\nTrain: {len(X_train)}, Val: {len(X_val)}, Test: {len(X_test)}")
+
+    # Get model config
+    config = MODEL_CONFIGS[args.model]
+    output_len = y_list[0].shape[0]
+
+    # Create encoder
+    print(f"\nCreating encoder: {args.model}...")
+    encoder = create_encoder(args.model, config)
+    encoder._build_model()
+
+    # Preprocess all data
+    print("\nPreprocessing data...")
+    ids_train = [subject_ids[i] for i in train_idx]
+    ids_val = [subject_ids[i] for i in val_idx]
+
+    def preprocess_subjects(X_list, ids, encoder, affine):
+        X_prep = []
+        for X_subj, subj_id in zip(X_list, ids):
+            prep = encoder._preprocess_single(X_subj, subj_id, affine)
+            X_prep.append(prep.squeeze(0))  # Remove batch dim
+        return X_prep
+
+    X_train = preprocess_subjects(X_train, ids_train, encoder, affine)
+    X_val = preprocess_subjects(X_val, ids_val, encoder, affine)
+    X_test = preprocess_subjects(X_test, ids_test, encoder, affine)
+    print(f"Preprocessed shapes: train[0]={X_train[0].shape}")
+
+    # Freeze encoder
+    if TRAIN_CONFIG["freeze_encoder"]:
+        for param in encoder._encoder.parameters():
+            param.requires_grad = False
+        print("Encoder weights frozen")
+
+    # Create wrapper
+    print(f"Creating wrapper: {args.wrapper} (d_model={config['embed_dim']}, output_len={output_len})")
+    wrapper = create_wrapper(
+        args.wrapper,
+        d_model=config["embed_dim"],
+        output_len=output_len,
+        num_classes=1,
+    )
+
+    # Build combined model
+    model = Seq2SeqModel(
+        encoder=encoder._encoder,
+        wrapper=wrapper,
+        freeze_encoder=TRAIN_CONFIG["freeze_encoder"],
+    )
+
+    trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    total_params = sum(p.numel() for p in model.parameters())
+    print(f"Parameters: {trainable_params:,} trainable / {total_params:,} total")
+
+    # Train
+    print(f"\n--- Training ---")
+    start_time = time.time()
+    train_result = train_model(
+        model=model,
+        X_train=X_train,
+        y_train=y_train,
+        X_val=X_val,
+        y_val=y_val,
+        device=device,
+    )
+    train_time = time.time() - start_time
+
+    # Evaluate
+    print(f"\n--- Evaluating on Test Set ---")
+    is_sparse = TARGET_INFO[args.target]["sparse"]
+    test_metrics = evaluate_model(
+        model=model,
+        X_test=X_test,
+        y_test=y_test,
+        subject_ids=ids_test,
+        device=device,
+        is_sparse=is_sparse,
+    )
+
+    # Print summary
+    print(f"\n{'='*60}")
+    print("SUMMARY")
+    print(f"{'='*60}")
+    print(f"  Test correlation: {test_metrics['correlation']:.4f}")
+    print(f"  Test MSE: {test_metrics['mse']:.4f}")
+    print(f"  Training time: {train_time:.1f}s")
+
+    # Save results
+    eval_result = EvalResult(
+        experiment_id=experiment_id,
+        benchmark_id=f"BM-TIMESERIES-{args.target.upper()}-FM",
+        model_id=args.model,
+        metrics=test_metrics,
+        dataset_id="LePetitPrince-EN-Sec1",
+        metadata={
+            "wrapper": args.wrapper,
+            "hrf_method": args.hrf_method,
+            "train_time_seconds": train_time,
+            "trainable_params": trainable_params,
+            "total_params": total_params,
+            "n_train": len(X_train),
+            "n_val": len(X_val),
+            "n_test": len(X_test),
+        },
+    )
+
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    yaml_path = RESULTS_DIR / f"{experiment_id}.yaml"
+    eval_result.to_yaml(yaml_path)
+    print(f"\nResults saved to: {yaml_path}")
+
+
+if __name__ == "__main__":
+    main()

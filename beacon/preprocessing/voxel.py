@@ -122,12 +122,17 @@ class VoxelResampler(BasePreprocessor):
             self.target_affine = target_affine
 
     def _get_cache_path(self, subject_id: str) -> Optional[Path]:
-        """Get cache file path for a subject."""
+        """Get cache file path for a subject.
+
+        Note: Cache key does NOT include target_time_len.
+        Spatial preprocessing is cached; temporal truncation is applied after loading.
+        This allows reuse of same cache for different sequence lengths.
+        """
         if self.cache_dir is None:
             return None
-        # Include config in filename to avoid conflicts
+        # Include only spatial config in cache key (NOT temporal)
         config_hash = hashlib.md5(
-            f"{self.target_shape}_{self.normalization_method}_{self.target_time_len}".encode()
+            f"{self.target_shape}_{self.normalization_method}".encode()
         ).hexdigest()[:8]
         return self.cache_dir / f"{subject_id}_{config_hash}.pt"
 
@@ -405,10 +410,19 @@ class VoxelResampler(BasePreprocessor):
         Returns:
             Preprocessed voxel data (1, D, H, W, T) in SwiFT format
         """
-        # Check cache first
+        # Check cache first (contains full sequence, temporal truncation applied after)
         if subject_id is not None:
             cached = self._load_from_cache(subject_id)
             if cached is not None:
+                # Apply temporal truncation after loading from cache
+                if self.target_time_len is not None:
+                    T = cached.shape[-1]
+                    if T > self.target_time_len:
+                        cached = cached[..., :self.target_time_len]
+                    elif T < self.target_time_len:
+                        pad_t = self.target_time_len - T
+                        pad_width = [(0, 0)] * 4 + [(0, pad_t)]
+                        cached = np.pad(cached, pad_width, mode='constant')
                 return cached
 
         # Handle nibabel image input
@@ -489,23 +503,23 @@ class VoxelResampler(BasePreprocessor):
                 elif self.normalization_method == "global":
                     processed_data = self._global_normalize(processed_data)
 
-        # Handle time dimension
-        if self.target_time_len is not None:
-            T = processed_data.shape[-1]
-            if T > self.target_time_len:
-                processed_data = processed_data[..., :self.target_time_len]
-            elif T < self.target_time_len:
-                pad_t = self.target_time_len - T
-                pad_width = [(0, 0)] * 3 + [(0, pad_t)]
-                processed_data = np.pad(processed_data, pad_width, mode='constant')
-
         # Add channel dimension for SwiFT: (1, D, H, W, T)
         processed_data = processed_data[np.newaxis, :, :, :, :]
         result = processed_data.astype(np.float32)
 
-        # Save to cache
+        # Save to cache (full sequence, NO temporal truncation)
         if subject_id is not None:
             self._save_to_cache(result, subject_id)
+
+        # Apply temporal truncation AFTER caching (so cache has full sequence)
+        if self.target_time_len is not None:
+            T = result.shape[-1]
+            if T > self.target_time_len:
+                result = result[..., :self.target_time_len]
+            elif T < self.target_time_len:
+                pad_t = self.target_time_len - T
+                pad_width = [(0, 0)] * 4 + [(0, pad_t)]
+                result = np.pad(result, pad_width, mode='constant')
 
         return result
 

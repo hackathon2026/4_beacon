@@ -8,11 +8,11 @@
 #SBATCH --nodelist=node2
 #SBATCH --output=/storage/connectome/kimbo/Mr_Bean/logs/fmriprep_rerun_%A_%a.out
 #SBATCH --error=/storage/connectome/kimbo/Mr_Bean/logs/fmriprep_rerun_%A_%a.err
-#SBATCH --array=1-16%8
+#SBATCH --array=1-24%8
 
 # ============================================================
 # fMRIPrep Rerun - Mr. Bean Failed Subjects
-# 16 subjects that failed due to time limit
+# 24 subjects that have no fMRIPrep output (from QC check)
 # Time: 24 hours (extended from 4 hours)
 # ============================================================
 
