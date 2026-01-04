@@ -71,3 +71,6 @@ logs/*.log
 # Local planning docs (copied from beacon-notes for Claude context)
 prd.md
 execution-plan.md
+
+# Project checklist (Claude Code session tracking)
+CHECKLIST.md
