@@ -7,7 +7,10 @@ from typing import Any, Dict, List, Optional
 
 @dataclass
 class BenchmarkResult:
-    """Parsed result from eval.yaml."""
+    """Parsed result from eval.yaml.
+
+    Supports schema v1.2 with reproducibility tracking.
+    """
 
     experiment_id: str
     benchmark_id: str  # e.g., "BM-SEX"
@@ -23,12 +26,41 @@ class BenchmarkResult:
     cv_folds: int = 5
     cv_mean: Dict[str, float] = field(default_factory=dict)
     cv_std: Dict[str, float] = field(default_factory=dict)
+    cv_fold_details: List[Dict[str, Any]] = field(default_factory=list)  # v1.2: per-fold metrics
 
     # Metadata
     n_train: int = 0
     n_test: int = 0
     train_time_seconds: Optional[float] = None
     model_config: Optional[Dict[str, Any]] = None
+
+    # === v1.2 fields for reproducibility ===
+    schema_version: str = "1.0"
+    status: str = "completed"  # completed, failed, running
+
+    # Git tracking
+    git_commit: Optional[str] = None
+    git_branch: Optional[str] = None
+    git_dirty: Optional[bool] = None
+
+    # Environment
+    python_version: Optional[str] = None
+    torch_version: Optional[str] = None
+    gpu_name: Optional[str] = None
+
+    # Hyperparameters (full config)
+    hyperparameters: Optional[Dict[str, Any]] = None
+
+    # Resources (compute budget)
+    resources: Optional[Dict[str, Any]] = None
+    # e.g., {'train_time_seconds': 399, 'gpu_memory_peak_gb': 12.4, 'total_params': 2988026}
+
+    # Training history (epoch-by-epoch, wandb-style)
+    training_history: Optional[Dict[str, Any]] = None
+    # e.g., {'epochs': [{'epoch': 0, 'train_loss': 0.9, 'val_loss': 0.85}, ...], 'best_epoch': 15}
+
+    # Data versioning
+    data_version: Optional[Dict[str, Any]] = None
 
 
 @dataclass

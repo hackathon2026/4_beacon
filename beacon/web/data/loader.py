@@ -68,7 +68,10 @@ class ResultCache:
         return cleaned
 
     def _parse_yaml(self, path: Path) -> Optional[BenchmarkResult]:
-        """Parse eval.yaml into BenchmarkResult."""
+        """Parse eval.yaml into BenchmarkResult.
+
+        Supports both v1.0 and v1.2 schema formats.
+        """
         try:
             with open(path) as f:
                 # Use unsafe_load to handle numpy objects in YAML
@@ -83,6 +86,8 @@ class ResultCache:
             benchmark_id = data.get("benchmark_id", "unknown")
             model_id = data.get("model_id", "unknown")
             dataset_id = data.get("dataset_id", "unknown")
+            schema_version = data.get("schema_version", "1.0")
+            status = data.get("status", "completed")
 
             # Parse timestamp
             timestamp_str = data.get("timestamp", "")
@@ -100,8 +105,9 @@ class ResultCache:
             cv_mean = self._clean_metrics(cv_results.get("mean", {}))
             cv_std = self._clean_metrics(cv_results.get("std", {}))
             cv_folds = cv_results.get("n_folds", 5)
+            cv_fold_details = cv_results.get("fold_details", [])
 
-            # Metadata
+            # Metadata (legacy format)
             metadata = data.get("metadata", {})
             n_train = metadata.get("n_train", 0)
             n_test = metadata.get("n_test", 0)
@@ -110,6 +116,29 @@ class ResultCache:
 
             # Get primary metric
             primary_metric = get_primary_metric(benchmark_id)
+
+            # === v1.2 fields ===
+            # Git tracking
+            git_info = data.get("git", {})
+            git_commit = git_info.get("commit") if git_info else None
+            git_branch = git_info.get("branch") if git_info else None
+            git_dirty = git_info.get("dirty") if git_info else None
+
+            # Environment
+            env_info = data.get("environment", {})
+            python_version = env_info.get("python_version") if env_info else None
+            torch_version = env_info.get("torch_version") if env_info else None
+            gpu_name = env_info.get("gpu_name") if env_info else None
+
+            # Hyperparameters, resources, training_history, data_version
+            hyperparameters = data.get("hyperparameters")
+            resources = data.get("resources")
+            training_history = data.get("training_history")
+            data_version = data.get("data_version")
+
+            # If resources has train_time, use that over metadata
+            if resources and resources.get("train_time_seconds"):
+                train_time = resources.get("train_time_seconds")
 
             return BenchmarkResult(
                 experiment_id=experiment_id,
@@ -122,10 +151,24 @@ class ResultCache:
                 cv_folds=cv_folds,
                 cv_mean=cv_mean,
                 cv_std=cv_std,
+                cv_fold_details=cv_fold_details,
                 n_train=n_train,
                 n_test=n_test,
                 train_time_seconds=self._clean_value(train_time),
                 model_config=model_config,
+                # v1.2 fields
+                schema_version=schema_version,
+                status=status,
+                git_commit=git_commit,
+                git_branch=git_branch,
+                git_dirty=git_dirty,
+                python_version=python_version,
+                torch_version=torch_version,
+                gpu_name=gpu_name,
+                hyperparameters=hyperparameters,
+                resources=resources,
+                training_history=training_history,
+                data_version=data_version,
             )
         except Exception as e:
             print(f"Warning: Failed to parse {path}: {e}")
