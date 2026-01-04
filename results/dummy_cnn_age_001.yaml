@@ -1,0 +1,67 @@
+experiment_id: dummy_cnn_age_001
+benchmark_id: BM-AGE
+model_id: dummy_cnn
+dataset_id: LePetitPrince-EN
+timestamp: "2026-01-03T11:00:00"
+schema_version: "1.2"
+status: completed
+
+metrics:
+  correlation: 0.520
+  mae: 4.0
+  rmse: 5.2
+
+cv_results:
+  n_folds: 5
+  mean:
+    correlation: 0.520
+    mae: 4.0
+  std:
+    correlation: 0.072
+    mae: 0.55
+  fold_details:
+    - fold: 0
+      metrics: {correlation: 0.48, mae: 4.4}
+    - fold: 1
+      metrics: {correlation: 0.58, mae: 3.6}
+    - fold: 2
+      metrics: {correlation: 0.50, mae: 4.1}
+    - fold: 3
+      metrics: {correlation: 0.55, mae: 3.8}
+    - fold: 4
+      metrics: {correlation: 0.49, mae: 4.1}
+
+git:
+  commit: def5678
+  branch: main
+  dirty: true
+
+environment:
+  python_version: "3.10.12"
+  torch_version: "2.1.0"
+  gpu_name: "NVIDIA RTX A5000"
+
+hyperparameters:
+  model:
+    name: resnet3d
+    layers: 18
+    dropout: 0.2
+  training:
+    lr: 0.0005
+    batch_size: 8
+
+resources:
+  train_time_seconds: 580.5
+  gpu_memory_peak_gb: 11.8
+  total_params: 1250000
+  trainable_params: 1250000
+
+training_history:
+  epochs:
+    - {epoch: 0, train_loss: 42.5, val_loss: 45.8, val_corr: 0.18}
+    - {epoch: 5, train_loss: 28.2, val_loss: 35.2, val_corr: 0.38}
+    - {epoch: 10, train_loss: 20.5, val_loss: 28.5, val_corr: 0.48}
+    - {epoch: 15, train_loss: 16.2, val_loss: 25.2, val_corr: 0.52}
+    - {epoch: 20, train_loss: 13.8, val_loss: 24.8, val_corr: 0.52}
+  best_epoch: 15
+  total_time_seconds: 580.5

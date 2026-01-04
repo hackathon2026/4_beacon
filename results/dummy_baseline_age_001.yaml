@@ -1,0 +1,64 @@
+experiment_id: dummy_baseline_age_001
+benchmark_id: BM-AGE
+model_id: dummy_baseline
+dataset_id: LePetitPrince-EN
+timestamp: "2026-01-02T11:30:00"
+schema_version: "1.2"
+status: completed
+
+metrics:
+  correlation: 0.420
+  mae: 4.8
+  rmse: 6.2
+
+cv_results:
+  n_folds: 5
+  mean:
+    correlation: 0.420
+    mae: 4.8
+  std:
+    correlation: 0.085
+    mae: 0.65
+  fold_details:
+    - fold: 0
+      metrics: {correlation: 0.38, mae: 5.2}
+    - fold: 1
+      metrics: {correlation: 0.48, mae: 4.3}
+    - fold: 2
+      metrics: {correlation: 0.40, mae: 4.9}
+    - fold: 3
+      metrics: {correlation: 0.45, mae: 4.6}
+    - fold: 4
+      metrics: {correlation: 0.39, mae: 5.0}
+
+git:
+  commit: abc1234
+  branch: main
+  dirty: false
+
+environment:
+  python_version: "3.10.12"
+  torch_version: "2.1.0"
+  gpu_name: "NVIDIA RTX A5000"
+
+hyperparameters:
+  model:
+    name: ridge
+    n_components: 50
+  training:
+    lr: 0.001
+
+resources:
+  train_time_seconds: 38.5
+  total_params: 25000
+  trainable_params: 25000
+
+training_history:
+  epochs:
+    - {epoch: 0, train_loss: 45.2, val_loss: 48.5, val_corr: 0.15}
+    - {epoch: 1, train_loss: 32.1, val_loss: 38.2, val_corr: 0.28}
+    - {epoch: 2, train_loss: 25.8, val_loss: 32.5, val_corr: 0.35}
+    - {epoch: 3, train_loss: 21.2, val_loss: 28.8, val_corr: 0.40}
+    - {epoch: 4, train_loss: 18.5, val_loss: 27.2, val_corr: 0.42}
+  best_epoch: 4
+  total_time_seconds: 38.5

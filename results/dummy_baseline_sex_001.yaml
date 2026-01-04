@@ -1,0 +1,67 @@
+experiment_id: dummy_baseline_sex_001
+benchmark_id: BM-SEX
+model_id: dummy_baseline
+dataset_id: LePetitPrince-EN
+timestamp: "2026-01-02T10:30:00"
+schema_version: "1.2"
+status: completed
+
+metrics:
+  balanced_accuracy: 0.720
+  accuracy: 0.735
+  auc: 0.780
+
+cv_results:
+  n_folds: 5
+  mean:
+    balanced_accuracy: 0.720
+    accuracy: 0.735
+  std:
+    balanced_accuracy: 0.045
+    accuracy: 0.038
+  fold_details:
+    - fold: 0
+      metrics: {balanced_accuracy: 0.68, accuracy: 0.70}
+    - fold: 1
+      metrics: {balanced_accuracy: 0.75, accuracy: 0.77}
+    - fold: 2
+      metrics: {balanced_accuracy: 0.70, accuracy: 0.72}
+    - fold: 3
+      metrics: {balanced_accuracy: 0.74, accuracy: 0.76}
+    - fold: 4
+      metrics: {balanced_accuracy: 0.73, accuracy: 0.73}
+
+git:
+  commit: abc1234
+  branch: main
+  dirty: false
+  remote: https://github.com/example/beacon
+
+environment:
+  python_version: "3.10.12"
+  torch_version: "2.1.0"
+  gpu_name: "NVIDIA RTX A5000"
+  gpu_count: 1
+
+hyperparameters:
+  model:
+    name: ridge
+    n_components: 50
+  training:
+    lr: 0.001
+    batch_size: 32
+
+resources:
+  train_time_seconds: 45.2
+  total_params: 25000
+  trainable_params: 25000
+
+training_history:
+  epochs:
+    - {epoch: 0, train_loss: 0.69, val_loss: 0.68, val_acc: 0.52}
+    - {epoch: 1, train_loss: 0.55, val_loss: 0.54, val_acc: 0.62}
+    - {epoch: 2, train_loss: 0.42, val_loss: 0.45, val_acc: 0.68}
+    - {epoch: 3, train_loss: 0.35, val_loss: 0.40, val_acc: 0.71}
+    - {epoch: 4, train_loss: 0.30, val_loss: 0.38, val_acc: 0.72}
+  best_epoch: 4
+  total_time_seconds: 45.2

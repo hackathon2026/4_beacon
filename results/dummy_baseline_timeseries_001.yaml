@@ -1,0 +1,63 @@
+experiment_id: dummy_baseline_timeseries_001
+benchmark_id: BM-TIMESERIES
+model_id: dummy_baseline
+dataset_id: LePetitPrince-EN
+timestamp: "2026-01-02T15:00:00"
+schema_version: "1.2"
+status: completed
+
+metrics:
+  correlation: 0.180
+  mse: 0.285
+  r2: 0.032
+
+cv_results:
+  n_folds: 5
+  mean:
+    correlation: 0.180
+    mse: 0.285
+  std:
+    correlation: 0.035
+    mse: 0.032
+  fold_details:
+    - fold: 0
+      metrics: {correlation: 0.15, mse: 0.305}
+    - fold: 1
+      metrics: {correlation: 0.21, mse: 0.260}
+    - fold: 2
+      metrics: {correlation: 0.17, mse: 0.290}
+    - fold: 3
+      metrics: {correlation: 0.19, mse: 0.275}
+    - fold: 4
+      metrics: {correlation: 0.18, mse: 0.295}
+
+git:
+  commit: abc1234
+  branch: main
+  dirty: false
+
+environment:
+  python_version: "3.10.12"
+  torch_version: "2.1.0"
+
+hyperparameters:
+  model:
+    name: ridge
+    n_components: 100
+  training:
+    lr: 0.01
+
+resources:
+  train_time_seconds: 125.8
+  total_params: 50000
+  trainable_params: 50000
+
+training_history:
+  epochs:
+    - {epoch: 0, train_loss: 0.48, val_loss: 0.52, val_corr: 0.05}
+    - {epoch: 1, train_loss: 0.38, val_loss: 0.45, val_corr: 0.12}
+    - {epoch: 2, train_loss: 0.32, val_loss: 0.40, val_corr: 0.15}
+    - {epoch: 3, train_loss: 0.28, val_loss: 0.38, val_corr: 0.17}
+    - {epoch: 4, train_loss: 0.26, val_loss: 0.37, val_corr: 0.18}
+  best_epoch: 4
+  total_time_seconds: 125.8

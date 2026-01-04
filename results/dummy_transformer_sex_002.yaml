@@ -1,0 +1,73 @@
+experiment_id: dummy_transformer_sex_002
+benchmark_id: BM-SEX
+model_id: dummy_transformer
+dataset_id: LePetitPrince-EN
+timestamp: "2026-01-04T09:00:00"
+schema_version: "1.2"
+status: completed
+
+metrics:
+  balanced_accuracy: 0.875
+  accuracy: 0.885
+  auc: 0.925
+
+cv_results:
+  n_folds: 5
+  mean:
+    balanced_accuracy: 0.875
+    accuracy: 0.885
+  std:
+    balanced_accuracy: 0.028
+    accuracy: 0.025
+  fold_details:
+    - fold: 0
+      metrics: {balanced_accuracy: 0.85, accuracy: 0.86}
+    - fold: 1
+      metrics: {balanced_accuracy: 0.90, accuracy: 0.91}
+    - fold: 2
+      metrics: {balanced_accuracy: 0.87, accuracy: 0.88}
+    - fold: 3
+      metrics: {balanced_accuracy: 0.89, accuracy: 0.90}
+    - fold: 4
+      metrics: {balanced_accuracy: 0.87, accuracy: 0.88}
+
+git:
+  commit: ghi9012
+  branch: main
+  dirty: false
+
+environment:
+  python_version: "3.10.12"
+  torch_version: "2.1.0"
+  gpu_name: "NVIDIA RTX A5000"
+
+hyperparameters:
+  model:
+    name: swin_transformer
+    embed_dim: 128
+    depths: [2, 2, 8, 2]
+    dropout: 0.05
+  training:
+    lr: 0.00008
+    batch_size: 4
+    epochs: 60
+    optimizer: AdamW
+    weight_decay: 0.02
+
+resources:
+  train_time_seconds: 1580.2
+  gpu_memory_peak_gb: 20.5
+  total_params: 4200000
+  trainable_params: 920000
+
+training_history:
+  epochs:
+    - {epoch: 0, train_loss: 0.69, val_loss: 0.68, val_acc: 0.52}
+    - {epoch: 10, train_loss: 0.42, val_loss: 0.48, val_acc: 0.72}
+    - {epoch: 20, train_loss: 0.28, val_loss: 0.35, val_acc: 0.82}
+    - {epoch: 30, train_loss: 0.18, val_loss: 0.28, val_acc: 0.86}
+    - {epoch: 40, train_loss: 0.12, val_loss: 0.25, val_acc: 0.87}
+    - {epoch: 50, train_loss: 0.09, val_loss: 0.24, val_acc: 0.875}
+    - {epoch: 60, train_loss: 0.07, val_loss: 0.24, val_acc: 0.875}
+  best_epoch: 50
+  total_time_seconds: 1580.2
