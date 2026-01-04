@@ -32,9 +32,9 @@ def create_app(config: WebConfig = None) -> gr.Blocks:
     with gr.Blocks(title=config.title) as app:
         # Header
         gr.Markdown("""
-# 🧠 BEACON Benchmark
+# BEACON Benchmark
 
-**B**enchmark for **E**cological **A**ssessment of **C**ognitive/**O**neural functio**N**
+**B**enchmark for **E**cological **A**ssessment of **C**ognitive/**O**perative **N**eural function
 
 > Evaluating Brain Foundation Models on naturalistic fMRI data
         """)
