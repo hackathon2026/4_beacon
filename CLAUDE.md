@@ -194,9 +194,15 @@ voxel_data = resampler.transform(fmri_data, affine, subject_id="sub-01")
 |-------|-------------|------|
 | Brain-JEPA | `/scratch/connectome/kimbo/conda_envs/brainjepa/bin/python` | GPU (node1) |
 | SwiFT | `/home/connectome/kimbo/.conda/envs/swiftio/bin/python` | GPU (node1만 접근 가능) |
+| NeuroMamba | `/scratch/connectome/kimbo/env/neuromamba/bin/python` | GPU (node1/node2 가능) |
 | Baselines (pca_ridge) | `/scratch/connectome/kimbo/env/neuromamba/bin/python` | CPU (node2 가능) |
 
-**Note**: NeuroMamba는 `mamba-ssm` 패키지 호환성 문제로 현재 비활성화.
+**NeuroMamba 환경 버전 (검증 완료)**:
+- PyTorch 2.3.0+cu121
+- mamba-ssm 2.0.4
+- causal-conv1d 1.4.0
+
+**Note**: mamba-ssm 2.2.x는 PyTorch 2.4+ 필요. 반드시 2.0.4 + causal-conv1d 1.4.0 조합 사용.
 
 ## Lab Server
 

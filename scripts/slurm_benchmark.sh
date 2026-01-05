@@ -28,6 +28,9 @@ case $MODEL in
     swift)
         PYTHON="/home/connectome/kimbo/.conda/envs/swiftio/bin/python"
         ;;
+    neuromamba)
+        PYTHON="/scratch/connectome/kimbo/env/neuromamba/bin/python"
+        ;;
     pca_ridge)
         PYTHON="/scratch/connectome/kimbo/env/neuromamba/bin/python"
         ;;
