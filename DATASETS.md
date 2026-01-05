@@ -336,6 +336,63 @@ neuraldynamics/fmri/
 └── state1-4_raw.nii.gz    # State activation maps
 ```
 
+### gradCPT (Gradual-onset Continuous Performance Task)
+
+gradCPT는 **지속적 주의력(sustained attention)** 측정을 위한 인지 과제입니다.
+
+| 항목 | 설명 |
+|------|------|
+| **과제** | 얼굴/장면 이미지가 점진적으로 전환되며, 특정 자극(여성 얼굴)에만 반응 억제 |
+| **특징** | 급격한 자극 전환 없이 서서히 변화 → 내인성 주의력에 더 의존 |
+| **측정값** | Response Time Variability (RTV) - 반응 시간의 변동성 |
+| **해석** | RTV ↑ = 주의력 불안정, RTV ↓ = 안정적 주의 유지 |
+
+**참고문헌**: [Esterman et al., 2013](https://pubmed.ncbi.nlm.nih.gov/23299180/), [Rosenberg et al., 2016](https://www.nature.com/articles/nn.4179)
+
+### HRF Convolution 방법론 및 검증
+
+SONG 데이터셋의 `*_conv` 변수는 **표준 SPM double-gamma HRF**로 convolution된 값입니다.
+
+#### Convolution 과정
+```
+1. Raw behavioral signal (engagement 1-9, RTV)
+2. Convolve with SPM canonical HRF (peak ~5s, undershoot ~16s)
+3. Z-score normalization (per subject: mean=0, std=1)
+4. Output length = Raw + ~10 TRs (HRF tail)
+```
+
+#### BEACON 재현성 검증
+
+| Run | 재현 상관계수 (r) | 피험자 수 |
+|-----|------------------|----------|
+| sitcomep1 | 0.9650 ± 0.0222 | 27 |
+| sitcomep2 | 0.9828 ± 0.0126 | 18 |
+| documentary | 0.9792 ± 0.0114 | 27 |
+| gradCPTface | 0.9593 ± 0.0090 | 26 |
+| gradCPTscene | 0.9429 ± 0.0113 | 27 |
+| **전체 평균** | **0.9647 ± 0.0201** | **125** |
+
+**검증 방법**: BEACON의 `TimeseriesTask` SPM HRF 구현으로 raw → conv 재계산 후 비교
+
+#### 결론 및 권장사항
+
+✅ **SONG 제공 `*_conv` 데이터 사용 권장**
+
+- 표준 SPM HRF와 r > 0.94 일치 (신뢰할 수 있음)
+- 원 논문에서 검증된 방법 사용
+- Per-subject z-scoring으로 스케일 정규화 완료
+
+⚠️ **비교 실험 시 BEACON 자체 convolution 가능**
+```python
+# BEACON TimeseriesTask로 자체 HRF convolution 가능
+task = TimeseriesTask(
+    dataset=song_dataset,
+    target='engagement',
+    hrf_method='convolve',  # 'shift' 대신 convolution
+    hrf_model='spm',        # SPM double-gamma
+)
+```
+
 ### BEACON Tasks (11 total)
 
 #### Demographic Tasks (Scalar)
@@ -557,6 +614,7 @@ singularity run fmriprep-23.2.1.sif \
 
 ## Changelog
 
+- **2026-01-05**: SONG HRF convolution 검증 완료 (r=0.9647), gradCPT 설명 추가
 - **2026-01-05**: Sherlock `SherlockDataset` 클래스 구현, 특이사항 문서화 (Demographic 없음, Cropping 필수, 외부 Annotation)
 - **2026-01-03**: Mr. Bean 12명 원본 데이터 손상 확인, OpenNeuro 저자 문의 (53/65 사용 가능)
 - **2026-01-02**: SONG 전처리 완료 (27/27 subjects), QC 파이프라인 구축

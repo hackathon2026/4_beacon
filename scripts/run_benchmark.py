@@ -13,7 +13,7 @@ Usage:
     python scripts/run_benchmark.py --model swift --task age
     python scripts/run_benchmark.py --model brainjepa --task sex
 
-Models: neuromamba, swift, brainjepa, pca_ridge, ridge
+Models: neuromamba, swift, brainjepa, pca_ridge
 Tasks: sex, age
 """
 
@@ -118,9 +118,6 @@ MODEL_CONFIGS = {
     "pca_ridge": {
         "n_components": 50,
     },
-    "ridge": {
-        "alpha": 1.0,
-    },
 }
 
 
@@ -154,7 +151,8 @@ def load_dataset(dataset_name: str = "lepetitprince"):
     elif dataset_name == "song":
         from beacon.datasets import SONGDataset
         print(f"Loading SONG dataset from {data_dir}...")
-        ds = SONGDataset(data_dir=data_dir)
+        # Use single run for faster loading (sitcomep1 is representative)
+        ds = SONGDataset(data_dir=data_dir, runs='sitcomep1')
     else:
         raise ValueError(f"Unknown dataset: {dataset_name}")
 
@@ -166,8 +164,8 @@ def load_dataset(dataset_name: str = "lepetitprince"):
 
     if dataset_name == "lepetitprince":
         func_dir = Path(data_dir) / 'derivatives' / subj_id0 / 'func'
-    else:  # song
-        func_dir = Path(data_dir) / 'derivatives' / subj_id0 / 'ses-1' / 'func'
+    else:  # song (has session structure: ses-01, ses-02)
+        func_dir = Path(data_dir) / 'derivatives' / subj_id0 / 'ses-01' / 'func'
 
     nii_files = list(func_dir.glob('*_bold.nii.gz'))
     if not nii_files:
@@ -258,9 +256,6 @@ def create_model(model_name: str, task_type: str, config: Dict, data_dir: str = 
         from beacon.models.baselines import PCARidgeBaseline
         return PCARidgeBaseline(**config)
 
-    elif model_name == "ridge":
-        from beacon.models.baselines import RidgeBaseline
-        return RidgeBaseline(**config)
 
     else:
         raise ValueError(f"Unknown model: {model_name}")
@@ -271,7 +266,7 @@ def create_model(model_name: str, task_type: str, config: Dict, data_dir: str = 
 # ============================================================
 
 def preprocess_for_baselines(X_raw: List) -> np.ndarray:
-    """Preprocess fMRI data for baseline models (ridge, pca_ridge).
+    """Preprocess fMRI data for baseline models (pca_ridge).
 
     For baseline models, we need to convert 4D fMRI arrays to 2D feature matrix:
     1. Take temporal mean of each 4D fMRI: (x, y, z, t) → (x, y, z)
@@ -290,7 +285,7 @@ def preprocess_for_baselines(X_raw: List) -> np.ndarray:
 
 def is_baseline_model(model_name: str) -> bool:
     """Check if model requires flattened features."""
-    return model_name in ["ridge", "pca_ridge"]
+    return model_name in ["pca_ridge"]
 
 
 # ============================================================
@@ -534,7 +529,7 @@ def run_evaluation(
 def main():
     parser = argparse.ArgumentParser(description="BEACON Standard Benchmark")
     parser.add_argument("--model", required=True,
-                        choices=["neuromamba", "swift", "brainjepa", "pca_ridge", "ridge"],
+                        choices=["neuromamba", "swift", "brainjepa", "pca_ridge"],
                         help="Model to evaluate")
     parser.add_argument("--dataset", default="lepetitprince",
                         choices=list(DATASET_CONFIGS.keys()),

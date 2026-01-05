@@ -26,7 +26,6 @@ random_state: 42
 datasets:
   - lepetitprince
 models:
-  - ridge
   - pca_ridge
   - brain_jepa
   - swift

@@ -43,7 +43,7 @@ beacon/
 ├── models/
 │   ├── base.py                # BaseModel ABC with input_type
 │   ├── baselines/
-│   │   ├── ridge.py           # RidgeModel
+│   │   └── pca_ridge.py       # PCARidgeBaseline
 │   │   └── pca_ridge.py       # PCARidgeModel
 │   ├── foundation/
 │   │   ├── brain_jepa.py      # BrainJEPAModel (ROI input)
@@ -85,7 +85,7 @@ results/                       # YAML output files
 |-----------|------|---------|
 | **Dataset** | Load raw fMRI + metadata | `LePetitPrinceDataset` |
 | **Preprocessor** | Transform to model input format | ROI (BrainJEPA) or Voxel (SwiFT) |
-| **Model** | Predict outputs | Ridge, BrainJEPA, SwiFT |
+| **Model** | Predict outputs | PCARidge, BrainJEPA, SwiFT |
 | **Task** | Prepare X,y pairs + define metrics | SexClassificationTask |
 
 ## Data Flow
@@ -104,8 +104,8 @@ from beacon.core.registry import Registry
 @Registry.register_dataset("lepetitprince")
 class LePetitPrinceDataset(BaseDataset): ...
 
-@Registry.register_model("ridge")
-class RidgeModel(BaseModel): ...
+@Registry.register_model("pca_ridge")
+class PCARidgeBaseline(BaseModel): ...
 ```
 
 ## Models
@@ -244,7 +244,7 @@ voxel_data = resampler.transform(fmri_data, affine, subject_id="sub-01")
 **규칙 2: 모델별 노드 선택** (submit_benchmark.sh가 자동 처리):
 | Model | Node | Reason |
 |-------|------|--------|
-| `pca_ridge`, `ridge` | **node2** | CPU baseline, `/scratch` 접근만 가능 |
+| `pca_ridge` | **node2** | CPU baseline, `/scratch` 접근만 가능 |
 | `swift`, `neuromamba`, `brain_jepa` | **node1** | GPU 필요 |
 
 ```bash

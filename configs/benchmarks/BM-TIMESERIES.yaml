@@ -31,7 +31,6 @@ random_state: 42
 datasets:
   - lepetitprince
 models:
-  - ridge
   - pca_ridge
   # Foundation models need Seq2Seq wrapper
   - brain_jepa + CrossAttentionDecoder

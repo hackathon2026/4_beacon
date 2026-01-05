@@ -561,7 +561,7 @@ DATASETS = [
 
 # Model type classification
 FOUNDATION_MODELS = {"brain_jepa", "swift", "neuromamba"}
-BASELINE_MODELS = {"ridge", "pca_ridge"}
+BASELINE_MODELS = {"pca_ridge"}
 
 # Primary metrics per benchmark
 PRIMARY_METRICS = {

@@ -15,10 +15,10 @@ Protocol:
 
 Usage:
     python scripts/run_benchmark_timeseries.py --model pca_ridge --target f0
-    python scripts/run_benchmark_timeseries.py --model ridge --target intensity
+    python scripts/run_benchmark_timeseries.py --model pca_ridge --target intensity
     python scripts/run_benchmark_timeseries.py --model pca_ridge --target logfreq
 
-Models: pca_ridge, ridge (foundation models in Phase 3)
+Models: pca_ridge (foundation models in Phase 3)
 Targets: f0, intensity, logfreq, top_down, bottom_up, left_corner
 """
 
@@ -60,7 +60,6 @@ TASK_CONFIG = {
 # Model hyperparameters
 MODEL_CONFIGS = {
     "pca_ridge": {"n_components": 50},
-    "ridge": {"alpha": 1.0},
 }
 
 # Target-specific settings
@@ -187,9 +186,6 @@ def create_model(model_name: str, config: Dict):
     if model_name == "pca_ridge":
         from beacon.models.baselines import PCARidgeBaseline
         return PCARidgeBaseline(**config)
-    elif model_name == "ridge":
-        from beacon.models.baselines import RidgeBaseline
-        return RidgeBaseline(**config)
     else:
         raise ValueError(f"Unknown model: {model_name}")
 
@@ -417,7 +413,7 @@ def run_timeseries_evaluation(
 def main():
     parser = argparse.ArgumentParser(description="BEACON Timeseries Benchmark")
     parser.add_argument("--model", required=True,
-                        choices=["pca_ridge", "ridge"],
+                        choices=["pca_ridge"],
                         help="Model to evaluate")
     parser.add_argument("--target", required=True,
                         choices=list(TARGET_INFO.keys()),

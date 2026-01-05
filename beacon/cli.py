@@ -2,7 +2,7 @@
 
 Usage:
     # Scalar tasks with baselines
-    beacon run --task sex --model ridge --dataset lepetitprince --data-dir /path/to/data
+    beacon run --task sex --model pca_ridge --dataset lepetitprince --data-dir /path/to/data
     beacon run --task age --model pca_ridge --dataset lepetitprince --language EN
 
     # Scalar tasks with Foundation models (auto preprocessing)
@@ -44,8 +44,8 @@ def main():
                            choices=['sex', 'age', 'f0', 'intensity', 'logfreq'],
                            help='Task: sex/age (scalar) or f0/intensity/logfreq (timeseries)')
     run_parser.add_argument('--model', '-m', required=True,
-                           choices=['ridge', 'pca_ridge', 'brain_jepa', 'swift', 'neuromamba'],
-                           help='Model: baselines (ridge, pca_ridge) or foundation (brain_jepa, swift, neuromamba)')
+                           choices=['pca_ridge', 'brain_jepa', 'swift', 'neuromamba'],
+                           help='Model: baseline (pca_ridge) or foundation (brain_jepa, swift, neuromamba)')
     run_parser.add_argument('--dataset', '-d', required=True, choices=['lepetitprince'],
                            help='Dataset to use')
 
@@ -126,7 +126,7 @@ def run_benchmark(args):
     # Import here to avoid slow startup
     from beacon.datasets import LePetitPrinceDataset
     from beacon.tasks import ScalarTask, TimeseriesTask
-    from beacon.models import RidgeBaseline, PCARidgeBaseline
+    from beacon.models import PCARidgeBaseline
     from beacon.evaluation import EvaluationEngine, EvalResult, EvaluationResult
     from beacon.preprocessing import SpatialSmoother
 
@@ -259,9 +259,7 @@ def run_benchmark(args):
         step = "[4/5]" if preprocessor else "[3/4]"
         print(f"\n{step} Creating model: {args.model}")
 
-    if args.model == 'ridge':
-        model = RidgeBaseline(task_type=task_type)
-    elif args.model == 'pca_ridge':
+    if args.model == 'pca_ridge':
         model = PCARidgeBaseline(
             task_type=task_type,
             n_components=args.n_components,

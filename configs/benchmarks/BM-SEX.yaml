@@ -27,7 +27,6 @@ stratified: true
 datasets:
   - lepetitprince
 models:
-  - ridge
   - pca_ridge
   - brain_jepa
   - swift

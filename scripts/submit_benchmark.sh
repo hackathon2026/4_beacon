@@ -88,10 +88,10 @@ fi
 # Select Python environment and node based on model
 # IMPORTANT:
 #   - Use /scratch paths for node compatibility
-#   - CPU models (pca_ridge, ridge) → node2 (CPU-only)
+#   - CPU models (pca_ridge) → node2 (CPU-only)
 #   - GPU models (swift, neuromamba, brain_jepa) → node1 (GPU)
 case $MODEL in
-    pca_ridge|ridge)
+    pca_ridge)
         PYTHON="/scratch/connectome/kimbo/env/neuromamba/bin/python"
         # Baselines use CPU nodes by default
         if [[ "$NODE" == "node1" ]]; then
@@ -158,8 +158,8 @@ for TASK in $TASKS; do
     LOG_FILE="$LOG_DIR/${JOB_NAME}_%j.out"
     ERR_FILE="$LOG_DIR/${JOB_NAME}_%j.err"
 
-    # Build the command
-    CMD="$PYTHON $PROJECT_DIR/scripts/run_benchmark.py --model $MODEL --dataset $DATASET --task $TASK"
+    # Build the command (-u for unbuffered output)
+    CMD="$PYTHON -u $PROJECT_DIR/scripts/run_benchmark.py --model $MODEL --dataset $DATASET --task $TASK"
 
     SBATCH_CMD="sbatch --job-name=$JOB_NAME --output=$LOG_FILE --error=$ERR_FILE $SLURM_OPTS --wrap=\"$CMD\""
 

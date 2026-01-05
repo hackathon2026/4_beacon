@@ -34,10 +34,10 @@ A standardized benchmark for evaluating Brain Foundation Models on naturalistic 
 beacon run --benchmark BM-SEX --model pca_ridge --dataset lepetitprince
 
 # Age regression
-beacon run --benchmark BM-AGE --model ridge --dataset lepetitprince
+beacon run --benchmark BM-AGE --model pca_ridge --dataset lepetitprince
 
 # List available components
-beacon list models      # ridge, pca_ridge, brain_jepa, swift, neuromamba
+beacon list models      # pca_ridge, brain_jepa, swift, neuromamba
 beacon list datasets    # lepetitprince
 beacon list tasks       # sex, age, timeseries
 ```
@@ -139,7 +139,7 @@ beacon --version
 | Feature | Description |
 |---------|-------------|
 | **3 Foundation Models** | Brain-JEPA, SwiFT, NeuroMamba with pretrained weights |
-| **2 Baseline Models** | Ridge, PCA+Ridge for comparison |
+| **1 Baseline Model** | PCA+Ridge for comparison |
 | **Scalar Tasks** | Sex classification, age regression |
 | **Timeseries Tasks** | Prosody prediction, linguistic feature prediction |
 | **Auto Preprocessing** | ROI extraction (450 regions) or voxel resampling (96³) |
@@ -303,7 +303,6 @@ Raw BIDS Data
 
 | Model | Description | Input |
 |-------|-------------|-------|
-| `ridge` | Ridge Regression (L2) | Flattened voxels |
 | `pca_ridge` | PCA dimensionality reduction + Ridge | Flattened voxels |
 
 ### Foundation Models
@@ -377,7 +376,7 @@ beacon/
 │   ├── scalar.py       # Sex, Age
 │   └── timeseries.py   # Prosody, Word features
 ├── models/
-│   ├── baselines/      # Ridge, PCA+Ridge
+│   ├── baselines/      # PCA+Ridge
 │   ├── foundation/     # Brain-JEPA, SwiFT, NeuroMamba
 │   └── wrappers/       # Seq2Seq wrappers for timeseries
 ├── preprocessing/
