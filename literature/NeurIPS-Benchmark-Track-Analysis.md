@@ -202,15 +202,109 @@ NeurIPS Datasets & Benchmarks Track은 2021년 신설되어 매년 성장 중입
 
 ### 5.1 현재 Brain Benchmark Landscape
 
+#### Modality × Domain 완전 매트릭스
+
 ```
-                    fMRI              EEG               Invasive
-                    ─────             ───               ────────
-Visual Decoding     NSD (있음)        EEG2Video (2024)  없음
-Motor/BCI           없음              BEETL (있음)      NLB (있음)
-Language            없음!             없음              없음
-Cross-Subject       MoRE-Brain(연구)  EEGEyeNet(있음)   없음
-Foundation Model    없음!             AdaBrain(연구)    없음
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                        Brain Benchmark Landscape (Complete)                   │
+├──────────────┬────────────┬────────────┬────────────┬────────────┬───────────┤
+│   Domain     │   fMRI     │    EEG     │    MEG     │   fNIRS    │ Invasive  │
+├──────────────┼────────────┼────────────┼────────────┼────────────┼───────────┤
+│ Visual       │ NSD ★      │ EEG2Video  │ THINGS-MEG │     -      │ NLB(일부) │
+│ Decoding     │ Algonauts  │            │ NOD-MEG    │            │           │
+├──────────────┼────────────┼────────────┼────────────┼────────────┼───────────┤
+│ Motor/BCI    │     -      │ BCI Comp   │     -      │     -      │ NLB ★     │
+│              │            │ BEETL ★    │            │            │           │
+├──────────────┼────────────┼────────────┼────────────┼────────────┼───────────┤
+│ Emotion      │ Emo-FilM   │ DEAP ★     │     -      │     -      │     -     │
+│              │            │ SEED ★     │            │            │           │
+│              │            │ MAHNOB     │            │            │           │
+├──────────────┼────────────┼────────────┼────────────┼────────────┼───────────┤
+│ Speech/      │     -      │ (limited)  │ MEG-MASC ★ │     -      │ Speech    │
+│ Auditory     │            │            │ LibriBrain │            │ BCI       │
+├──────────────┼────────────┼────────────┼────────────┼────────────┼───────────┤
+│ Language/    │ 없음!      │ 없음!      │ (일부)     │     -      │     -     │
+│ Narrative    │ ← GAP      │            │            │            │           │
+├──────────────┼────────────┼────────────┼────────────┼────────────┼───────────┤
+│ Attention/   │     -      │ (limited)  │     -      │ Tufts ★    │     -     │
+│ Workload     │            │            │            │            │           │
+├──────────────┼────────────┼────────────┼────────────┼────────────┼───────────┤
+│ Resting-     │ HCP ★      │ (limited)  │ HCP-MEG    │     -      │     -     │
+│ State        │ UK Biobank │            │            │            │           │
+├──────────────┼────────────┼────────────┼────────────┼────────────┼───────────┤
+│ Clinical/    │ ABIDE      │     -      │     -      │     -      │     -     │
+│ Disease      │ ADNI       │            │            │            │           │
+│              │ DDNN ★     │            │            │            │           │
+├──────────────┼────────────┼────────────┼────────────┼────────────┼───────────┤
+│ Cross-       │ 없음!      │ EEGEyeNet  │     -      │     -      │     -     │
+│ Subject      │ ← GAP      │ (gaze만)   │            │            │           │
+├──────────────┼────────────┼────────────┼────────────┼────────────┼───────────┤
+│ Foundation   │ 없음!      │ AdaBrain   │     -      │     -      │     -     │
+│ Model        │ ← GAP      │ (연구)     │            │            │           │
+└──────────────┴────────────┴────────────┴────────────┴────────────┴───────────┘
+
+★ = NeurIPS/주요 venue에서 공식 벤치마크로 발표됨
 ```
+
+#### Modality별 주요 벤치마크 상세
+
+| Modality | 벤치마크 | Venue | Subjects | Tasks |
+|----------|----------|-------|----------|-------|
+| **fMRI** | NSD/Algonauts | Nature Neuro + Challenge | 8 | Visual encoding |
+| | HCP | NIH Project | 1,100+ | 7 task domains |
+| | ABIDE/ADNI | OpenNeuro | 1,000+ | Clinical |
+| | DDNN | NeurIPS 2023 | 2,702 | Disease classification |
+| **EEG** | DEAP | Affective Computing | 32 | Emotion (valence/arousal) |
+| | SEED/SEED-IV | SJTU | 15 | Emotion (3-4 classes) |
+| | BCI Competition IV | IEEE | 9 | Motor imagery |
+| | BEETL | NeurIPS 2021 | 100+ | Transfer learning |
+| | EEGEyeNet | NeurIPS 2021 | 356 | Gaze prediction |
+| **MEG** | MEG-MASC | Sci Data 2023 | 27 | Speech/narrative |
+| | THINGS-MEG | OpenNeuro | 4 | Visual object |
+| | LibriBrain | MICCAI 2025 | Large | Speech decoding |
+| **fNIRS** | Tufts fNIRS | NeurIPS 2021 | 68 | Mental workload |
+| **Invasive** | NLB | NeurIPS 2021 | 4 datasets | Motor latents |
+
+#### 경쟁 강도 분석
+
+| 영역 | 경쟁 수준 | 주요 플레이어 | BEACON 진입 가능성 |
+|------|----------|--------------|-------------------|
+| Visual (fMRI) | 🔴 매우 치열 | MIT, Google, Meta | 낮음 (NSD 포화) |
+| Emotion (EEG) | 🔴 포화 | 중국 대학들 | 낮음 |
+| Motor (EEG) | 🟡 중간 | BCI Society | 중간 |
+| Speech (MEG) | 🟡 중간 | Meta, INRIA | 중간 |
+| **Language/Narrative (fMRI)** | 🟢 **비어있음** | - | **높음 ← BEACON** |
+| **Cross-Dataset (fMRI)** | 🟢 **비어있음** | - | **높음 ← BEACON** |
+| **Foundation Model (fMRI)** | 🟢 **비어있음** | - | **높음 ← BEACON** |
+
+#### BEACON의 고유 포지션
+
+```
+기존 벤치마크들의 한계:
+├── NSD/Algonauts: Visual only, single dataset
+├── DEAP/SEED: EEG only, emotion only
+├── HCP: 데이터만 있고 공식 벤치마크 없음
+└── BCI Competition: Motor imagery only
+
+BEACON이 채우는 Gap:
+├── Modality: fMRI (naturalistic)
+├── Domain: Language/Narrative + Multi-task (Sex, Age, Timeseries)
+├── Evaluation: Cross-dataset generalization
+└── Models: Foundation model 체계적 비교
+
+→ "Naturalistic fMRI에서 Foundation Model의 Cross-Dataset
+    Generalization을 평가하는 최초의 Multi-Task 벤치마크"
+```
+
+#### 참고 Sources (Landscape)
+
+- [Algonauts Project 2023](http://algonauts.csail.mit.edu/challenge.html)
+- [BEETL Competition](https://beetl.ai)
+- [BCI Competition IV](https://www.bbci.de/competition/iv/)
+- [MEG-MASC Dataset](https://www.nature.com/articles/s41597-023-02752-5)
+- [DEAP Dataset](http://eecs.qmul.ac.uk/mmv/datasets/deap/)
+- [Brain Encoding/Decoding Survey](https://arxiv.org/html/2307.10246)
+- [OpenNeuro](https://openneuro.org/)
 
 ### 5.2 Critical Gap (BEACON 기회)
 
