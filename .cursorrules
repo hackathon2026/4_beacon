@@ -1,0 +1,738 @@
+# BEACON Benchmark - Cursor Rules
+
+> **BEACON**: Benchmark for Ecological Assessment of Cognitive/Neural Function
+> Brain Foundation Model 벤치마크 프로젝트를 위한 개발 규칙
+
+---
+
+## 🎯 프로젝트 개요
+
+BEACON은 naturalistic fMRI 데이터를 사용한 Brain Foundation Model 평가 프레임워크입니다.
+
+**핵심 아키텍처:**
+```
+Dataset → Preprocessor → Task → Model → Metrics → eval.yaml
+```
+
+**주요 컴포넌트:**
+- **Datasets**: fMRI 데이터 로더 (LePetitPrince, Narratives, etc.)
+- **Preprocessors**: ROI 추출 (Brain-JEPA) 또는 Voxel 리샘플링 (SwiFT)
+- **Tasks**: Scalar (sex, age), Timeseries (prosody), Event (boundaries)
+- **Models**: Baselines (Ridge, PCA+Ridge), Foundation Models (Brain-JEPA, SwiFT, NeuroMamba)
+
+---
+
+## [MUST] 아키텍처 준수 원칙
+
+### Registry 패턴 필수 사용
+
+**✅ DO:**
+```python
+from beacon.core.registry import Registry
+from beacon.datasets.base import BaseDataset
+
+@Registry.register_dataset("my_dataset")
+class MyDataset(BaseDataset):
+    ...
+```
+
+**❌ DON'T:**
+```python
+class MyDataset(BaseDataset):  # Registry 없음 → CLI에서 인식 불가!
+    ...
+```
+
+**규칙:** 모든 Dataset, Task, Model은 반드시 `@Registry.register_*` 데코레이터를 사용해야 합니다. 없으면 CLI에서 `beacon list` 명령으로 표시되지 않습니다.
+
+---
+
+### Base 클래스 상속 필수
+
+**✅ DO:**
+```python
+from beacon.models.base import BaseModel
+from beacon.tasks.base import BaseTask
+from beacon.datasets.base import BaseDataset
+from beacon.preprocessing.base import BasePreprocessor
+
+class MyModel(BaseModel):
+    @property
+    def model_name(self) -> str: ...
+    def fit(self, X: np.ndarray, y: np.ndarray) -> "BaseModel": ...
+    def predict(self, X: np.ndarray) -> np.ndarray: ...
+```
+
+**❌ DON'T:**
+```python
+class MyModel:  # Base 클래스 없음 → 인터페이스 불일치!
+    def fit(self, X, y): ...
+```
+
+**규칙:** 모든 컴포넌트는 해당 Base 클래스를 상속하고 모든 abstract method를 구현해야 합니다.
+
+---
+
+### InputType 명시 (Models만)
+
+**✅ DO:**
+```python
+from beacon.models.base import InputType
+
+class BrainJEPAModel(BaseModel):
+    input_type: InputType = "roi"  # "voxel", "roi", "flat"
+
+class SwiFTModel(BaseModel):
+    input_type: InputType = "voxel"
+```
+
+**❌ DON'T:**
+```python
+class MyModel(BaseModel):
+    pass  # input_type 생략 → Preprocessor 자동 선택 실패!
+```
+
+**규칙:** Model 클래스는 반드시 `input_type`을 명시해야 합니다. 이를 통해 CLI가 적절한 Preprocessor를 자동 선택합니다.
+
+---
+
+## [MUST] 코딩 스타일
+
+### 타입 힌트 필수
+
+**✅ DO:**
+```python
+from typing import Tuple, Dict, Optional, List
+from pathlib import Path
+import numpy as np
+
+def prepare_data(self) -> Tuple[np.ndarray, np.ndarray]:
+    """Prepare data for training."""
+    X: np.ndarray = np.array([...])
+    y: np.ndarray = np.array([...])
+    return X, y
+```
+
+**❌ DON'T:**
+```python
+def prepare_data(self):  # 타입 힌트 없음
+    X = np.array([...])
+    y = np.array([...])
+    return X, y
+```
+
+**규칙:** 모든 함수/메서드에 타입 힌트를 추가해야 합니다. 반환 타입도 명시하세요.
+
+---
+
+### typing_extensions Fallback
+
+**✅ DO:**
+```python
+try:
+    from typing import Literal
+except ImportError:
+    from typing_extensions import Literal  # Python <3.8 호환성
+```
+
+**❌ DON'T:**
+```python
+from typing import Literal  # Python <3.8에서 에러 발생 가능
+```
+
+**규칙:** `Literal`, `Protocol` 등은 `typing_extensions` fallback을 사용하세요.
+
+---
+
+### pathlib.Path 사용 (절대 문자열 경로 금지)
+
+**✅ DO:**
+```python
+from pathlib import Path
+
+def __init__(self, data_dir: Union[Path, str]):
+    self.data_dir = Path(data_dir)
+    file_path = self.data_dir / "derivatives" / "sub-01" / "func" / "bold.nii.gz"
+    
+    if not file_path.exists():
+        raise FileNotFoundError(f"File not found: {file_path}")
+```
+
+**❌ DON'T:**
+```python
+def __init__(self, data_dir: str):
+    self.data_dir = data_dir
+    file_path = f"{data_dir}/derivatives/sub-01/func/bold.nii.gz"  # OS 호환성 문제
+    if not os.path.exists(file_path):
+        raise FileNotFoundError("File not found")  # 경로 정보 없음
+```
+
+**규칙:** 모든 파일 경로는 `pathlib.Path`를 사용하고, 에러 메시지에 전체 경로를 포함하세요.
+
+---
+
+### Docstring 형식 (Google Style)
+
+**✅ DO:**
+```python
+def prepare_data(self) -> Tuple[np.ndarray, np.ndarray]:
+    """Prepare feature matrix X and target vector y.
+    
+    Process:
+        1. Loop through all subjects in the dataset
+        2. Load fMRI data and metadata for each subject
+        3. Apply preprocessor if set (e.g., spatial smoothing)
+        4. Extract features from fMRI (default: average over time, then flatten)
+        5. Collect target value from metadata
+    
+    Returns:
+        Tuple of (X, y):
+        - X: Feature matrix, shape (n_subjects, n_features)
+        - y: Target vector, shape (n_subjects,)
+             For classification: integers [0, 1, 0, ...]
+             For regression: floats [25.5, 30.2, ...]
+    
+    Raises:
+        ValueError: If no valid samples found for target.
+    
+    Example:
+        >>> from beacon.datasets import LePetitPrinceDataset
+        >>> from beacon.tasks import ScalarTask
+        >>> dataset = LePetitPrinceDataset(data_dir='/path/to/data')
+        >>> task = ScalarTask(dataset, target='sex')
+        >>> X, y = task.prepare_data()
+        >>> print(X.shape)  # (112, 91293)
+    """
+```
+
+**규칙:** 모든 public method는 Google 스타일 docstring을 포함해야 하며, Args, Returns, Raises, Example 섹션을 포함하세요.
+
+---
+
+## [MUST] 데이터 처리 원칙
+
+### NumPy 우선 (공개 API)
+
+**✅ DO:**
+```python
+import numpy as np
+
+def fit(self, X: np.ndarray, y: np.ndarray) -> "BaseModel":
+    """Train model.
+    
+    Args:
+        X: Input features, shape (n_samples, n_features)
+        y: Target values, shape (n_samples,)
+    """
+    # 내부에서 torch 사용 가능
+    import torch
+    X_tensor = torch.from_numpy(X)
+    # ... 처리 ...
+    return self
+```
+
+**❌ DON'T:**
+```python
+import torch
+
+def fit(self, X: torch.Tensor, y: torch.Tensor) -> "BaseModel":
+    """Train model."""  # 공개 API에 torch 노출 금지!
+```
+
+**규칙:** 공개 API (BaseModel, BaseTask 등)는 `np.ndarray`만 사용합니다. `torch.Tensor`는 Foundation Model 내부에서만 사용합니다.
+
+---
+
+### Caching 전략 (Preprocessor)
+
+**✅ DO:**
+```python
+class ROIExtractor(BasePreprocessor):
+    def transform(
+        self, 
+        data: np.ndarray, 
+        subject_id: Optional[str] = None,
+        **kwargs
+    ) -> np.ndarray:
+        # 캐시 확인
+        if subject_id is not None:
+            cached = self._load_from_cache(subject_id)
+            if cached is not None:
+                return cached
+        
+        # 변환 수행
+        transformed = self._extract_rois(data)
+        
+        # 캐시 저장
+        if subject_id is not None:
+            self._save_to_cache(subject_id, transformed)
+        
+        return transformed
+```
+
+**규칙:** 비용이 큰 전처리 작업(ROI 추출, Voxel 리샘플링)은 `.pt` 파일로 캐싱해야 합니다.
+
+---
+
+## [MUST] 에러 처리
+
+### 명확한 에러 메시지
+
+**✅ DO:**
+```python
+participants_file = self.data_dir / "participants.tsv"
+if not participants_file.exists():
+    raise FileNotFoundError(
+        f"participants.tsv not found at {participants_file}\n"
+        f"Dataset directory: {self.data_dir}\n"
+        f"Expected location: {self.data_dir / 'participants.tsv'}"
+    )
+
+if target_value is None:
+    raise ValueError(
+        f"Target '{self.target}' not found in metadata for subject {subject_id}.\n"
+        f"Available keys: {list(meta.keys())}"
+    )
+```
+
+**❌ DON'T:**
+```python
+if not participants_file.exists():
+    raise FileNotFoundError("File not found")  # 어디서? 무엇이?
+```
+
+**규칙:** 모든 에러 메시지는 경로, 컨텍스트, 가능한 해결 방법을 포함해야 합니다.
+
+---
+
+### Optional Dependencies 처리
+
+**✅ DO:**
+```python
+try:
+    import torch
+    import nibabel as nib
+    from nilearn import image
+except ImportError:
+    raise ImportError(
+        "Deep learning dependencies required for this model.\n"
+        "Install with: pip install -e '.[deep]'"
+    )
+```
+
+**❌ DON'T:**
+```python
+import torch  # ImportError 발생 시 사용자 혼란
+import nibabel as nib
+```
+
+**규칙:** Optional dependencies (torch, nibabel, nilearn)는 try-except로 처리하고 명확한 설치 안내를 제공하세요.
+
+---
+
+### 데이터 검증
+
+**✅ DO:**
+```python
+def __getitem__(self, idx: int) -> Tuple[np.ndarray, Dict[str, Any]]:
+    subject_id = self._subject_list[idx]
+    fmri, meta = self._load_subject(subject_id)
+    
+    # Shape 검증
+    if len(fmri.shape) != 4:
+        raise ValueError(
+            f"Expected 4D fMRI data (T, X, Y, Z), got shape {fmri.shape} "
+            f"for subject {subject_id}"
+        )
+    
+    # Metadata 필수 필드 검증
+    if self.target and self.target not in meta:
+        raise ValueError(
+            f"Target '{self.target}' not found in metadata for subject {subject_id}.\n"
+            f"Available metadata keys: {list(meta.keys())}"
+        )
+    
+    return fmri, meta
+```
+
+---
+
+## [MUST] 평가 프로토콜
+
+### 재현성 보장
+
+**✅ DO:**
+```python
+from beacon.evaluation import EvaluationEngine
+
+engine = EvaluationEngine(
+    n_folds=5,
+    test_size=0.2,
+    random_state=42  # 필수! 항상 42 사용
+)
+```
+
+**❌ DON'T:**
+```python
+engine = EvaluationEngine(n_folds=5, test_size=0.2)  # random_state 생략 → 재현 불가!
+```
+
+**규칙:** 모든 분할/샘플링은 `random_state=42`를 사용해야 합니다.
+
+---
+
+### eval.yaml 표준 포맷
+
+**✅ DO:**
+```python
+from beacon.evaluation.results import EvalResult
+
+result = EvalResult(
+    experiment_id=f"{task_name}_{model_name}_{timestamp}",
+    benchmark_id=task.task_name,
+    model_id=model.model_name,
+    metrics={
+        'train': train_metrics,
+        'cv_val': cv_val_metrics,
+        'test': test_metrics,
+    },
+    dataset_id=dataset_name,
+    cv_results={
+        'n_folds': 5,
+        'cv_val_std': cv_std,
+        'data_split': {'n_train': n_train, 'n_test': n_test, 'test_ratio': 0.2},
+    },
+    metadata={
+        'random_seed': 42,
+        'model_params': model.get_params(),
+        'task_config': task.get_config(),
+    },
+)
+
+# 표준 경로에 저장
+output_path = Path('results') / f"{exp_id}.yaml"
+result.to_yaml(output_path)
+```
+
+**❌ DON'T:**
+```python
+# 임의 형식으로 저장
+with open("results.txt", "w") as f:
+    f.write(f"Accuracy: {acc}")  # 표준 포맷 아님!
+```
+
+**규칙:** 모든 평가 결과는 `EvalResult`를 사용하여 표준 `eval.yaml` 형식으로 저장해야 합니다.
+
+---
+
+## [SHOULD] 데이터 흐름 준수
+
+### 올바른 파이프라인 순서
+
+**✅ DO:**
+```python
+# 1. Dataset 로딩
+dataset = LePetitPrinceDataset(data_dir="/path/to/data", language="EN")
+
+# 2. Preprocessor 생성 (Model의 input_type에 따라 자동 선택 가능)
+preprocessor = ROIExtractor(n_cortical_rois=400, n_subcortical_rois=50)
+
+# 3. Task 생성 (Preprocessor 주입)
+task = ScalarTask(dataset, target='sex', preprocessor=preprocessor)
+
+# 4. Model 생성
+model = BrainJEPAModel(task_type='classification', num_classes=2)
+
+# 5. Evaluation 실행
+engine = EvaluationEngine(n_folds=5, test_size=0.2, random_state=42)
+result = engine.run_evaluation(task, model)
+```
+
+**❌ DON'T:**
+```python
+# 순서 혼란 또는 직접 데이터 주입
+model.fit(dataset)  # Task 없이 직접 데이터 주입 금지!
+task = ScalarTask(dataset)  # Preprocessor 없이 → Model input_type 불일치
+```
+
+**규칙:** 데이터 흐름은 `Dataset → Preprocessor → Task → Model → Evaluation` 순서를 따라야 합니다.
+
+---
+
+## [SHOULD] 새 컴포넌트 추가 체크리스트
+
+### 새 Dataset 추가 시
+
+**체크리스트:**
+- [ ] `BaseDataset` 상속
+- [ ] `@Registry.register_dataset("name")` 데코레이터
+- [ ] 모든 abstract method 구현:
+  - `__len__(self) -> int`
+  - `__getitem__(self, idx: int) -> Tuple[np.ndarray, Dict[str, Any]]`
+  - `get_subjects(self) -> List[str]`
+  - `@property modality(self) -> str`
+  - `@property paradigm(self) -> str`
+- [ ] `Path` 사용 (문자열 경로 금지)
+- [ ] 에러 메시지에 경로 포함
+- [ ] Docstring에 예시 포함
+
+**템플릿:**
+```python
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+import numpy as np
+from beacon.core.registry import Registry
+from beacon.datasets.base import BaseDataset
+
+@Registry.register_dataset("my_dataset")
+class MyDataset(BaseDataset):
+    """My dataset loader.
+    
+    Example:
+        >>> dataset = MyDataset(data_dir="/path/to/data")
+        >>> print(len(dataset))  # 100
+        >>> fmri, meta = dataset[0]
+        >>> print(fmri.shape)  # (300, 91, 109, 91)
+    """
+    
+    def __init__(self, data_dir: Path, subjects: Optional[List[str]] = None, **kwargs):
+        super().__init__(data_dir, subjects, **kwargs)
+        # ... 초기화 ...
+    
+    def __len__(self) -> int:
+        return len(self._subject_list)
+    
+    def __getitem__(self, idx: int) -> Tuple[np.ndarray, Dict[str, Any]]:
+        # ... 로딩 로직 ...
+        return fmri, meta
+    
+    def get_subjects(self) -> List[str]:
+        return self._subject_list.copy()
+    
+    @property
+    def modality(self) -> str:
+        return "fmri"
+    
+    @property
+    def paradigm(self) -> str:
+        return "naturalistic"
+```
+
+---
+
+### 새 Model 추가 시
+
+**체크리스트:**
+- [ ] `BaseModel` 상속
+- [ ] `@Registry.register_model("name")` 데코레이터
+- [ ] `input_type: InputType` 명시 ("voxel", "roi", "flat")
+- [ ] 모든 abstract method 구현:
+  - `fit(self, X: np.ndarray, y: np.ndarray) -> "BaseModel"`
+  - `predict(self, X: np.ndarray) -> np.ndarray`
+  - `@property model_name(self) -> str`
+- [ ] 타입 힌트 모두 추가
+- [ ] Optional dependencies는 try-except 처리
+
+**템플릿:**
+```python
+from typing import Dict, Any
+import numpy as np
+from beacon.core.registry import Registry
+from beacon.models.base import BaseModel, InputType
+
+@Registry.register_model("my_model")
+class MyModel(BaseModel):
+    """My model implementation.
+    
+    Args:
+        task_type: 'classification' or 'regression'
+        **kwargs: Model-specific hyperparameters
+    """
+    
+    input_type: InputType = "flat"  # 또는 "voxel", "roi"
+    
+    def __init__(self, task_type: str = 'classification', **kwargs):
+        super().__init__(**kwargs)
+        self.task_type = task_type
+        self._model = None
+    
+    def fit(self, X: np.ndarray, y: np.ndarray) -> "MyModel":
+        # ... 학습 로직 ...
+        self._is_fitted = True
+        return self
+    
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        if not self._is_fitted:
+            raise RuntimeError("Model not fitted. Call fit() first.")
+        # ... 예측 로직 ...
+        return predictions
+    
+    @property
+    def model_name(self) -> str:
+        return "MyModel"
+```
+
+---
+
+### 새 Task 추가 시
+
+**체크리스트:**
+- [ ] `BaseTask` 상속
+- [ ] `@Registry.register_task("name")` 데코레이터
+- [ ] 모든 abstract method 구현:
+  - `prepare_data(self) -> Tuple[np.ndarray, np.ndarray]`
+  - `evaluate(self, predictions: np.ndarray, targets: np.ndarray) -> Dict[str, float]`
+  - `@property output_type(self) -> OutputType` ("scalar", "timeseries", "event")
+  - `@property target_complexity(self) -> TargetComplexity`
+  - `@property primary_metric(self) -> str`
+
+**템플릿:**
+```python
+from typing import Dict, Tuple
+import numpy as np
+from beacon.core.registry import Registry
+from beacon.tasks.base import BaseTask, OutputType, TargetComplexity
+
+@Registry.register_task("my_task")
+class MyTask(BaseTask):
+    """My task implementation."""
+    
+    def prepare_data(self) -> Tuple[np.ndarray, np.ndarray]:
+        # ... 데이터 준비 ...
+        return X, y
+    
+    def evaluate(
+        self, 
+        predictions: np.ndarray, 
+        targets: np.ndarray
+    ) -> Dict[str, float]:
+        # ... 평가 메트릭 계산 ...
+        return {'accuracy': acc, 'f1': f1}
+    
+    @property
+    def output_type(self) -> OutputType:
+        return "scalar"
+    
+    @property
+    def target_complexity(self) -> TargetComplexity:
+        return "demographic"
+    
+    @property
+    def primary_metric(self) -> str:
+        return "accuracy"
+```
+
+---
+
+## [DON'T] 금지사항
+
+### 절대 하지 말아야 할 것
+
+1. **❌ 하드코딩된 경로 사용**
+   ```python
+   # DON'T
+   data_dir = "/home/user/data"  # OS/환경 의존적
+   
+   # DO
+   data_dir = Path(config.get("data_dir"))  # 설정 파일 또는 인자로 받기
+   ```
+
+2. **❌ random_state 생략**
+   ```python
+   # DON'T
+   train_test_split(X, y, test_size=0.2)  # 재현 불가
+   
+   # DO
+   train_test_split(X, y, test_size=0.2, random_state=42)
+   ```
+
+3. **❌ Base 클래스 우회**
+   ```python
+   # DON'T
+   class MyModel:  # BaseModel 상속 없음
+       def train(self, X, y): ...
+   
+   # DO
+   class MyModel(BaseModel):
+       def fit(self, X: np.ndarray, y: np.ndarray) -> "BaseModel": ...
+   ```
+
+4. **❌ Registry 데코레이터 생략**
+   ```python
+   # DON'T
+   class MyDataset(BaseDataset):  # Registry 없음
+       ...
+   
+   # DO
+   @Registry.register_dataset("my_dataset")
+   class MyDataset(BaseDataset):
+       ...
+   ```
+
+5. **❌ 공개 API에 torch.Tensor 노출**
+   ```python
+   # DON'T
+   def fit(self, X: torch.Tensor, y: torch.Tensor): ...
+   
+   # DO
+   def fit(self, X: np.ndarray, y: np.ndarray) -> "BaseModel": ...
+       X_tensor = torch.from_numpy(X)  # 내부 변환 OK
+   ```
+
+6. **❌ 임의 형식으로 결과 저장**
+   ```python
+   # DON'T
+   with open("results.txt", "w") as f:
+       f.write(f"Accuracy: {acc}")
+   
+   # DO
+   result = EvalResult(...)
+   result.to_yaml(output_path)
+   ```
+
+---
+
+## [TIP] 디버깅 팁
+
+### Registry 등록 확인
+```python
+from beacon.core.registry import Registry
+
+# 등록된 컴포넌트 확인
+print("Datasets:", Registry.list_datasets())
+print("Models:", Registry.list_models())
+print("Tasks:", Registry.list_tasks())
+```
+
+### 타입 검증
+```python
+# mypy로 타입 체크
+# pyproject.toml에 이미 설정되어 있음
+mypy beacon/
+```
+
+### 코드 포맷팅
+```bash
+# Black으로 포맷팅
+black beacon/ tests/
+
+# Ruff로 린팅
+ruff check beacon/ tests/
+```
+
+---
+
+## 요약: 핵심 원칙
+
+1. **Registry 필수**: 모든 컴포넌트는 `@Registry.register_*` 데코레이터 사용
+2. **Base 클래스 상속**: 모든 컴포넌트는 Base 클래스 상속 및 abstract method 구현
+3. **타입 힌트 필수**: 모든 함수/메서드에 타입 힌트 추가
+4. **Path 사용**: 파일 경로는 `pathlib.Path` 사용
+5. **NumPy 우선**: 공개 API는 `np.ndarray`만 사용
+6. **재현성 보장**: `random_state=42` 필수
+7. **표준 포맷**: 평가 결과는 `EvalResult.to_yaml()` 사용
+8. **명확한 에러**: 에러 메시지에 경로/컨텍스트 포함
+
+---
+
+**마지막 업데이트**: 2026-01-05
+
