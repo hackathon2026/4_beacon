@@ -237,11 +237,75 @@ voxel_data = resampler.transform(fmri_data, affine, subject_id="sub-01")
 - **CV**: 5-fold on 80% train pool
 - **Random state**: 42
 
+### Job 제출 규칙 (CRITICAL)
+
+**규칙 1: 1 Job = 1 Model × 1 Task**. 절대로 한 job에서 여러 task를 순차 실행하지 않음.
+
+**규칙 2: 모델별 노드 선택** (submit_benchmark.sh가 자동 처리):
+| Model | Node | Reason |
+|-------|------|--------|
+| `pca_ridge`, `ridge` | **node2** | CPU baseline, `/scratch` 접근만 가능 |
+| `swift`, `neuromamba`, `brain_jepa` | **node1** | GPU 필요 |
+
 ```bash
-# Submit SLURM job
-sbatch --nodelist=node1 --gres=gpu:1 \
-  --wrap="/path/to/python -u scripts/run_benchmark.py --model MODEL --task TASK"
+# Good: 병렬 실행 (빠름) - 스크립트가 노드 자동 선택
+./scripts/submit_benchmark.sh --model pca_ridge --dataset song --tasks "sex age"
+# → node2로 자동 제출
+
+./scripts/submit_benchmark.sh --model swift --dataset song --tasks "sex age"
+# → node1 + GPU로 자동 제출
+
+# Bad: 순차 실행 (느림) - 사용 금지
+python script.py --task all
 ```
+
+### submit_benchmark.sh 사용법
+
+```bash
+# Baseline 모델 (CPU)
+./scripts/submit_benchmark.sh \
+    --model pca_ridge \
+    --dataset song \
+    --tasks "sex age context"
+
+# Foundation 모델 (GPU 자동 추가)
+./scripts/submit_benchmark.sh \
+    --model swift \
+    --dataset song \
+    --tasks "sex age" \
+    --gpu
+
+# Dry-run (명령어만 출력)
+./scripts/submit_benchmark.sh \
+    --model neuromamba \
+    --dataset lepetitprince \
+    --tasks "sex f0" \
+    --dry-run
+```
+
+### 옵션
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `--model` | 모델 이름 | (필수) |
+| `--dataset` | 데이터셋 이름 | (필수) |
+| `--tasks` | 공백으로 구분된 task 목록 | (필수) |
+| `--gpu` | GPU 요청 | false |
+| `--node` | 노드 지정 | node1 |
+| `--time` | 시간 제한 | 01:00:00 |
+| `--mem` | 메모리 제한 | 32G |
+| `--dry-run` | 제출 없이 명령어만 출력 | false |
+
+### 모델별 환경
+
+스크립트가 자동으로 올바른 Python 환경 선택:
+
+| Model | Python Path | GPU |
+|-------|-------------|-----|
+| `pca_ridge` | `/scratch/.../neuromamba/bin/python` | No |
+| `swift` | `/scratch/.../neuromamba/bin/python` | Yes |
+| `neuromamba` | `/scratch/.../neuromamba/bin/python` | Yes |
+| `brain_jepa` | `/scratch/.../brainjepa/bin/python` | Yes |
 
 ## Usage Examples
 

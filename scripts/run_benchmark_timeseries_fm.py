@@ -45,21 +45,41 @@ TRAIN_CONFIG = {
     "freeze_encoder": True,
 }
 
-# Model configurations
+# Model configurations - embed_dim is looked up dynamically from model configs
 MODEL_CONFIGS = {
     "neuromamba": {
-        "model_name": "fmamba_small",
-        "embed_dim": 512,
+        "model_name": "fmamba_base",  # fmamba_small=256, fmamba_base=512, fmamba_large=768
     },
     "swift": {
         "model_name": "swin4d_small",
-        "embed_dim": 192,  # SwiFT final layer output dim (after all stages)
     },
     "brainjepa": {
         "model_name": "vit_base",
-        "embed_dim": 768,
     },
 }
+
+# Embed dim lookup tables (from each model's config)
+EMBED_DIM_LOOKUP = {
+    # NeuroMamba/FMamba variants
+    "fmamba_small": 256,
+    "fmamba_base": 512,
+    "fmamba_large": 768,
+    # SwiFT variants (final feature dim after all stages)
+    "swin4d_tiny": 96,
+    "swin4d_small": 192,
+    "swin4d_base": 384,
+    # BrainJEPA variants
+    "vit_small": 384,
+    "vit_base": 768,
+    "vit_large": 1024,
+}
+
+
+def get_embed_dim(model_type: str, model_name: str) -> int:
+    """Get embed_dim for a model variant."""
+    if model_name in EMBED_DIM_LOOKUP:
+        return EMBED_DIM_LOOKUP[model_name]
+    raise ValueError(f"Unknown model variant: {model_name}. Available: {list(EMBED_DIM_LOOKUP.keys())}")
 
 # Target-specific settings
 TARGET_INFO = {
@@ -364,18 +384,23 @@ def main():
                         choices=["convolve", "shift"])
     parser.add_argument("--wrapper", default="cross_attention",
                         choices=["cross_attention", "interpolation"])
+    parser.add_argument("--model-variant", default=None,
+                        help="Model variant (e.g., fmamba_small, fmamba_base, swin4d_small)")
     args = parser.parse_args()
 
     # Generate experiment ID
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     hrf_tag = "conv" if args.hrf_method == "convolve" else "shift"
     wrapper_tag = "cros" if args.wrapper == "cross_attention" else "intp"
-    experiment_id = f"{args.model}_{args.target}_{hrf_tag}_{wrapper_tag}_{timestamp}"
+    # Get model variant for experiment ID
+    model_variant = args.model_variant or MODEL_CONFIGS[args.model]["model_name"]
+    experiment_id = f"{args.model}_{model_variant}_{args.target}_{hrf_tag}_{wrapper_tag}_{timestamp}"
 
     print("=" * 60)
     print("Foundation Model Timeseries Benchmark")
     print("=" * 60)
     print(f"Model: {args.model}")
+    print(f"Variant: {model_variant}")
     print(f"Target: {args.target}")
     print(f"HRF Method: {args.hrf_method}")
     print(f"Wrapper: {args.wrapper}")
@@ -414,8 +439,16 @@ def main():
     print(f"\nTrain: {len(X_train)}, Val: {len(X_val)}, Test: {len(X_test)}")
 
     # Get model config
-    config = MODEL_CONFIGS[args.model]
+    config = MODEL_CONFIGS[args.model].copy()
     output_len = y_list[0].shape[0]
+
+    # Override model variant if specified
+    if args.model_variant:
+        config["model_name"] = args.model_variant
+
+    # Get embed_dim dynamically from model variant
+    embed_dim = get_embed_dim(args.model, config["model_name"])
+    print(f"Model variant: {config['model_name']}, embed_dim: {embed_dim}")
 
     # Create encoder
     print(f"\nCreating encoder: {args.model}...")
@@ -446,10 +479,10 @@ def main():
         print("Encoder weights frozen")
 
     # Create wrapper
-    print(f"Creating wrapper: {args.wrapper} (d_model={config['embed_dim']}, output_len={output_len})")
+    print(f"Creating wrapper: {args.wrapper} (d_model={embed_dim}, output_len={output_len})")
     wrapper = create_wrapper(
         args.wrapper,
-        d_model=config["embed_dim"],
+        d_model=embed_dim,
         output_len=output_len,
         num_classes=1,
     )

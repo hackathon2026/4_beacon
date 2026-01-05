@@ -84,3 +84,27 @@ class BaseDataset(ABC):
     def get_annotations(self) -> List[str]:
         """Return list of available annotations."""
         return self._metadata.get("annotations", [])
+
+    def load_annotation(self, target: str, **kwargs) -> Dict[str, Any]:
+        """Load annotation data for a target.
+
+        This method should be implemented by subclasses to provide
+        annotation data (e.g., prosody, engagement, HMM states).
+
+        Args:
+            target: Annotation target name (e.g., 'f0', 'engagement')
+            **kwargs: Additional arguments (e.g., run name, hrf_convolved)
+
+        Returns:
+            Dictionary with annotation data. Format depends on target type:
+            - Prosody/linguistic: {'time': array, 'value': array, 'section': array}
+            - Timeseries: {'data': array} with shape (N_subjects, T)
+
+        Raises:
+            NotImplementedError: If subclass doesn't implement this method
+            ValueError: If target is not available for this dataset
+        """
+        raise NotImplementedError(
+            f"{self.__class__.__name__} does not implement load_annotation(). "
+            f"Available annotations: {self.get_annotations()}"
+        )

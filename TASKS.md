@@ -333,6 +333,159 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 
 ---
 
+## Event Tasks
+
+### BM-EVENT-BOUNDARY: Event Boundary Detection
+
+#### What
+- **Input**: fMRI timeseries (movie watching)
+- **Output**: Binary boundary indicator per TR (1=boundary, 0=within-event)
+
+#### Why
+- **뇌과학적 의미**: 뇌가 연속적 경험을 discrete event로 분절(segmentation)하는지 검증
+- **관련 영역**: Angular gyrus, Posterior Cingulate Cortex (PCC), Hippocampus
+- **이론적 배경**: Event Segmentation Theory (Zacks & Swallow, 2007)
+- **메커니즘**: Event boundary에서 DMN 활동 급증 → 기억 업데이트 신호
+
+#### How
+- **Metric**: F1, Precision, Recall, IoU (Intersection over Union)
+- **Chance F1**: ~0.05 (sparse events)
+- **Expected F1**: 0.3-0.5 (HMM baseline)
+
+#### Datasets
+- **Sherlock** (50 scenes, manually segmented) ⭐
+- Mr. Bean (46 sub-events)
+
+#### Special Notes (Sherlock)
+- Scene annotation이 README에 TR 단위로 제공
+- **Cropping 필수**: 피험자별로 시작/끝 TR crop 필요
+- Part 1: 27 scenes, 946 TRs (cropped)
+- Part 2: 23 scenes, 1030 TRs (cropped)
+
+#### References
+- Baldassano et al. (2017) Neuron - Discovering event structure (HMM 방법론)
+- Zacks et al. (2001) Nature Neuroscience - Human brain activity time-locked to perceptual event boundaries
+
+---
+
+### BM-AROUSAL: Continuous Arousal Prediction
+
+#### What
+- **Input**: fMRI timeseries (movie watching)
+- **Output**: Arousal rating (1-9) per TR
+
+#### Why
+- **뇌과학적 의미**: 정서적 강도(emotional intensity)가 뇌 활동에서 해독 가능한지
+- **이론적 배경**: Russell's Circumplex Model의 vertical axis
+- **관련 영역**: Sensory cortex, frontal areas (arousal network)
+- **임상적 가치**: 정서 장애(anxiety, PTSD) 바이오마커 연구
+
+#### How
+- **Metric**: Pearson Correlation, MSE
+- **HRF Correction**: 외부 annotation은 이미 연속 시간에 정렬됨 → TR 단위 다운샘플링 필요
+- **Expected r**: 0.27-0.58 (CPM baseline, Ke et al. 2025)
+
+#### Datasets
+- **Sherlock** (Ke et al. 2025 annotation) ⭐
+
+#### Special Notes (Sherlock)
+- **외부 Annotation 필요**: `github.com/jinke828/AffectPrediction`
+- 120명 별도 평정자 (fMRI 피험자 아님) → Group-average 방식
+- Arousal ISC: r = 0.502 (높은 피험자 간 일치도)
+- ❌ participants.tsv 없음 → Sex/Age prediction 불가
+
+#### References
+- Ke et al. (2025) PLOS Computational Biology - Dynamic brain connectivity predicts emotional arousal
+- Russell (1980) Journal of Personality and Social Psychology - Circumplex model of affect
+
+---
+
+### BM-VALENCE: Continuous Valence Prediction
+
+#### What
+- **Input**: fMRI timeseries (movie watching)
+- **Output**: Valence rating (1-9) per TR (positive-negative)
+
+#### Why
+- **뇌과학적 의미**: 정서적 유인가(positive vs negative)가 뇌에서 구분되는지
+- **이론적 배경**: Russell's Circumplex Model의 horizontal axis
+- **도전적 task**: Arousal과 달리 fMRI 예측이 어려움
+
+#### How
+- **Metric**: Pearson Correlation, MSE
+- **Expected r**: 낮음 (Ke et al. 2025에서 일반화 실패)
+
+#### Datasets
+- **Sherlock** (Ke et al. 2025 annotation)
+
+#### Special Notes
+- ⚠️ **Hard Task**: Valence는 arousal과 달리 다른 영화로 일반화 실패
+- Valence ISC: r = 0.700 (높지만 예측 어려움)
+- 개인차가 크고 neural signature가 약함
+- 연구용/도전 task로 적합
+
+#### References
+- Ke et al. (2025) PLOS Computational Biology - Arousal vs Valence double dissociation
+
+---
+
+### BM-SCENE: Scene Classification
+
+#### What
+- **Input**: fMRI segment (scene 단위 평균)
+- **Output**: Scene ID (50 classes)
+
+#### Why
+- **뇌과학적 의미**: 각 narrative scene이 고유한 brain pattern을 가지는지
+- **관련 연구**: Scene-specific reinstatement (Chen et al. 2017)
+
+#### How
+- **Metric**: Accuracy, F1-macro
+- **Chance**: 2% (50 classes)
+- **Expected**: 10-30% (위 chance)
+
+#### Datasets
+- Sherlock (50 scenes)
+
+#### Special Notes
+- ⚠️ **N수 제한**: 16명으로 50-class 분류는 과적합 위험 높음
+- 연구 목적보다는 pilot/feasibility 수준
+- Leave-one-subject-out CV 권장
+
+#### References
+- Chen et al. (2017) Nature Neuroscience - Shared memories reveal shared structure
+
+---
+
+### BM-RECALL: Memory Reinstatement
+
+#### What
+- **Input**: Movie watching fMRI + Recall fMRI
+- **Output**: Pattern similarity (Movie-Recall correlation)
+
+#### Why
+- **뇌과학적 의미**: 기억 인출 시 인코딩 패턴이 재활성화되는지
+- **핵심 현상**: Neural reinstatement (기억 재현)
+- **관련 영역**: PCC, Angular gyrus, Hippocampus
+
+#### How
+- **Metric**: Correlation (scene-level pattern matching)
+- **Expected r**: 0.08-0.25 (PCC ROI, Chen et al. 2017)
+
+#### Datasets
+- Sherlock (Movie + Free Recall)
+
+#### Special Notes
+- ⚠️ **고급 Task**: 복잡한 encoding-retrieval alignment 필요
+- Recall 길이가 피험자마다 다름 (자유 회상)
+- 각 피험자가 기억한 scene만 분석 가능
+- Chen et al. (2017) 원본 연구 재현용
+
+#### References
+- Chen et al. (2017) Nature Neuroscience - Shared memories reveal shared structure
+
+---
+
 ## Cognitive Tasks
 
 ### BM-WM: Working Memory Capacity
@@ -365,16 +518,27 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 | Difficulty | Tasks |
 |------------|-------|
 | **Easy** | BM-SEX, BM-CONTEXT-3, BM-SITCOM-EP |
-| **Medium** | BM-AGE, BM-CONTEXT-7, BM-WM |
-| **Hard** | BM-PROSODY, BM-ENGAGE-TS, BM-RTV, BM-STATE-TS |
-| **Very Hard** | BM-SEMANTIC-BERT, BM-SYNTAX |
+| **Medium** | BM-AGE, BM-CONTEXT-7, BM-WM, BM-AROUSAL, BM-EVENT-BOUNDARY |
+| **Hard** | BM-PROSODY, BM-ENGAGE-TS, BM-RTV, BM-STATE-TS, BM-VALENCE |
+| **Very Hard** | BM-SEMANTIC-BERT, BM-SYNTAX, BM-SCENE, BM-RECALL |
 
 ### By Output Type
 
 | Type | Tasks |
 |------|-------|
-| **Scalar Classification** | SEX, CONTEXT-7, CONTEXT-3, SITCOM-EP |
-| **Scalar Regression** | AGE, WM, ENGAGE-TRAIT |
-| **Timeseries Regression** | PROSODY, LOGFREQ, SYNTAX, ENGAGE-TS, RTV |
+| **Scalar Classification** | SEX, CONTEXT-7, CONTEXT-3, SITCOM-EP, SCENE |
+| **Scalar Regression** | AGE, WM, ENGAGE-TRAIT, RECALL |
+| **Timeseries Regression** | PROSODY, LOGFREQ, SYNTAX, ENGAGE-TS, RTV, AROUSAL, VALENCE |
 | **Timeseries Classification** | STATE-TS |
+| **Event Detection** | EVENT-BOUNDARY |
 | **Multivariate Timeseries** | SEMANTIC-BERT, SEMANTIC-GLOVE, STATE-PROB |
+
+### By Dataset
+
+| Dataset | Tasks |
+|---------|-------|
+| **Le Petit Prince** | SEX, AGE, PROSODY, LOGFREQ, SYNTAX, SEMANTIC |
+| **Narratives** | SEX, AGE, STORY, COMPREHENSION, PROSODY, SEMANTIC |
+| **Sherlock** | AROUSAL, VALENCE, EVENT-BOUNDARY, SCENE, RECALL |
+| **SONG** | SEX, AGE, ENGAGE-TS, ENGAGE-TRAIT, RTV, WM, STATE-TS, CONTEXT |
+| **Mr. Bean** | EVENT-BOUNDARY, CONTENT, ORDERING |

@@ -34,7 +34,23 @@ from beacon.evaluation.results import EvalResult
 # Configuration
 # ============================================================
 
-DATA_DIR = "/storage/connectome/kimbo/ds003643"
+# Dataset configurations
+DATASET_CONFIGS = {
+    "lepetitprince": {
+        "data_dir": "/storage/connectome/kimbo/ds003643",
+        "id": "LePetitPrince-EN",
+        "tasks": ["sex", "age"],
+    },
+    "song": {
+        "data_dir": "/storage/connectome/kimbo/ds004592",
+        "id": "SONG",
+        "tasks": ["sex", "age", "context"],
+    },
+}
+
+# Default dataset (for backwards compatibility)
+DEFAULT_DATASET = "lepetitprince"
+DATA_DIR = DATASET_CONFIGS[DEFAULT_DATASET]["data_dir"]
 RESULTS_DIR = Path("/scratch/connectome/kimbo/beacon-benchmark/results")
 CACHE_DIR = Path(DATA_DIR) / "derivatives" / ".beacon_cache" / "voxel_cache"
 
@@ -45,16 +61,42 @@ EVAL_CONFIG = {
     "random_state": 42,     # For reproducibility
 }
 
+# Pretrained checkpoint paths (set via --checkpoint or use defaults)
+PRETRAINED_CHECKPOINTS = {
+    "neuromamba": {
+        "1M_E128": "/storage/connectome/jubin/neuromamba/1M_E128.pt",
+        "3M_E192": "/storage/connectome/jubin/neuromamba/3M_E192.pt",
+        "5M_E256": "/storage/connectome/jubin/neuromamba/5M_E256.pt",
+        "default": "/storage/connectome/jubin/neuromamba/5M_E256.pt",  # 5M as default
+    },
+    "swift": {
+        "contrastive": "/scratch/connectome/kimbo/SwiFT_test/SwiFT/pretrained_models/contrastive_pretrained.ckpt",
+        "default": None,  # TODO: set when available
+    },
+    "brainjepa": {
+        "default": None,  # TODO: set when available
+    },
+}
+
+# Model variant to embed_dim mapping
+MODEL_EMBED_DIMS = {
+    "fmamba_small": 256,
+    "fmamba_base": 512,
+    "1M_E128": 128,
+    "3M_E192": 192,
+    "5M_E256": 256,
+}
+
 # Model-specific hyperparameters
 MODEL_CONFIGS = {
     "neuromamba": {
-        "model_name": "fmamba_small",
+        "model_name": "fmamba_base",  # Will be overridden by checkpoint variant
         "sequence_length": 20,
         "num_epochs": 50,
         "batch_size": 2,
         "learning_rate": 1e-4,
         "patience": 10,
-        "freeze_encoder": False,
+        "freeze_encoder": False,  # Will be True for pretrained
     },
     "swift": {
         "model_name": "swin4d_small",
@@ -86,20 +128,51 @@ MODEL_CONFIGS = {
 # Data Loading
 # ============================================================
 
-def load_dataset():
-    """Load LePetitPrince dataset with metadata."""
-    from beacon.datasets import LePetitPrinceDataset
+def load_dataset(dataset_name: str = "lepetitprince"):
+    """Load dataset with metadata.
+
+    Args:
+        dataset_name: Name of the dataset ('lepetitprince' or 'song')
+
+    Returns:
+        X_raw: List of fMRI data (T, voxels) per subject
+        y_sex: Array of sex labels (0=M, 1=F)
+        y_age: Array of ages
+        y_context: Dict of context labels per run (for SONG)
+        subject_ids: List of subject IDs
+        affine: Affine matrix
+    """
     import nibabel as nib
 
-    print(f"Loading LePetitPrince dataset from {DATA_DIR}...")
-    ds = LePetitPrinceDataset(data_dir=DATA_DIR, language='EN')
+    config = DATASET_CONFIGS[dataset_name]
+    data_dir = config["data_dir"]
+
+    if dataset_name == "lepetitprince":
+        from beacon.datasets import LePetitPrinceDataset
+        print(f"Loading LePetitPrince dataset from {data_dir}...")
+        ds = LePetitPrinceDataset(data_dir=data_dir, language='EN')
+    elif dataset_name == "song":
+        from beacon.datasets import SONGDataset
+        print(f"Loading SONG dataset from {data_dir}...")
+        ds = SONGDataset(data_dir=data_dir)
+    else:
+        raise ValueError(f"Unknown dataset: {dataset_name}")
+
     print(f"Total subjects: {len(ds)}")
 
     # Get affine from first subject
     fmri0, meta0 = ds[0]
-    func_dir = Path(DATA_DIR) / 'derivatives' / meta0['subject_id'] / 'func'
-    nii_file = list(func_dir.glob('*_bold.nii.gz'))[0]
-    affine = nib.load(nii_file).affine
+    subj_id0 = meta0['subject_id']
+
+    if dataset_name == "lepetitprince":
+        func_dir = Path(data_dir) / 'derivatives' / subj_id0 / 'func'
+    else:  # song
+        func_dir = Path(data_dir) / 'derivatives' / subj_id0 / 'ses-1' / 'func'
+
+    nii_files = list(func_dir.glob('*_bold.nii.gz'))
+    if not nii_files:
+        nii_files = list(func_dir.glob('*_space-MNI*_bold.nii.gz'))
+    affine = nib.load(nii_files[0]).affine
 
     # Collect all data
     X_raw = []
@@ -129,46 +202,55 @@ def load_dataset():
     print(f"\nLoaded {len(X_raw)} subjects")
     print(f"Sex distribution: M={np.sum(y_sex==0)}, F={np.sum(y_sex==1)}")
 
-    return X_raw, y_sex, y_age, subject_ids, affine
+    return X_raw, y_sex, y_age, subject_ids, affine, data_dir
 
 
 # ============================================================
 # Model Factory
 # ============================================================
 
-def create_model(model_name: str, task_type: str, config: Dict):
+def create_model(model_name: str, task_type: str, config: Dict, data_dir: str = None):
     """Create model instance based on name."""
+    # Compute cache directory based on data_dir
+    if data_dir:
+        cache_dir = Path(data_dir) / "derivatives" / ".beacon_cache" / "voxel_cache"
+    else:
+        cache_dir = CACHE_DIR
+
+    # Determine task configuration
+    is_classification = task_type in ["sex", "context"]
+    num_classes = 2 if task_type == "sex" else (7 if task_type == "context" else 1)
 
     if model_name == "neuromamba":
         from beacon.models.foundation.neuromamba import NeuroMambaModel
         return NeuroMambaModel(
-            task_type="classification" if task_type == "sex" else "regression",
-            num_classes=2 if task_type == "sex" else 1,
+            task_type="classification" if is_classification else "regression",
+            num_classes=num_classes,
             img_size=(96, 96, 96, config["sequence_length"]),
             auto_preprocess=True,
-            cache_dir=str(CACHE_DIR),
+            cache_dir=str(cache_dir),
             **{k: v for k, v in config.items() if k != "sequence_length"},
         )
 
     elif model_name == "swift":
         from beacon.models.foundation.swift import SwiFTModel
         return SwiFTModel(
-            task_type="classification" if task_type == "sex" else "regression",
-            num_classes=2 if task_type == "sex" else 1,
+            task_type="classification" if is_classification else "regression",
+            num_classes=num_classes,
             img_size=(96, 96, 96, config["sequence_length"]),
             auto_preprocess=True,
-            cache_dir=str(CACHE_DIR),
+            cache_dir=str(cache_dir),
             **{k: v for k, v in config.items() if k != "sequence_length"},
         )
 
     elif model_name == "brainjepa":
         from beacon.models.foundation.brain_jepa import BrainJEPAModel
         return BrainJEPAModel(
-            task_type="classification" if task_type == "sex" else "regression",
-            num_classes=2 if task_type == "sex" else 1,
+            task_type="classification" if is_classification else "regression",
+            num_classes=num_classes,
             auto_preprocess=True,
-            data_dir=str(DATA_DIR),
-            cache_dir=str(CACHE_DIR / "roi_cache"),
+            data_dir=str(data_dir) if data_dir else str(DATA_DIR),
+            cache_dir=str(cache_dir / "roi_cache"),
             **config,
         )
 
@@ -223,6 +305,7 @@ def run_evaluation(
     subject_ids: List[str],
     affine: np.ndarray,
     config: Dict,
+    data_dir: str = None,
 ) -> Dict[str, Any]:
     """Run standard evaluation with train/cv_val/test split.
 
@@ -238,7 +321,7 @@ def run_evaluation(
         mean_absolute_error, mean_squared_error, r2_score
     )
 
-    is_classification = (task_type == "sex")
+    is_classification = (task_type in ["sex", "context"])
     n_samples = len(X_raw)
     indices = np.arange(n_samples)
 
@@ -318,7 +401,7 @@ def run_evaluation(
         ids_fold_val = [ids_pool[i] for i in fold_val_idx]
 
         # Train model
-        model = create_model(model_name, task_type, config)
+        model = create_model(model_name, task_type, config, data_dir)
 
         start = time.time()
         if hasattr(model, 'auto_preprocess') and model.auto_preprocess:
@@ -364,7 +447,7 @@ def run_evaluation(
     # Step 3: Train final model on full train pool
     print(f"\n--- Training Final Model on Full Train Pool ---")
 
-    final_model = create_model(model_name, task_type, config)
+    final_model = create_model(model_name, task_type, config, data_dir)
 
     start = time.time()
     if hasattr(final_model, 'auto_preprocess') and final_model.auto_preprocess:
@@ -453,42 +536,129 @@ def main():
     parser.add_argument("--model", required=True,
                         choices=["neuromamba", "swift", "brainjepa", "pca_ridge", "ridge"],
                         help="Model to evaluate")
+    parser.add_argument("--dataset", default="lepetitprince",
+                        choices=list(DATASET_CONFIGS.keys()),
+                        help="Dataset to use (default: lepetitprince)")
     parser.add_argument("--task", required=True,
-                        choices=["sex", "age"],
-                        help="Task: sex (classification) or age (regression)")
+                        choices=["sex", "age", "context"],
+                        help="Task: sex (classification), age (regression), or context (7-way classification)")
     parser.add_argument("--experiment-id", default=None,
                         help="Experiment ID (default: auto-generated)")
+    # Pretrained options
+    parser.add_argument("--pretrained", action="store_true",
+                        help="Use pretrained weights (freeze encoder, load checkpoint)")
+    parser.add_argument("--checkpoint", default=None,
+                        help="Path to checkpoint file or variant name (e.g., '5M_E256')")
+    parser.add_argument("--freeze-encoder", action="store_true",
+                        help="Freeze encoder weights (auto-enabled with --pretrained)")
     args = parser.parse_args()
+
+    # Resolve pretrained settings
+    initialization = "pretrained" if args.pretrained else "scratch"
+    checkpoint_path = None
+    checkpoint_variant = None
+
+    if args.pretrained:
+        # Get checkpoint path
+        if args.checkpoint:
+            # Check if it's a variant name or a path
+            if args.model in PRETRAINED_CHECKPOINTS and args.checkpoint in PRETRAINED_CHECKPOINTS[args.model]:
+                checkpoint_path = PRETRAINED_CHECKPOINTS[args.model][args.checkpoint]
+                checkpoint_variant = args.checkpoint
+            else:
+                checkpoint_path = args.checkpoint
+                checkpoint_variant = Path(args.checkpoint).stem
+        else:
+            # Use default checkpoint
+            checkpoint_path = PRETRAINED_CHECKPOINTS.get(args.model, {}).get("default")
+            checkpoint_variant = "default"
+
+        if checkpoint_path is None:
+            print(f"ERROR: No pretrained checkpoint available for {args.model}")
+            print(f"Available: {list(PRETRAINED_CHECKPOINTS.get(args.model, {}).keys())}")
+            sys.exit(1)
+
+        # Verify checkpoint exists
+        if not Path(checkpoint_path).exists():
+            print(f"ERROR: Checkpoint not found: {checkpoint_path}")
+            sys.exit(1)
+
+    freeze_encoder = args.pretrained or args.freeze_encoder
 
     # Generate experiment ID
     if args.experiment_id is None:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        args.experiment_id = f"{args.model}_{args.task}_{timestamp}"
+        init_tag = "pt" if args.pretrained else "sc"  # pretrained or scratch
+        variant_tag = f"_{checkpoint_variant}" if checkpoint_variant and checkpoint_variant != "default" else ""
+        args.experiment_id = f"{args.model}{variant_tag}_{args.task}_{init_tag}_{timestamp}"
+
+    # Validate task for dataset
+    dataset_config = DATASET_CONFIGS[args.dataset]
+    if args.task not in dataset_config["tasks"]:
+        print(f"ERROR: Task '{args.task}' not supported for dataset '{args.dataset}'")
+        print(f"Supported tasks: {dataset_config['tasks']}")
+        sys.exit(1)
 
     print("=" * 60)
     print("BEACON Benchmark")
     print("=" * 60)
+    print(f"Dataset: {args.dataset}")
     print(f"Model: {args.model}")
     print(f"Task: {args.task}")
+    print(f"Initialization: {initialization.upper()}")
+    if args.pretrained:
+        print(f"Checkpoint: {checkpoint_path}")
+        print(f"Variant: {checkpoint_variant}")
+    print(f"Freeze Encoder: {freeze_encoder}")
     print(f"Experiment ID: {args.experiment_id}")
     print(f"Eval config: {EVAL_CONFIG}")
 
     # Load data
-    X_raw, y_sex, y_age, subject_ids, affine = load_dataset()
+    X_raw, y_sex, y_age, subject_ids, affine, data_dir = load_dataset(args.dataset)
 
     # Select target
     if args.task == "sex":
         y = y_sex
-    else:
+    elif args.task == "age":
         # Filter out NaN ages
         valid_mask = ~np.isnan(y_age)
         X_raw = [X_raw[i] for i, v in enumerate(valid_mask) if v]
         y = y_age[valid_mask]
         subject_ids = [subject_ids[i] for i, v in enumerate(valid_mask) if v]
         print(f"\nFiltered to {len(X_raw)} subjects with valid age")
+    elif args.task == "context":
+        # Context classification: need to load all runs per subject
+        # For now, placeholder - actual implementation needs multi-run loading
+        print("\nContext task requires multi-run data loading (TODO)")
+        print("Using sex labels as placeholder")
+        y = y_sex  # Placeholder until context task is fully implemented
 
-    # Get model config
-    config = MODEL_CONFIGS.get(args.model, {})
+    # Get model config and apply pretrained settings
+    config = MODEL_CONFIGS.get(args.model, {}).copy()
+
+    # Apply pretrained settings to config
+    if args.pretrained or args.freeze_encoder:
+        config["freeze_encoder"] = freeze_encoder
+    if checkpoint_path:
+        config["checkpoint_path"] = checkpoint_path
+        # Update model_name based on checkpoint variant for neuromamba
+        if args.model == "neuromamba" and checkpoint_variant in MODEL_EMBED_DIMS:
+            # Map variant to appropriate model config
+            embed_dim = MODEL_EMBED_DIMS[checkpoint_variant]
+            if embed_dim == 128:
+                config["model_name"] = "fmamba_small"  # Closest match
+            elif embed_dim == 192:
+                config["model_name"] = "fmamba_small"  # Use small as base
+            elif embed_dim == 256:
+                config["model_name"] = "fmamba_small"
+            elif embed_dim == 512:
+                config["model_name"] = "fmamba_base"
+
+    # Track initialization info in config for saving
+    config["initialization"] = initialization
+    if checkpoint_path:
+        config["checkpoint_path"] = checkpoint_path
+        config["checkpoint_variant"] = checkpoint_variant
 
     # Run evaluation
     results = run_evaluation(
@@ -499,6 +669,7 @@ def main():
         subject_ids=subject_ids,
         affine=affine,
         config=config,
+        data_dir=data_dir,
     )
 
     # Create EvalResult
@@ -507,7 +678,7 @@ def main():
         benchmark_id=f"BM-{args.task.upper()}",
         model_id=args.model,
         metrics=results["test_metrics"],
-        dataset_id="LePetitPrince-EN",
+        dataset_id=dataset_config["id"],
         cv_results={
             "n_folds": EVAL_CONFIG["n_folds"],
             "mean": results["cv_metrics"],

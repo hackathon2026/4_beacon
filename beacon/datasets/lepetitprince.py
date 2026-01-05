@@ -283,3 +283,72 @@ class LePetitPrinceDataset(BaseDataset):
         for lang in self.LANGUAGES:
             counts[lang] = sum(1 for s in self._subject_list if f'-{lang}' in s)
         return counts
+
+    def load_annotation(self, target: str, **kwargs) -> Dict[str, Any]:
+        """Load annotation data for a target.
+
+        Args:
+            target: One of 'f0', 'intensity', 'logfreq', 'top_down',
+                   'bottom_up', 'left_corner', 'glove', 'bert'
+            **kwargs: Additional arguments
+
+        Returns:
+            Dictionary with annotation data
+        """
+        prosody_targets = {'f0', 'intensity'}
+        linguistic_targets = {'logfreq'}
+        syntactic_targets = {'top_down', 'bottom_up', 'left_corner'}
+        embedding_targets = {'glove', 'bert'}
+
+        lang = self.language or 'EN'
+        annotation_dir = self.data_dir / 'annotation' / lang
+
+        if target in prosody_targets:
+            return self._load_prosody(annotation_dir, target, lang)
+        elif target in linguistic_targets or target in syntactic_targets:
+            return self._load_word_info(annotation_dir, target, lang)
+        elif target in embedding_targets:
+            return self._load_embedding(annotation_dir, target, lang)
+        else:
+            available = prosody_targets | linguistic_targets | syntactic_targets | embedding_targets
+            raise ValueError(f"Unknown target '{target}'. Available: {available}")
+
+    def _load_prosody(self, annotation_dir: Path, target: str, lang: str) -> Dict[str, Any]:
+        """Load prosody.csv file."""
+        prosody_file = annotation_dir / f'lpp{lang}_prosody.csv'
+        if not prosody_file.exists():
+            raise FileNotFoundError(f"Prosody file not found: {prosody_file}")
+
+        df = pd.read_csv(prosody_file)
+        return {
+            'time': df['time'].values,
+            'value': df[target].values,
+            'section': df['section'].values,
+            'resolution': 0.01,  # 10ms
+            'type': 'prosody',
+        }
+
+    def _load_word_info(self, annotation_dir: Path, target: str, lang: str) -> Dict[str, Any]:
+        """Load word_information.csv file."""
+        word_file = annotation_dir / f'lpp{lang}_word_information.csv'
+        if not word_file.exists():
+            raise FileNotFoundError(f"Word info file not found: {word_file}")
+
+        df = pd.read_csv(word_file)
+        return {
+            'time': df['onset'].values,
+            'offset': df['offset'].values,
+            'value': df[target].values,
+            'section': df['section'].values,
+            'resolution': 'word',
+            'type': 'linguistic',
+        }
+
+    def _load_embedding(self, annotation_dir: Path, target: str, lang: str) -> Dict[str, Any]:
+        """Load embedding data (lazy loader)."""
+        return {
+            'annotation_dir': annotation_dir,
+            'language': lang,
+            'target': target,
+            'type': 'embedding',
+        }
