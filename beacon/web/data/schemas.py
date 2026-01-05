@@ -384,7 +384,10 @@ DATASETS = [
         status="ready",
         tasks=["Semantic", "ISC", "Story ID", "Comprehension"],
         openneuro_id="ds002345",
-        storage_path="/storage/connectome/kimbo/ds002345/derivatives/"
+        storage_path="/storage/connectome/kimbo/ds002345/derivatives/",
+        voxel_size="2×2×2 mm",
+        mni_space="MNI152NLin2009cAsym",
+        matrix_size="97×115×97",
     ),
     DatasetInfo(
         dataset_id="sherlock",
@@ -396,19 +399,25 @@ DATASETS = [
         status="ready",
         tasks=["Arousal", "Engagement", "Event Boundary", "Scene"],
         openneuro_id="ds001132",
-        storage_path="/storage/connectome/kimbo/Sherlock/derivatives/"
+        storage_path="/storage/connectome/kimbo/Sherlock/derivatives/",
+        voxel_size="2×2×2 mm",
+        mni_space="MNI152NLin2009cAsym",
+        matrix_size="97×115×97",
     ),
     DatasetInfo(
         dataset_id="mrbean",
         name="Mr. Bean",
         description="Visual narrative comprehension with Mr. Bean videos. Non-verbal story understanding with temporal scrambling.",
-        n_subjects=55,
+        n_subjects=53,
         paradigm="Silent Movie",
         tr=1.0,
         status="ready",
         tasks=["Content", "Ordering", "Event", "Coherence"],
         openneuro_id="ds005215",
-        storage_path="/storage/connectome/kimbo/Mr_Bean/derivatives/"
+        storage_path="/storage/connectome/kimbo/Mr_Bean/derivatives/",
+        voxel_size="2×2×2 mm",
+        mni_space="MNI152NLin2009cAsym",
+        matrix_size="97×115×97",
     ),
     DatasetInfo(
         dataset_id="song",

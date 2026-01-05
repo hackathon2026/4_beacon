@@ -352,6 +352,16 @@ Raw BIDS Data
 | SONG | Movie + CPT | 27 | Korean | Ready |
 | **Total** | | **553** | | |
 
+### fMRI Acquisition Parameters
+
+| Dataset | TR | Voxel Size | Matrix Size | MNI Space |
+|---------|-----|------------|-------------|-----------|
+| Le Petit Prince | 2.0s | 2×2×2 mm | 73×90×74 | MNIColin27 |
+| Narratives | 1.5s | 2×2×2 mm | 97×115×97 | MNI152NLin2009cAsym |
+| Sherlock | 1.5s | 2×2×2 mm | 97×115×97 | MNI152NLin2009cAsym |
+| Mr. Bean | 1.0s | 2×2×2 mm | 97×115×97 | MNI152NLin2009cAsym |
+| SONG | 1.0s | 2×2×2 mm | 97×115×97 | MNI152NLin2009cAsym |
+
 > See [DATASETS.md](DATASETS.md) for detailed information, annotations, and possible tasks.
 
 ---
