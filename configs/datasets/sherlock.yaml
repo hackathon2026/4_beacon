@@ -1,0 +1,127 @@
+# Sherlock Dataset
+# OpenNeuro: https://openneuro.org/datasets/ds001132
+# Reference: Chen et al. (2017) Nature Neuroscience
+
+dataset_id: sherlock
+name: "Sherlock"
+description: "BBC Sherlock movie watching fMRI dataset"
+openneuro_id: ds001132
+status: ready
+
+# Subjects
+subjects:
+  total: 16
+  # Note: No demographic info available (no participants.tsv)
+
+# Acquisition
+tr: 1.5
+space: MNI152NLin2009cAsym
+resolution: 2mm_isotropic
+
+# Run structure
+parts:
+  part1:
+    task: movie
+    run: 1
+    trs_original: 973
+    trs_cropped: 946  # For scene alignment
+    scenes: 27        # Scenes 1-27
+    duration_min: 24
+  part2:
+    task: movie
+    run: 2
+    trs_original: 1061
+    trs_cropped: 1030  # For scene alignment
+    scenes: 23         # Scenes 28-50
+    duration_min: 26
+  recall:
+    task: recall
+    run: 1
+    trs: variable  # Per-subject free recall
+
+# Total scenes
+total_scenes: 50
+
+# Available labels
+labels: []  # No demographic info available
+
+# Annotations
+annotations:
+  scene:
+    source: README
+    n_classes: 50
+    note: Scene labels embedded in dataset README
+  arousal:
+    source: external
+    url: github.com/jinke828/AffectPrediction
+    reference: "Ke et al. (2025)"
+    type: timeseries
+  valence:
+    source: external
+    url: github.com/jinke828/AffectPrediction
+    reference: "Ke et al. (2025)"
+    type: timeseries
+    note: Lower predictability than arousal
+  event_boundary:
+    source: scene
+    type: binary
+    note: Derived from scene transitions
+
+# Possible tasks
+tasks:
+  BM-AROUSAL:
+    type: timeseries_regression
+    target: arousal
+    difficulty: Medium
+    status: ready
+    note: Requires external annotation download
+  BM-EVENT-BOUNDARY:
+    type: event_detection
+    target: scene_boundary
+    difficulty: Easy
+    status: ready
+    note: Primary benchmark for Sherlock
+  BM-VALENCE:
+    type: timeseries_regression
+    target: valence
+    difficulty: Hard
+    status: needs_work
+    note: Low predictability (Ke et al. 2025)
+  BM-SCENE:
+    type: classification
+    target: scene
+    n_classes: 50
+    difficulty: Very Hard
+    status: needs_work
+    note: N=16 too small for 50-class problem
+  BM-RECALL:
+    type: classification
+    target: recall_quality
+    difficulty: Hard
+    status: planned
+    note: Requires behavioral data
+
+# Special notes
+notes: |
+  IMPORTANT Sherlock-specific considerations:
+
+  1. NO DEMOGRAPHIC INFO
+     - participants.tsv does not exist
+     - Sex/Age classification tasks are NOT possible
+
+  2. CROPPING REQUIRED
+     - Raw TRs vary per subject
+     - Must crop to part1=946, part2=1030 TRs
+     - Cropping ensures scene timestamp alignment
+
+  3. EXTERNAL ANNOTATIONS
+     - Arousal/Valence ratings from GitHub
+     - Download: github.com/jinke828/AffectPrediction
+     - Place in: {data_dir}/annotation/emotion/
+
+  4. RECOMMENDED BENCHMARK
+     - Primary: BM-EVENT-BOUNDARY (scene boundary detection)
+     - Secondary: BM-AROUSAL (affective tracking)
+
+# Data path (lab server)
+data_dir: /storage/connectome/kimbo/Sherlock

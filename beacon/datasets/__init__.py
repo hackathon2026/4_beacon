@@ -2,6 +2,7 @@
 
 from beacon.datasets.base import BaseDataset
 from beacon.datasets.lepetitprince import LePetitPrinceDataset
+from beacon.datasets.sherlock import SherlockDataset
 from beacon.datasets.song import SONGDataset
 
-__all__ = ["BaseDataset", "LePetitPrinceDataset", "SONGDataset"]
+__all__ = ["BaseDataset", "LePetitPrinceDataset", "SherlockDataset", "SONGDataset"]

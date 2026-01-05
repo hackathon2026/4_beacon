@@ -176,16 +176,77 @@ Curated fMRI datasets for brain foundation model benchmarking.
 - **Scene-level emotion** — Chen et al. (2017), 4 raters
 
 ### Possible BEACON Tasks
-| Task | Type | Description |
-|------|------|-------------|
-| **BM-AROUSAL** | Timeseries | Predict continuous arousal ratings |
-| **BM-ENGAGEMENT** | Timeseries | Predict engagement level |
-| **BM-EVENT** | Event | Detect narrative event boundaries |
-| **BM-SCENE** | Scalar | Scene classification (50 classes) |
-| **BM-RECALL** | Timeseries | Movie-recall pattern similarity |
+
+| Task ID | Type | Target | Difficulty | Status |
+|---------|------|--------|------------|--------|
+| `BM-AROUSAL` ⭐ | Timeseries | Arousal (1-9) | Medium | ✅ Ready |
+| `BM-EVENT-BOUNDARY` ⭐ | Event | Scene boundary | Easy | ✅ Ready |
+| `BM-VALENCE` | Timeseries | Valence | Hard | ⚠️ Low predictability |
+| `BM-SCENE` | Scalar | 50-class | Very Hard | ⚠️ N too small |
+| `BM-RECALL` | Scalar | Recall quality | Hard | 📋 Planned |
+
+**Primary Benchmarks**: `BM-AROUSAL`, `BM-EVENT-BOUNDARY`
+
+### ⚠️ Sherlock-Specific Requirements
+
+#### 1. NO DEMOGRAPHIC INFO
+```
+❌ participants.tsv 파일 없음
+❌ BM-SEX, BM-AGE Task 불가능
+```
+- OpenNeuro 원본 데이터에 demographic 정보 미포함
+- 피험자 성별/연령 정보 없음
+
+#### 2. CROPPING REQUIRED
+```
+Part1: 973 TRs → 946 TRs (앞/뒤 crop)
+Part2: 1061 TRs → 1030 TRs (앞/뒤 crop)
+```
+- 피험자별 recording 시작점 상이
+- Scene timestamp와 정렬하려면 cropping 필수
+- `SherlockDataset(apply_cropping=True)` 기본값
+
+#### 3. EXTERNAL ANNOTATION
+```
+Arousal/Valence 데이터는 OpenNeuro에 없음!
+GitHub: github.com/jinke828/AffectPrediction
+```
+- Ke et al. (2025) 연구에서 수집
+- 120명 crowd-sourced raters
+- 다운로드 후 `{data_dir}/annotation/emotion/`에 배치
+
+### fMRI Structure
+
+| Part | Task | TRs (cropped) | Scenes | Duration |
+|------|------|---------------|--------|----------|
+| Part1 | movie run-1 | 946 | 1-27 | ~24 min |
+| Part2 | movie run-2 | 1030 | 28-50 | ~26 min |
+| Recall | recall | Variable | - | Per-subject |
+
+### Usage Example
+
+```python
+from beacon.datasets import SherlockDataset
+
+# Load Part1 with cropping (default)
+dataset = SherlockDataset(
+    data_dir='/storage/connectome/kimbo/Sherlock',
+    part='part1',
+    apply_cropping=True  # Align with scene timestamps
+)
+
+# Get subject data (no age/sex available!)
+fmri, metadata = dataset[0]
+print(metadata['age'])  # None
+print(metadata['sex'])  # None
+print(fmri.shape)       # (946, 97, 115, 97)
+
+# Load emotion annotation
+arousal = dataset.load_annotation('arousal', part='part1')
+```
 
 ### Status
-✅ **Ready** — fMRIPrep w/o recon-all 완료 (2025-12-29)
+✅ **Ready** — fMRIPrep w/o recon-all 완료 (2025-12-29), `SherlockDataset` 구현 완료
 
 </details>
 
@@ -466,12 +527,22 @@ singularity run fmriprep-23.2.1.sif \
 
 | Task Type | Datasets |
 |-----------|----------|
-| **Scalar (Demographic)** | All (Sex, Age) |
+| **Scalar (Demographic)** | Le Petit Prince, Narratives, SONG, Mr. Bean (⚠️ Sherlock 제외 - 정보 없음) |
 | **Scalar (Classification)** | Sherlock (Scene), SONG (Context), Stanford (Valence) |
-| **Timeseries (Affective)** | Sherlock (Arousal), SONG (Engagement), Stanford (Intent) |
+| **Timeseries (Affective)** | **Sherlock (Arousal)** ⭐, SONG (Engagement), Stanford (Intent) |
 | **Timeseries (Semantic)** | Le Petit Prince (Surprisal), Narratives (Embedding) |
 | **Timeseries (Memory)** | Mr. Bean (Content), Love Playlist (Memorability) |
-| **Event (Narrative)** | Sherlock, Mr. Bean, Love Playlist (Boundary) |
+| **Event (Narrative)** | **Sherlock (Boundary)** ⭐, Mr. Bean, Love Playlist |
+
+### Dataset-Specific Caveats
+
+| Dataset | Caveat | Impact |
+|---------|--------|--------|
+| **Sherlock** | No participants.tsv | ❌ Sex/Age tasks unavailable |
+| **Sherlock** | Cropping required | Scene timestamp alignment |
+| **Sherlock** | External annotation | Arousal/Valence from GitHub |
+| **Mr. Bean** | 12 subjects corrupted | 53/65 usable |
+| **Stanford** | T1w unavailable | Blocked |
 
 ### By Language
 
@@ -479,13 +550,14 @@ singularity run fmriprep-23.2.1.sif \
 |----------|----------|
 | **English** | Narratives, Sherlock, Stanford Emotional |
 | **Multilingual** | Le Petit Prince (CN/EN/FR) |
-| **Korean** | SONG, Love Playlist, Mr. Bean (non-verbal) |
+| **Korean** | SONG, Love Playlist |
 | **Non-verbal** | Mr. Bean |
 
 ---
 
 ## Changelog
 
+- **2026-01-05**: Sherlock `SherlockDataset` 클래스 구현, 특이사항 문서화 (Demographic 없음, Cropping 필수, 외부 Annotation)
 - **2026-01-03**: Mr. Bean 12명 원본 데이터 손상 확인, OpenNeuro 저자 문의 (53/65 사용 가능)
 - **2026-01-02**: SONG 전처리 완료 (27/27 subjects), QC 파이프라인 구축
 - **2026-01-01**: ds006111 저자 문의, SONG 전처리 시작
