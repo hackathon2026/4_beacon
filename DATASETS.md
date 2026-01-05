@@ -246,21 +246,98 @@ Curated fMRI datasets for brain foundation model benchmarking.
 ### Citation
 > Song, H., Shim, W.M., & Rosenberg, M.D. (2023). Large-scale neural dynamics in a shared low-dimensional state space reflect cognitive and attentional dynamics. *eLife*, 12, e85487. [DOI](https://doi.org/10.7554/eLife.85487)
 
-### Annotations
-- **Engagement ratings** — Continuous 1-9 scale during movie
-- **Response time variability** — gradCPT attention measure
-- **HMM states** — 4 neural states (DMN, DAN, SM, Base)
-- **Working memory K** — Behavioral trait score
+### Runs (7 total)
 
-### Possible BEACON Tasks
-| Task | Type | Description |
-|------|------|-------------|
-| **BM-ENGAGE** | Timeseries | Predict continuous engagement |
-| **BM-RTV** | Timeseries | Predict attention (1/RTV) |
-| **BM-STATE** | Timeseries | Decode HMM neural state (4 classes) |
-| **BM-CONTEXT** | Scalar | Context classification (7 conditions) |
-| **BM-SEX** | Scalar | Sex classification (balanced) |
-| **BM-WM** | Scalar | Working memory capacity prediction |
+| Run | Task | Duration | Content |
+|-----|------|----------|---------|
+| sitcomep1 | Movie | ~8 min | Korean sitcom episode 1 |
+| sitcomep2 | Movie | ~8 min | Korean sitcom episode 2 |
+| documentary | Movie | ~7 min | Nature documentary |
+| gradCPTface | CPT | ~3 min | Gradual CPT with faces |
+| gradCPTscene | CPT | ~3 min | Gradual CPT with scenes |
+| rest1 | Rest | ~3 min | Resting state |
+| rest2 | Rest | ~3 min | Resting state |
+
+### Annotation Files
+
+```
+neuraldynamics/behavior/
+├── sitcomep1_beh.mat      # engagement (raw + HRF convolved)
+├── sitcomep2_beh.mat      # engagement (raw + HRF convolved)
+├── documentary_beh.mat    # engagement (raw + HRF convolved)
+├── gradCPTface_beh.mat    # RTV (raw + HRF convolved)
+├── gradCPTscene_beh.mat   # RTV (raw + HRF convolved)
+└── traitscores.csv        # WM K, overall engagement, demographics
+
+neuraldynamics/fmri/
+├── hmmoutput.mat          # HMM decoded states per TR
+├── hmmmodel.mat           # HMM model parameters (K=4)
+└── state1-4_raw.nii.gz    # State activation maps
+```
+
+### BEACON Tasks (11 total)
+
+#### Demographic Tasks (Scalar)
+
+| Task ID | Name | Target | Difficulty | Metrics |
+|---------|------|--------|------------|---------|
+| `BM-SEX` | Sex Classification | Sex (F:15, M:12) | Easy | Accuracy, AUC, F1 |
+| `BM-AGE` | Age Regression | Age (18-30) | Medium | MAE, Correlation |
+
+**Input**: fMRI temporal mean | **Source**: `participants.tsv`
+
+#### Affective Tasks
+
+| Task ID | Name | Target | Type | Difficulty |
+|---------|------|--------|------|------------|
+| `BM-ENGAGE-TS` ⭐ | Engagement Prediction | Continuous (1-9) per TR | Timeseries | Hard |
+| `BM-ENGAGE-TRAIT` | Trait Engagement | Overall (1-9) | Scalar | Medium |
+
+**Source**: `*_beh.mat` (HRF convolved), `traitscores.csv`
+
+#### Cognitive Tasks
+
+| Task ID | Name | Target | Type | Difficulty |
+|---------|------|--------|------|------------|
+| `BM-RTV` | Attention (RTV) | 1/RTV per TR | Timeseries | Hard |
+| `BM-WM` | Working Memory | WM K (1.5-4.4) | Scalar | Medium |
+
+**Source**: `gradCPT*_beh.mat`, `traitscores.csv`
+
+#### Neural Dynamics Tasks
+
+| Task ID | Name | Target | Type | Difficulty |
+|---------|------|--------|------|------------|
+| `BM-STATE-TS` ⭐ | HMM State Decoding | State (1-4) per TR | Timeseries Classification | Hard |
+| `BM-STATE-PROB` | State Probability | 4-dim prob vector | Timeseries Regression | Hard |
+
+**HMM States**: State1=DMN(내적사고), State2=DAN(외부주의), State3=SM(주의산만), State4=Base(전환허브)
+
+**Source**: `hmmoutput.mat`
+
+#### Context Classification Tasks
+
+| Task ID | Name | Target | Type | Difficulty |
+|---------|------|--------|------|------------|
+| `BM-CONTEXT-7` | 7-way Context | 7 classes | Scalar | Medium |
+| `BM-CONTEXT-3` | 3-way Context | Movie/Task/Rest | Scalar | Easy |
+| `BM-SITCOM-EP` | Episode Classification | Ep1 vs Ep2 | Scalar | Easy |
+
+**Input**: Run별 fMRI mean | **Source**: Run label
+
+### Preprocessing Requirements
+
+| Task Type | fMRI Input | Foundation Model |
+|-----------|------------|------------------|
+| **Scalar** | Temporal mean | 그대로 사용 |
+| **Timeseries** | Full sequence | `CrossAttentionDecoder` wrapper 필요 |
+
+| Model | Preprocessor | Input Shape |
+|-------|--------------|-------------|
+| `pca_ridge` | Flatten | (N, voxels) |
+| `brain_jepa` | `ROIExtractor` | (batch, 450, T) |
+| `swift` | `VoxelResampler` | (batch, 96, 96, 96, T) |
+| `neuromamba` | `VoxelResampler` | (batch, 96, 96, 96, T) |
 
 ### Status
 ✅ **Ready** — fMRIPrep w/o recon-all 완료 (2026-01-02, 27/27 success)

@@ -118,18 +118,37 @@ def create_tab(cache: ResultCache) -> None:
 
 | Task Type | Datasets |
 |-----------|----------|
-| **Scalar (Demographic)** | All (Sex, Age) |
-| **Scalar (Classification)** | Sherlock (Scene), SONG (Context) |
-| **Timeseries (Affective)** | Sherlock (Arousal), SONG (Engagement) |
-| **Timeseries (Semantic)** | Le Petit Prince (Surprisal), Narratives (Embedding) |
-| **Event (Narrative)** | Sherlock, Mr. Bean (Boundary) |
+| **Scalar (Demographic)** | Le Petit Prince, Narratives, SONG (Sex, Age) |
+| **Scalar (Classification)** | Narratives (Story 19-class), Sherlock (Scene ⚠️), SONG (Context) |
+| **Scalar (Behavioral)** | Narratives (Comprehension), Le Petit Prince (Comprehension) |
+| **Timeseries (Prosody)** | Le Petit Prince ✅, Narratives ✅ |
+| **Timeseries (Semantic)** | Le Petit Prince ✅, Narratives ⚠️ |
+| **Timeseries (Affective)** | SONG (Engagement), **Sherlock (Arousal ✅, Valence ⚠️)** |
+| **Event (Narrative)** | **Sherlock (Boundary ✅)**, Mr. Bean (Boundary) |
+
+### Task Readiness by Dataset
+
+| Dataset | ✅ Ready | ⚠️ Needs Work |
+|---------|---------|---------------|
+| **Le Petit Prince** | Sex, Age, Prosody, Syntax, Semantics | - |
+| **Narratives** | Sex, Age, Story, Comprehension, Prosody | Semantic (추출 필요) |
+| **Sherlock** | Arousal, Event Boundary | Valence (예측 어려움), Scene (N수 제한) |
+| **SONG** | Sex, Age, Engagement, HMM State, Context | - |
+| **Mr. Bean** | Content, Ordering, Event | Coherence |
+
+### 주의: Sherlock 특이사항
+
+- ❌ **Demographic (Sex/Age) 정보 없음** - participants.tsv 없음
+- ⚠️ **Cropping 필수** - Scene timestamp 정렬용
+- 📥 **외부 Annotation** - Arousal/Valence는 GitHub에서 다운로드 필요
+  - `github.com/jinke828/AffectPrediction`
 
 ### By Language
 
 | Language | Datasets |
 |----------|----------|
-| **English** | Narratives, Sherlock |
-| **Multilingual** | Le Petit Prince (CN/EN/FR) |
-| **Korean** | SONG |
-| **Non-verbal** | Mr. Bean |
+| **English** | Narratives (345 subj), Sherlock (16 subj) |
+| **Multilingual** | Le Petit Prince (CN/EN/FR, 112 subj) |
+| **Korean** | SONG (27 subj) |
+| **Non-verbal** | Mr. Bean (53 subj) |
         """)

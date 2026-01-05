@@ -247,6 +247,126 @@ LPP_TASKS = [
     ),
 ]
 
+# Narratives detailed tasks (from EDA report)
+NARRATIVES_TASKS = [
+    # === Ready to use (즉시 사용 가능) ===
+    TaskInfo(
+        task_id="BM-SEX",
+        name="Sex Classification",
+        target="Sex (F:465, M:304 scans)",
+        task_type="Scalar Classification",
+        description="fMRI temporal mean에서 성별 분류. 769 scans, 균형 잡힌 클래스. 다른 데이터셋과 비교 가능한 표준 baseline task.",
+        difficulty="Easy",
+        metrics=["Accuracy", "Balanced Accuracy", "AUC"],
+    ),
+    TaskInfo(
+        task_id="BM-AGE",
+        name="Age Regression",
+        target="Age (18-53)",
+        task_type="Scalar Regression",
+        description="fMRI temporal mean에서 연령 예측. 760 scans (n/a 제외), 평균 22.2±5.1세. 넓은 연령 범위로 brain age 연구에 적합.",
+        difficulty="Easy",
+        metrics=["MAE", "Correlation"],
+    ),
+    TaskInfo(
+        task_id="BM-STORY",
+        name="Story Classification ⭐",
+        target="19 Unique Stories",
+        task_type="Scalar Classification",
+        description="19개 spoken story 중 어떤 story를 들었는지 분류. 769 scans. 데이터셋 특화 task로 story-specific brain pattern 평가.",
+        difficulty="Easy",
+        metrics=["Accuracy", "F1-macro"],
+    ),
+    TaskInfo(
+        task_id="BM-COMPREHENSION",
+        name="Comprehension Score",
+        target="Quiz Score (0-1)",
+        task_type="Scalar Regression",
+        description="story 이해도 퀴즈 점수 예측. 340 scans (일부 story만 있음). 평균 0.695±0.242. 행동 데이터 기반 예측으로 교육적/응용적 가치.",
+        difficulty="Medium",
+        metrics=["Correlation", "MSE"],
+    ),
+    # === Prosody Tasks (추출 완료) ===
+    TaskInfo(
+        task_id="BM-PROSODY-F0",
+        name="Pitch Tracking",
+        target="f0 (Hz) per TR",
+        task_type="Timeseries Regression",
+        description="청각 피질의 pitch 추적 평가. 29개 story 전체 추출 완료. 10ms 해상도 → TR 정렬 필요. Le Petit Prince와 비교 가능.",
+        difficulty="Medium",
+        metrics=["Pearson Correlation"],
+    ),
+    TaskInfo(
+        task_id="BM-PROSODY-INTENSITY",
+        name="Intensity Tracking",
+        target="Intensity (dB) per TR",
+        task_type="Timeseries Regression",
+        description="음성 강도 변화 추적. 29개 story 전체 추출 완료. 청각 피질의 gain control 메커니즘 평가.",
+        difficulty="Medium",
+        metrics=["Pearson Correlation"],
+    ),
+    TaskInfo(
+        task_id="BM-SEMANTIC",
+        name="Semantic Embeddings [⚠️ 추출 필요]",
+        target="GPT-2 Embeddings",
+        task_type="Timeseries Regression (Multivariate)",
+        description="word-level semantic embedding 예측. Transcript + Gentle forced alignment + GPT embedding 추출 필요. Le Petit Prince와 비교 가능.",
+        difficulty="Hard",
+        metrics=["Correlation", "CKA"],
+    ),
+]
+
+# Sherlock detailed tasks (from EDA report)
+SHERLOCK_TASKS = [
+    # === Ready to use (즉시 사용 가능) ===
+    TaskInfo(
+        task_id="BM-AROUSAL",
+        name="Arousal Tracking ⭐",
+        target="Continuous Arousal (1-9)",
+        task_type="Timeseries Regression",
+        description="정서적 강도(arousal) 연속 예측. Ke et al. (2025)의 외부 annotation 사용. ISC r=0.502로 높은 신뢰도. CPM baseline r≈0.27-0.58. 외부에서 다운로드 필요.",
+        difficulty="Medium",
+        metrics=["Pearson Correlation", "MSE"],
+    ),
+    TaskInfo(
+        task_id="BM-EVENT-BOUNDARY",
+        name="Event Boundary Detection ⭐",
+        target="Scene Boundary (Binary)",
+        task_type="Event Detection",
+        description="50개 scene boundary 탐지. README에 TR 단위 annotation 내장. Angular gyrus, PCC에서 boundary 신호 검출. Baldassano et al. (2017) 방법론 활용 가능.",
+        difficulty="Medium",
+        metrics=["F1", "Precision", "Recall", "IoU"],
+    ),
+    # === Needs preprocessing or Hard (추가 작업/어려움) ===
+    TaskInfo(
+        task_id="BM-VALENCE",
+        name="Valence Tracking [⚠️ Hard]",
+        target="Continuous Valence (1-9)",
+        task_type="Timeseries Regression",
+        description="정서적 유인가(valence: positive-negative) 예측. ISC r=0.700으로 높지만 CPM 일반화 실패. fMRI에서 직접 예측하기 어려운 도전적 task.",
+        difficulty="Hard",
+        metrics=["Pearson Correlation", "MSE"],
+    ),
+    TaskInfo(
+        task_id="BM-SCENE",
+        name="Scene Classification [⚠️ N수 제한]",
+        target="Scene ID (50 classes)",
+        task_type="Scalar Classification",
+        description="50개 movie scene 중 어느 scene인지 분류. N=16으로 50-class 분류는 과적합 위험 높음. 연구 목적보다는 pilot/feasibility 수준.",
+        difficulty="Very Hard",
+        metrics=["Accuracy", "F1-macro"],
+    ),
+    TaskInfo(
+        task_id="BM-RECALL",
+        name="Memory Reinstatement [⚠️ 고급]",
+        target="Movie-Recall Pattern Similarity",
+        task_type="Scalar Regression",
+        description="영화 시청 패턴과 자유 회상 패턴의 유사도 예측. Chen et al. (2017) 원본 연구 재현. 복잡한 encoding-retrieval alignment 필요. 고급 연구자용.",
+        difficulty="Very Hard",
+        metrics=["Correlation"],
+    ),
+]
+
 # SONG detailed tasks (from EDA report)
 SONG_TASKS = [
     # Demographic Tasks
@@ -377,12 +497,13 @@ DATASETS = [
     DatasetInfo(
         dataset_id="narratives",
         name="Narratives",
-        description="Multi-story naturalistic fMRI dataset with 27 diverse spoken stories. Rich annotations for ISC and semantic analysis.",
+        description="19개 spoken story를 들으며 수집한 대규모 naturalistic fMRI. BEACON 최대 규모(345 subjects, 809 scans). Story classification(19-class), Comprehension score 등 즉시 사용 가능. Prosody/Semantic은 추출 필요.",
         n_subjects=345,
         paradigm="Audio Stories",
         tr=1.5,
         status="ready",
-        tasks=["Semantic", "ISC", "Story ID", "Comprehension"],
+        tasks=["Sex", "Age", "Story", "Comprehension", "Prosody", "Semantic"],
+        detailed_tasks=NARRATIVES_TASKS,
         openneuro_id="ds002345",
         storage_path="/storage/connectome/kimbo/ds002345/derivatives/",
         voxel_size="2×2×2 mm",
@@ -392,12 +513,13 @@ DATASETS = [
     DatasetInfo(
         dataset_id="sherlock",
         name="Sherlock",
-        description="Movie watching fMRI (BBC Sherlock) with event annotations. Ideal for event segmentation and narrative understanding.",
+        description="BBC Sherlock 영화 시청 fMRI (50분). Arousal/Valence 연속 평가(Ke et al. 2025) + 50개 scene annotation 내장. Event segmentation, emotion tracking의 Gold Standard. N=16으로 pilot용 적합. ⚠️ Demographic 정보(Sex/Age) 없음.",
         n_subjects=16,
         paradigm="Movie",
         tr=1.5,
         status="ready",
-        tasks=["Arousal", "Engagement", "Event Boundary", "Scene"],
+        tasks=["Arousal", "Valence", "Event Boundary", "Scene", "Recall"],
+        detailed_tasks=SHERLOCK_TASKS,
         openneuro_id="ds001132",
         storage_path="/storage/connectome/kimbo/Sherlock/derivatives/",
         voxel_size="2×2×2 mm",

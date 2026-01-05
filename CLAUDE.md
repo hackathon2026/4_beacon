@@ -336,6 +336,55 @@ python -m beacon.web.app
 - 코드와 실험 로그는 `beacon-benchmark/`에서 관리
 - 두 repo 모두 GitHub에 백업
 
+## Documentation Rules
+
+### Dataset/Task 추가 시 필수 업데이트
+
+새로운 데이터셋이나 Task를 추가할 때 **반드시** 아래 파일들을 함께 업데이트:
+
+| 파일 | 내용 | 필수 |
+|------|------|------|
+| `DATASETS.md` | 기술적 정보 (N, TR, storage path, task 목록) | ✅ |
+| `TASKS.md` | 과학적 의미 (Why, How, Baseline, References) | ✅ |
+| `beacon/web/data/schemas.py` | Web UI용 데이터 (DATASETS, *_TASKS 리스트) | ✅ |
+| `beacon/datasets/*.py` | Dataset 클래스 구현 | ✅ |
+
+### TASKS.md 포맷
+
+각 Task는 아래 포맷을 따름:
+
+```markdown
+## BM-TASKNAME: Task Display Name
+
+### What (무엇)
+- 입력: fMRI 형태 (e.g., temporal mean, full timeseries)
+- 출력: 예측 대상 (e.g., 7 classes, continuous value)
+
+### Why (왜 중요한가)
+- 뇌과학적 의미 (어떤 뇌 기능/네트워크와 관련?)
+- 임상적/응용적 가치
+
+### How (어떻게)
+- Metric: Primary metric (e.g., Balanced Accuracy, Correlation)
+- Baseline: Chance level, expected performance
+
+### Datasets
+- 이 task를 지원하는 데이터셋 목록
+
+### References
+- 관련 논문 (해당 task의 과학적 근거)
+```
+
+### 체크리스트
+
+```
+[ ] DATASETS.md에 데이터셋 기술 정보 추가
+[ ] TASKS.md에 각 task의 과학적 의미 추가
+[ ] schemas.py에 DatasetInfo, TaskInfo 추가
+[ ] Dataset 클래스 구현 (load_annotation 포함)
+[ ] 테스트 스크립트 작성 및 Job 제출
+```
+
 ## Git Workflow
 
 ### Remotes
