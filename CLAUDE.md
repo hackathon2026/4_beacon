@@ -278,8 +278,11 @@ Gradio-based dashboard for visualizing and sharing benchmark results.
 
 ```bash
 python -m beacon.web.app
-# → http://localhost:7860
+# Local: http://localhost:7860
+# Public: https://xxxxx.gradio.live (shared URL, 1주일 유효)
 ```
+
+**Note**: `share=True`가 기본값으로 설정되어 있어 Gradio 터널링을 통해 공개 URL이 생성됨. 방화벽 뒤 서버에서도 외부 접속 가능.
 
 ### Tabs
 

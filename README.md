@@ -49,7 +49,7 @@ from beacon.datasets import LePetitPrinceDataset
 from beacon.tasks import SexClassificationTask
 from beacon.models import PCARidgeModel
 
-# Load dataset (49 subjects listening to "Le Petit Prince")
+# Load dataset (112 subjects total: EN 49, CN 35, FR 28)
 dataset = LePetitPrinceDataset(
     data_dir='/path/to/ds003643',
     language='EN'  # EN, CN, or FR
@@ -168,15 +168,18 @@ Interactive dashboard for exploring benchmark results and comparing models.
 
 ```bash
 python -m beacon.web.app
-# Open http://localhost:7860
+# Local: http://localhost:7860
+# Public: https://xxxxx.gradio.live (shared URL, valid for 1 week)
 ```
+
+> **Note**: `share=True` is enabled by default, generating a public URL via Gradio's tunneling service. This is useful for accessing the dashboard from outside the server (e.g., behind a firewall). To disable, set `share=False` in `beacon/web/app.py`.
 
 ### Tabs
 
 | Tab | Purpose |
 |-----|---------|
 | **Leaderboard** | Rankings by benchmark, filterable by metric |
-| **Datasets** | 5 datasets, 555 subjects, detailed task catalog with difficulty |
+| **Datasets** | 5 datasets, 553 subjects, detailed task catalog with difficulty |
 | **Comparison** | Multi-model comparison with Radar & Bar charts |
 | **Submit** | Upload eval.yaml, auto-validate, add to leaderboard |
 
@@ -342,9 +345,14 @@ Raw BIDS Data
 
 | Dataset | Modality | Subjects | Languages | Status |
 |---------|----------|----------|-----------|--------|
-| Le Petit Prince | Audio story | 49 | EN, CN, FR | Ready |
-| Narratives | Audio stories | 345 | EN | Planned |
-| Sherlock | Movie | TBD | EN | Planned |
+| Le Petit Prince | Audio story | 112 | EN, CN, FR | Ready |
+| Narratives | Audio stories | 345 | EN | Ready |
+| Sherlock | Movie | 16 | EN | Ready |
+| Mr. Bean | Movie (comedy) | 53 | Non-verbal | Ready |
+| SONG | Movie + CPT | 27 | Korean | Ready |
+| **Total** | | **553** | | |
+
+> See [DATASETS.md](DATASETS.md) for detailed information, annotations, and possible tasks.
 
 ---
 
