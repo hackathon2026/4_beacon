@@ -45,6 +45,7 @@ results/
 
 # Claude Code
 .claude/
+!.claude/commands/
 
 # Cache (preprocessed tensors)
 .cache/
