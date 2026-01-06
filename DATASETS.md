@@ -16,7 +16,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Mr. Bean** | ds005215 | 53 | Memory > Narrative | Episodic, Sequencing | 1.0s | 3T | ✅ |
 | **SONG** | ds004592 | 27 | Engagement > Emotion | Attention, State dynamics | 1.0s | 3T | ✅ |
 | **LPP Multi-talker 7T** | ds005345 | 26 | Language > Attention | Selective attention, Cocktail party | 1.0s | **7T** Siemens | ✅ |
-| Forrest Gump 7T | ds000113 | 20 | Language > Narrative > Emotion | Auditory, Music, Social | 2.0s | **7T** | 📦 |
+| Forrest Gump 7T | ds000113 | 20 | Language > Narrative > Emotion | Auditory, Music, Social | 2.0s | **7T** | ⏸️ |
 | **UT Austin NL** | ds003020 | 9 | Language | Semantic encoding/decoding | 2.0s | 3T Siemens | ✅ |
 | Public Speaking | ds005920 | 31 | Engagement > Language | Neural synchrony | 2.0s | 3T | 📦 |
 | Natural Dialogue | ds004669 | ? | Language > Social | Production, Timescales | ? | 3T | 📦 |
@@ -174,7 +174,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Coverage** | **Partial brain** (auditory cortex 중심) |
 | **Domains** | Language > Narrative > Emotion |
 | **Functions** | Auditory cognition, Music perception, Social perception, Mental imagery |
-| **Status** | 📦 Raw (6/20 다운로드, fMRIPrep 필요) |
+| **Status** | ⏸️ Blocked (Partial brain coverage) |
 | **Path** | `/storage/connectome/kimbo/ds000113/` |
 
 **Key Papers**:
@@ -191,9 +191,15 @@ Curated fMRI datasets for brain foundation model benchmarking.
 - **Behavioral questionnaire**: 음악 훈련, 언어 능력, 영화 친숙도 등 상세 설문
 - **studyforrest.org ecosystem**: 동일 자극에 대한 다양한 modality 데이터 (3T visual, eye-tracking 등)
 
-**Preprocessing**: Linear/non-linear alignment 존재 (자체 pipeline). BEACON 표준화를 위해 fMRIPrep 재처리 권장.
+**Preprocessing**: Linear/non-linear alignment 존재 (자체 pipeline).
 
-**BEACON Tasks (제안)**: BM-SEX, BM-AGE-GROUP, BM-MUSICIAN, BM-SCENE-BOUNDARY, BM-SCENE-SETTING
+**⏸️ Blocked 사유**:
+- **Partial brain coverage**: 2014년 7T 기술 한계로 36 slices만 촬영 (청각 피질 중심)
+- Motor cortex, Visual cortex 등 상부/하부 뇌 영역 누락
+- Whole-brain 분석 기반 BEACON task에 부적합
+- 같은 7T라도 ds005345 (2024)는 whole brain 커버리지 가능 → 기술 발전 차이
+
+**향후 검토**: 청각 피질 특화 분석이 필요한 경우 재검토 가능
 
 **Comprehensive Report**: `/scratch/connectome/kimbo/beacon-notes/03-Literature/forrest-gump-7t-comprehensive-report.md`
 
@@ -678,6 +684,7 @@ singularity run fmriprep-23.2.1.sif \
 
 ## Changelog
 
+- **2026-01-06**: Forrest Gump 7T (ds000113) **⏸️ Blocked** - Partial brain coverage (2014년 7T 한계, 36 slices only)
 - **2026-01-06**: UT Austin NL (ds003020) Ready 상태 업데이트 - 종합 보고서 작성 완료 (9명, 84 stories, ~6-9.5h/subject)
 - **2026-01-06**: Forrest Gump 7T (ds000113) 상세 정보 업데이트 - 종합 보고서 작성 완료
 - **2026-01-06**: LPP Multi-talker 7T (ds005345) Ready 상태 업데이트 - fMRIPrep 20.2.0 전처리 완료
