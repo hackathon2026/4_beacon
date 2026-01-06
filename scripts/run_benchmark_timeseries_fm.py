@@ -2,12 +2,17 @@
 """Foundation Model Timeseries Benchmark Script for BEACON.
 
 Usage:
+    # LePetitPrince (default)
     python scripts/run_benchmark_timeseries_fm.py --model neuromamba --target f0
     python scripts/run_benchmark_timeseries_fm.py --model swift --target f0 --wrapper cross_attention
-    python scripts/run_benchmark_timeseries_fm.py --model brainjepa --target f0 --wrapper cross_attention
+
+    # Narratives
+    python scripts/run_benchmark_timeseries_fm.py --dataset narratives --model swift --target f0 --story pieman
+    python scripts/run_benchmark_timeseries_fm.py --dataset narratives --model neuromamba --target intensity --story tunnel
 
 Models: neuromamba, swift, brainjepa
-Targets: f0, intensity, logfreq, top_down, bottom_up, left_corner
+Datasets: lepetitprince (default), narratives
+Targets: f0, intensity (prosody), logfreq, syntactic (LPP only)
 """
 
 import argparse
@@ -33,9 +38,23 @@ from beacon.evaluation.metrics import timeseries_metrics
 # Configuration
 # ============================================================
 
-DATA_DIR = "/storage/connectome/kimbo/ds003643"
+# Dataset configurations
+DATASET_CONFIGS = {
+    "lepetitprince": {
+        "data_dir": "/storage/connectome/kimbo/ds003643",
+        "id": "LePetitPrince",
+        "targets": ["f0", "intensity", "logfreq", "top_down", "bottom_up", "left_corner"],
+        "cache_dir": "/scratch/connectome/kimbo/beacon-benchmark/.cache/lepetitprince",
+    },
+    "narratives": {
+        "data_dir": "/storage/connectome/kimbo/ds002345",
+        "id": "Narratives",
+        "targets": ["f0", "intensity"],  # Only prosody available
+        "cache_dir": "/scratch/connectome/kimbo/beacon-benchmark/.cache/narratives",
+    },
+}
+
 RESULTS_DIR = Path("/scratch/connectome/kimbo/beacon-benchmark/results")
-CACHE_DIR = Path("/scratch/connectome/kimbo/beacon-benchmark/.cache")
 
 # Training configuration
 TRAIN_CONFIG = {
@@ -96,15 +115,18 @@ TARGET_INFO = {
 # Data Loading
 # ============================================================
 
-def load_timeseries_data(target: str, hrf_method: str = "convolve", section: int = 1):
-    """Load fMRI and aligned timeseries targets."""
+def load_timeseries_data_lepetitprince(target: str, hrf_method: str = "convolve", section: int = 1):
+    """Load LePetitPrince fMRI and aligned timeseries targets."""
     from beacon.datasets import LePetitPrinceDataset
     from beacon.tasks import TimeseriesTask
+
+    config = DATASET_CONFIGS["lepetitprince"]
+    data_dir = config["data_dir"]
 
     print(f"Target: {target}, HRF: {hrf_method}, Section: {section}")
 
     ds = LePetitPrinceDataset(
-        data_dir=DATA_DIR,
+        data_dir=data_dir,
         language='EN',
         run=section,
     )
@@ -156,22 +178,116 @@ def load_timeseries_data(target: str, hrf_method: str = "convolve", section: int
     return X_list, y_list, subject_ids, affine
 
 
+def load_timeseries_data_narratives(target: str, story: str = "pieman"):
+    """Load Narratives fMRI and aligned timeseries targets."""
+    from beacon.datasets import NarrativesDataset
+
+    config = DATASET_CONFIGS["narratives"]
+    data_dir = config["data_dir"]
+
+    print(f"Target: {target}, Story: {story}")
+
+    # Validate target
+    if target not in config["targets"]:
+        raise ValueError(f"Target '{target}' not available for Narratives. "
+                        f"Available: {config['targets']}")
+
+    ds = NarrativesDataset(
+        data_dir=data_dir,
+        stories=story,
+    )
+    print(f"Total scans: {len(ds)}")
+
+    # Load prosody aligned to TRs
+    prosody_data = ds.load_prosody(target=target)
+    story_prosody = prosody_data['data']
+
+    if story not in story_prosody:
+        raise ValueError(f"No prosody data for story '{story}'")
+
+    aligned_prosody = story_prosody[story]
+    print(f"Prosody aligned to TRs: shape={aligned_prosody.shape}")
+
+    X_list = []
+    y_list = []
+    subject_ids = []
+    affine = None
+    skipped = 0
+
+    for i in range(len(ds)):
+        fmri, meta = ds[i]
+        subj_id = meta['subject_id']
+        scan_story = meta.get('story', story)
+
+        if scan_story != story:
+            skipped += 1
+            continue
+
+        n_trs_fmri = fmri.shape[0]
+        n_trs_prosody = aligned_prosody.shape[0]
+        n_trs = min(n_trs_fmri, n_trs_prosody)
+
+        if n_trs < 10:
+            print(f"  [{i+1}/{len(ds)}] {subj_id}: SKIPPED (too short: {n_trs} TRs)")
+            skipped += 1
+            continue
+
+        # Truncate to match lengths - keep 4D fMRI for FM preprocessing
+        fmri_truncated = fmri[:n_trs]
+        prosody_truncated = aligned_prosody[:n_trs]
+
+        print(f"  [{i+1}/{len(ds)}] {subj_id}: fMRI={fmri_truncated.shape}, target={prosody_truncated.shape}")
+
+        X_list.append(fmri_truncated)  # Keep raw fMRI (T, X, Y, Z)
+        y_list.append(prosody_truncated)
+        subject_ids.append(subj_id)
+
+        if affine is None:
+            affine = meta.get('affine', np.eye(4))
+
+    print(f"\nLoaded {len(X_list)} scans")
+    if skipped > 0:
+        print(f"Skipped {skipped} scans")
+
+    return X_list, y_list, subject_ids, affine
+
+
+def load_timeseries_data(dataset_name: str, target: str, **kwargs):
+    """Load fMRI and aligned timeseries targets (dispatcher)."""
+    if dataset_name == "lepetitprince":
+        hrf_method = kwargs.get("hrf_method", "convolve")
+        section = kwargs.get("section", 1)
+        return load_timeseries_data_lepetitprince(target, hrf_method, section)
+    elif dataset_name == "narratives":
+        story = kwargs.get("story", "pieman")
+        return load_timeseries_data_narratives(target, story)
+    else:
+        raise ValueError(f"Unknown dataset: {dataset_name}")
+
+
 # ============================================================
 # Model Components
 # ============================================================
 
-def create_encoder(model_name: str, config: Dict):
-    """Create foundation model encoder."""
+def create_encoder(model_name: str, model_config: Dict, data_dir: str, cache_dir: str):
+    """Create foundation model encoder.
+
+    Args:
+        model_name: Name of foundation model (neuromamba, swift, brainjepa)
+        model_config: Model configuration dict with model_name variant
+        data_dir: Path to dataset directory
+        cache_dir: Path to cache directory for preprocessed data
+    """
 
     if model_name == "neuromamba":
         from beacon.models.foundation.neuromamba import NeuroMambaModel
         model = NeuroMambaModel(
             task_type="regression",
             num_classes=1,
-            model_name=config["model_name"],
+            model_name=model_config["model_name"],
             auto_preprocess=True,
-            data_dir=DATA_DIR,
-            cache_dir=str(CACHE_DIR / "voxel_cache"),
+            data_dir=data_dir,
+            cache_dir=str(Path(cache_dir) / "voxel_cache"),
         )
         return model
 
@@ -180,10 +296,10 @@ def create_encoder(model_name: str, config: Dict):
         model = SwiFTModel(
             task_type="regression",
             num_classes=1,
-            model_name=config["model_name"],
+            model_name=model_config["model_name"],
             auto_preprocess=True,
-            data_dir=DATA_DIR,
-            cache_dir=str(CACHE_DIR / "voxel_cache"),
+            data_dir=data_dir,
+            cache_dir=str(Path(cache_dir) / "voxel_cache"),
         )
         return model
 
@@ -192,10 +308,10 @@ def create_encoder(model_name: str, config: Dict):
         model = BrainJEPAModel(
             task_type="regression",
             num_classes=1,
-            model_name=config["model_name"],
+            model_name=model_config["model_name"],
             auto_preprocess=True,
-            data_dir=DATA_DIR,
-            cache_dir=str(CACHE_DIR / "roi_cache"),
+            data_dir=data_dir,
+            cache_dir=str(Path(cache_dir) / "roi_cache"),
         )
         return model
 
@@ -376,10 +492,17 @@ def evaluate_model(
 
 def main():
     parser = argparse.ArgumentParser(description="Foundation Model Timeseries Benchmark")
+    parser.add_argument("--dataset", default="lepetitprince",
+                        choices=list(DATASET_CONFIGS.keys()),
+                        help="Dataset to use (default: lepetitprince)")
     parser.add_argument("--model", required=True,
                         choices=["neuromamba", "swift", "brainjepa"])
     parser.add_argument("--target", required=True,
                         choices=list(TARGET_INFO.keys()))
+    parser.add_argument("--section", type=int, default=1,
+                        help="Section/run for LePetitPrince (1-9, default: 1)")
+    parser.add_argument("--story", default="pieman",
+                        help="Story for Narratives (default: pieman)")
     parser.add_argument("--hrf-method", default="convolve",
                         choices=["convolve", "shift"])
     parser.add_argument("--wrapper", default="cross_attention",
@@ -388,21 +511,42 @@ def main():
                         help="Model variant (e.g., fmamba_small, fmamba_base, swin4d_small)")
     args = parser.parse_args()
 
+    # Validate target is available for dataset
+    available_targets = DATASET_CONFIGS[args.dataset]["targets"]
+    if args.target not in available_targets:
+        print(f"ERROR: Target '{args.target}' not available for dataset '{args.dataset}'")
+        print(f"Available targets: {available_targets}")
+        sys.exit(1)
+
     # Generate experiment ID
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     hrf_tag = "conv" if args.hrf_method == "convolve" else "shift"
     wrapper_tag = "cros" if args.wrapper == "cross_attention" else "intp"
     # Get model variant for experiment ID
     model_variant = args.model_variant or MODEL_CONFIGS[args.model]["model_name"]
-    experiment_id = f"{args.model}_{model_variant}_{args.target}_{hrf_tag}_{wrapper_tag}_{timestamp}"
+
+    # Dataset-specific experiment ID
+    if args.dataset == "lepetitprince":
+        experiment_id = f"{args.model}_{model_variant}_{args.target}_{hrf_tag}_{wrapper_tag}_{timestamp}"
+        dataset_id = f"LePetitPrince-EN-Sec{args.section}"
+    else:  # narratives
+        experiment_id = f"{args.model}_{model_variant}_{args.target}_{args.story}_{wrapper_tag}_{timestamp}"
+        dataset_id = f"Narratives-{args.story}"
+
+    config = DATASET_CONFIGS[args.dataset]
 
     print("=" * 60)
     print("Foundation Model Timeseries Benchmark")
     print("=" * 60)
+    print(f"Dataset: {args.dataset}")
     print(f"Model: {args.model}")
     print(f"Variant: {model_variant}")
     print(f"Target: {args.target}")
-    print(f"HRF Method: {args.hrf_method}")
+    if args.dataset == "lepetitprince":
+        print(f"Section: {args.section}")
+        print(f"HRF Method: {args.hrf_method}")
+    else:
+        print(f"Story: {args.story}")
     print(f"Wrapper: {args.wrapper}")
     print(f"Experiment ID: {experiment_id}")
 
@@ -410,11 +554,13 @@ def main():
     print(f"Device: {device}")
 
     # Load data
-    print("Loading LePetitPrince dataset...")
+    print(f"Loading {args.dataset} dataset...")
     X_list, y_list, subject_ids, affine = load_timeseries_data(
+        dataset_name=args.dataset,
         target=args.target,
         hrf_method=args.hrf_method,
-        section=1,
+        section=args.section,
+        story=args.story,
     )
 
     if len(X_list) == 0:
@@ -439,20 +585,26 @@ def main():
     print(f"\nTrain: {len(X_train)}, Val: {len(X_val)}, Test: {len(X_test)}")
 
     # Get model config
-    config = MODEL_CONFIGS[args.model].copy()
+    model_config = MODEL_CONFIGS[args.model].copy()
     output_len = y_list[0].shape[0]
 
     # Override model variant if specified
     if args.model_variant:
-        config["model_name"] = args.model_variant
+        model_config["model_name"] = args.model_variant
 
     # Get embed_dim dynamically from model variant
-    embed_dim = get_embed_dim(args.model, config["model_name"])
-    print(f"Model variant: {config['model_name']}, embed_dim: {embed_dim}")
+    embed_dim = get_embed_dim(args.model, model_config["model_name"])
+    print(f"Model variant: {model_config['model_name']}, embed_dim: {embed_dim}")
 
-    # Create encoder
+    # Create encoder with dataset-specific paths
+    dataset_config = DATASET_CONFIGS[args.dataset]
     print(f"\nCreating encoder: {args.model}...")
-    encoder = create_encoder(args.model, config)
+    encoder = create_encoder(
+        model_name=args.model,
+        model_config=model_config,
+        data_dir=dataset_config["data_dir"],
+        cache_dir=dataset_config["cache_dir"],
+    )
     encoder._build_model()
 
     # Preprocess all data
@@ -537,10 +689,12 @@ def main():
         benchmark_id=f"BM-TIMESERIES-{args.target.upper()}-FM",
         model_id=args.model,
         metrics=test_metrics,
-        dataset_id="LePetitPrince-EN-Sec1",
+        dataset_id=dataset_id,
         metadata={
+            "dataset": args.dataset,
             "wrapper": args.wrapper,
-            "hrf_method": args.hrf_method,
+            "hrf_method": args.hrf_method if args.dataset == "lepetitprince" else "N/A",
+            "story": args.story if args.dataset == "narratives" else "N/A",
             "train_time_seconds": train_time,
             "trainable_params": trainable_params,
             "total_params": total_params,

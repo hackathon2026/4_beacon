@@ -15,9 +15,9 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Sherlock** | ds001132 | 16 | Narrative > Memory > Emotion | Event seg, Recall, Arousal | 1.5s | 3T | ✅ |
 | **Mr. Bean** | ds005215 | 53 | Memory > Narrative | Episodic, Sequencing | 1.0s | 3T | ✅ |
 | **SONG** | ds004592 | 27 | Engagement > Emotion | Attention, State dynamics | 1.0s | 3T | ✅ |
-| LPP Multi-talker 7T | ds005345 | 26 | Language > Attention | Selective attention, Cocktail party | 1.0s | **7T** Siemens | 📦 |
+| **LPP Multi-talker 7T** | ds005345 | 26 | Language > Attention | Selective attention, Cocktail party | 1.0s | **7T** Siemens | ✅ |
 | Forrest Gump 7T | ds000113 | 20 | Language > Narrative > Emotion | Auditory, Music, Social | 2.0s | **7T** | 📦 |
-| UT Austin NL | ds003020 | 8 | Language | Semantic decoding | 2.0s | 3T Siemens | 📦 |
+| **UT Austin NL** | ds003020 | 9 | Language | Semantic encoding/decoding | 2.0s | 3T Siemens | ✅ |
 | Public Speaking | ds005920 | 31 | Engagement > Language | Neural synchrony | 2.0s | 3T | 📦 |
 | Natural Dialogue | ds004669 | ? | Language > Social | Production, Timescales | ? | 3T | 📦 |
 | Love Playlist | ds005468 | 24 | Memory > Social | Memorability, Novelty | 1.0s | 3T | ⏸️ |
@@ -63,11 +63,11 @@ Curated fMRI datasets for brain foundation model benchmarking.
 /storage/connectome/kimbo/Sherlock/derivatives/    # Sherlock
 /storage/connectome/kimbo/Mr_Bean/derivatives/     # Mr. Bean (= ds005215)
 /storage/connectome/kimbo/ds004592/derivatives/    # SONG
+/storage/connectome/kimbo/ds005345/derivatives/    # LPP Multi-talker 7T (fMRIPrep 20.2.0)
+/storage/connectome/kimbo/ds003020/derivative/     # UT Austin NL (Huth Lab custom preprocessing)
 
 # Raw/Blocked
-/storage/connectome/kimbo/ds005345/                # LPP Multi-talker 7T
 /storage/connectome/kimbo/ds000113/                # Forrest Gump 7T (downloading)
-/storage/connectome/kimbo/ds003020/                # UT Austin NL
 /storage/connectome/kimbo/ds005920/                # Public Speaking
 /storage/connectome/kimbo/ds004669/                # Natural Dialogue (downloading)
 /storage/connectome/kimbo/ds005468/                # Love Playlist
@@ -143,15 +143,19 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Scanner** | **7T** Siemens Terra (1.6mm voxel) |
 | **Domains** | Language > Attention |
 | **Functions** | Selective attention, Cocktail party effect, Speech stream segregation |
-| **Status** | 📦 Raw |
-| **Path** | `/storage/connectome/kimbo/ds005345/` |
+| **Status** | ✅ Ready |
+| **Path** | `/storage/connectome/kimbo/ds005345/derivatives/` |
 
 **Key Papers**:
-- [2025 *Sci Data*](https://doi.org/10.1038/s41597-025-05158-7) — Dataset paper
+- [Ma et al. (2025) *Sci Data*](https://doi.org/10.1038/s41597-025-05158-7) — Dataset paper
 
-**Annotations**: Prosodic/linguistic annotations, comprehension quiz
+**Annotations**: Acoustic (f0, intensity, 1ms resolution), word-level (logfreq, POS, syntax), comprehension quiz
 
-**Unique**: Real-world multi-talker complexity, simultaneous EEG
+**Preprocessing**: fMRIPrep 20.2.0, MNI152NLin2009cAsym:res-2
+
+**Unique**: 7T ultra-high field (1.6mm voxel), multi-talker cocktail party paradigm, Mandarin tonal language, EEG+fMRI multimodal
+
+**BEACON Tasks**: BM-SEX, BM-AGE, BM-PROSODY-F0, BM-ATTENTION-TARGET (신규), BM-SPEAKER-SEGREGATION (신규)
 
 ---
 
@@ -159,24 +163,39 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Item | Value |
 |------|-------|
-| **Description** | High-resolution 7T fMRI during audio movie listening |
-| **N** | 20 subjects (~10h per person possible) |
-| **Paradigm** | Passive listening to German audio movie |
-| **Stimuli** | "Forrest Gump" German dubbed audio description |
-| **Duration** | ~2h |
+| **Description** | High-resolution 7T fMRI during audio-only movie listening (studyforrest.org) |
+| **N** | 20 subjects (현재 6명 다운로드) |
+| **Paradigm** | Passive listening to German audio description movie (for blind audience) |
+| **Stimuli** | "Forrest Gump" German dubbed + audio description (시각 장애인용) |
+| **Duration** | ~2h (8 runs × ~15min) |
 | **TR** | 2.0s |
-| **Scanner** | **7T** |
+| **Voxel** | 1.4mm isotropic |
+| **Scanner** | **7T** Siemens |
+| **Coverage** | **Partial brain** (auditory cortex 중심) |
 | **Domains** | Language > Narrative > Emotion |
-| **Functions** | Auditory cognition, Music perception, Social perception |
-| **Status** | 📦 Downloading |
+| **Functions** | Auditory cognition, Music perception, Social perception, Mental imagery |
+| **Status** | 📦 Raw (6/20 다운로드, fMRIPrep 필요) |
 | **Path** | `/storage/connectome/kimbo/ds000113/` |
 
 **Key Papers**:
 - [Hanke et al. (2014) *Sci Data*](https://doi.org/10.1038/sdata.2014.3) — Dataset paper (pioneering naturalistic 7T)
 
-**Annotations**: Speech annotations, music annotations
+**Annotations**:
+- `german_audio_description.csv`: 오디오 설명 전사 (573 segments, start/end/text)
+- `scenes.csv`: 씬 경계 + 장소 정보 (198 scenes, time/location/INT-EXT)
+- `segment_timing.csv`: Run별 시간 경계
 
-**Extensions**: Eye-tracking, MEG, audiovisual version available
+**Unique**:
+- **Audio-only**: 시각 정보 없이 청각만으로 narrative 처리 연구
+- **Scene annotation**: 장면 전환, 실내/외 분류 등 풍부한 annotation
+- **Behavioral questionnaire**: 음악 훈련, 언어 능력, 영화 친숙도 등 상세 설문
+- **studyforrest.org ecosystem**: 동일 자극에 대한 다양한 modality 데이터 (3T visual, eye-tracking 등)
+
+**Preprocessing**: Linear/non-linear alignment 존재 (자체 pipeline). BEACON 표준화를 위해 fMRIPrep 재처리 권장.
+
+**BEACON Tasks (제안)**: BM-SEX, BM-AGE-GROUP, BM-MUSICIAN, BM-SCENE-BOUNDARY, BM-SCENE-SETTING
+
+**Comprehensive Report**: `/scratch/connectome/kimbo/beacon-notes/03-Literature/forrest-gump-7t-comprehensive-report.md`
 
 ---
 
@@ -184,25 +203,53 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Item | Value |
 |------|-------|
-| **Description** | Extensive per-subject fMRI for semantic decoding research |
-| **N** | 8 subjects × ~16h each |
-| **Paradigm** | Passive listening to podcast stories |
-| **Stimuli** | The Moth podcasts (27 stories, ~370 min) |
-| **Duration** | ~16h per subject |
+| **Description** | Extensive per-subject fMRI for semantic encoding/decoding research (Huth Lab) |
+| **N** | 9 subjects (3F, 6M), ages 21-34 |
+| **Paradigm** | Passive listening to podcast stories (The Moth Radio Hour) |
+| **Stimuli** | 84 unique stories (Standard: 27, Extended: +57 for 3 subjects) |
+| **Duration** | ~6h (standard) / ~9.5h (extended for UTS01-03) per subject |
+| **Sessions** | 5-16 sessions per subject |
 | **TR** | 2.0s |
-| **Scanner** | 3T Siemens Skyra |
+| **TE** | 30.8ms |
+| **Voxel Size** | 2.6mm isotropic |
+| **Multiband** | Factor 2 |
+| **Scanner** | 3T Siemens Skyra, 64-channel head coil |
 | **Domains** | Language |
-| **Functions** | Semantic decoding, Language reconstruction |
-| **Status** | 📦 Raw |
-| **Path** | `/storage/connectome/kimbo/ds003020/` |
+| **Functions** | Semantic encoding, Semantic decoding, Language reconstruction |
+| **Status** | ✅ Ready (custom preprocessing) |
+| **Path** | `/storage/connectome/kimbo/ds003020/derivative/` |
 
 **Key Papers**:
 - [LeBel et al. (2023) *Sci Data*](https://doi.org/10.1038/s41597-023-02437-z) — Dataset paper
 - [Tang et al. (2023) *Nat Neurosci*](https://doi.org/10.1038/s41593-023-01304-9) — GPT-based brain decoder (landmark)
 
-**Annotations**: Word/phoneme alignments (hand-corrected), cortical surfaces
+**Annotations**:
+- `TextGrids/*.TextGrid`: Word/phoneme alignments (hand-corrected via P2FA + Praat)
+- `respdict.json`: TR counts per story (84 stories)
+- `stimuli/*.wav`: Audio files (85 files)
+- `freesurfer_subjdir/`: Hand-corrected cortical surfaces (8/9 subjects)
+- `english1000sm.hf5`: Semantic feature space for encoding models
 
-**Unique**: Longest per-subject data, semantic reconstruction benchmark
+**Preprocessing** (Huth Lab Custom):
+- Motion correction: FSL FLIRT
+- Drift removal: Savitzky-Golay filter (120s window)
+- Edge trimming: 10 TRs at start/end
+- Normalization: Z-score per voxel
+- Output: HDF5 files per subject per story
+
+**Unique**:
+- **Longest per-subject data**: ~6-9.5h vs ~1h for other datasets
+- **Test story repetition**: "wheretheressmoke" repeated 5× per subject (noise ceiling)
+- **Semantic reconstruction benchmark**: GPT brain decoder (Tang et al. 2023)
+- **Localizers**: Visual category, Motor, Auditory localizers included
+
+**BEACON Tasks (제안)**: BM-SEMANTIC-ENCODE, BM-SEMANTIC-DECODE, BM-WORDRATE, BM-NOISE-CEILING
+
+**Comprehensive Report**: `/scratch/connectome/kimbo/beacon-notes/03-Literature/utaustin-nl-ds003020-comprehensive-report.md`
+
+**⚠️ Notes**:
+- N이 매우 작음 (9명) → Sex/Age prediction 부적합
+- Custom preprocessing → MNI 공간 호환성 확인 필요
 
 ---
 
@@ -624,11 +671,16 @@ singularity run fmriprep-23.2.1.sif \
 | Sherlock | `--ignore fieldmaps` | No PhaseEncodingDirection |
 | Mr. Bean | `--use-syn-sdc` | PhaseEncodingDirection available |
 | SONG | `--use-syn-sdc` | PhaseEncodingDirection available |
+| LPP Multi-talker 7T | N/A | Already preprocessed (fMRIPrep 20.2.0, 7T 최적화) |
+| UT Austin NL | N/A | Custom Huth Lab preprocessing (HDF5 format) |
 
 ---
 
 ## Changelog
 
+- **2026-01-06**: UT Austin NL (ds003020) Ready 상태 업데이트 - 종합 보고서 작성 완료 (9명, 84 stories, ~6-9.5h/subject)
+- **2026-01-06**: Forrest Gump 7T (ds000113) 상세 정보 업데이트 - 종합 보고서 작성 완료
+- **2026-01-06**: LPP Multi-talker 7T (ds005345) Ready 상태 업데이트 - fMRIPrep 20.2.0 전처리 완료
 - **2026-01-06**: 새 구조로 재작성 (다대다 Domain-Function 매핑), Language 도메인 상세 추가
 - **2026-01-05**: SONG HRF convolution 검증 완료
 - **2026-01-03**: Mr. Bean 12명 손상 확인

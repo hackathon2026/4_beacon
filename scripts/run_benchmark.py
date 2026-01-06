@@ -140,17 +140,20 @@ MODEL_CONFIGS = {
 # Data Loading
 # ============================================================
 
-def load_dataset(dataset_name: str = "lepetitprince"):
+def load_dataset(dataset_name: str = "lepetitprince", task: str = "sex"):
     """Load dataset with metadata.
 
     Args:
         dataset_name: Name of the dataset ('lepetitprince' or 'song')
+        task: Task type - affects which data to load
+              - 'story': Load all stories for classification
+              - 'sex'/'age': Load single story/run for efficiency
 
     Returns:
         X_raw: List of fMRI data (T, voxels) per subject
         y_sex: Array of sex labels (0=M, 1=F)
         y_age: Array of ages
-        y_context: Dict of context labels per run (for SONG)
+        y_story: Array of story labels (for story task)
         subject_ids: List of subject IDs
         affine: Affine matrix
     """
@@ -171,8 +174,13 @@ def load_dataset(dataset_name: str = "lepetitprince"):
     elif dataset_name == "narratives":
         from beacon.datasets import NarrativesDataset
         print(f"Loading Narratives dataset from {data_dir}...")
-        # Use pieman story for initial testing (most subjects)
-        ds = NarrativesDataset(data_dir=data_dir, stories=['pieman'])
+        if task == "story":
+            # For story classification, load all 19 stories
+            print("  Loading ALL stories for story classification (19 classes, ~809 scans)...")
+            ds = NarrativesDataset(data_dir=data_dir, stories='all')
+        else:
+            # For sex/age, use pieman only (most subjects, faster)
+            ds = NarrativesDataset(data_dir=data_dir, stories=['pieman'])
     elif dataset_name == "mrbean":
         from beacon.datasets import MrBeanDataset
         print(f"Loading MrBean dataset from {data_dir}...")
@@ -207,36 +215,52 @@ def load_dataset(dataset_name: str = "lepetitprince"):
     X_raw = []
     y_sex = []
     y_age = []
+    y_story = []  # For story classification
     subject_ids = []
 
     # For datasets without demographics, load all subjects
     require_demographics = dataset_name in ["lepetitprince", "song", "narratives"]
+    # For story task, we don't require demographics - classify by story content
+    if task == "story":
+        require_demographics = False
 
     for i in range(len(ds)):
         fmri, meta = ds[i]
         subj_id = meta['subject_id']
         sex = meta.get('sex')
         age = meta.get('age')
+        story = meta.get('story')  # For Narratives
 
         # Skip if demographics required but missing
         if require_demographics and sex is None:
             continue
 
-        print(f"  [{i+1}/{len(ds)}] {subj_id}: sex={sex}, age={age}")
+        print(f"  [{i+1}/{len(ds)}] {subj_id}: sex={sex}, age={age}" +
+              (f", story={story}" if story else ""))
 
         X_raw.append(fmri)
         y_sex.append(1 if sex == 'F' else (0 if sex == 'M' else -1))
         y_age.append(float(age) if age is not None else np.nan)
+        y_story.append(story if story else 'unknown')
         subject_ids.append(subj_id)
 
     y_sex = np.array(y_sex)
     y_age = np.array(y_age)
 
+    # Convert story labels to numeric
+    if dataset_name == "narratives" and task == "story":
+        unique_stories = sorted(set(y_story))
+        story_to_idx = {s: i for i, s in enumerate(unique_stories)}
+        y_story = np.array([story_to_idx[s] for s in y_story])
+        print(f"\nStory classes: {len(unique_stories)} ({unique_stories[:5]}...)")
+    else:
+        y_story = np.array([0] * len(y_sex))  # Placeholder
+
     print(f"\nLoaded {len(X_raw)} subjects/scans")
     if require_demographics:
         print(f"Sex distribution: M={np.sum(y_sex==0)}, F={np.sum(y_sex==1)}")
 
-    return X_raw, y_sex, y_age, subject_ids, affine, data_dir
+    return X_raw, y_sex, y_age, y_story, subject_ids, affine, data_dir
 
 
 # ============================================================
@@ -359,7 +383,7 @@ def run_evaluation(
         mean_absolute_error, mean_squared_error, r2_score
     )
 
-    is_classification = (task_type in ["sex", "context"])
+    is_classification = (task_type in ["sex", "context", "story"])
     n_samples = len(X_raw)
     indices = np.arange(n_samples)
 
@@ -651,8 +675,10 @@ def main():
     print(f"Experiment ID: {args.experiment_id}")
     print(f"Eval config: {EVAL_CONFIG}")
 
-    # Load data
-    X_raw, y_sex, y_age, subject_ids, affine, data_dir = load_dataset(args.dataset)
+    # Load data (pass task to handle story classification properly)
+    X_raw, y_sex, y_age, y_story, subject_ids, affine, data_dir = load_dataset(
+        args.dataset, task=args.task
+    )
 
     # Select target
     if args.task == "sex":
@@ -671,15 +697,10 @@ def main():
         print("Using sex labels as placeholder")
         y = y_sex  # Placeholder until context task is fully implemented
     elif args.task == "story":
-        # Story classification for Narratives dataset
-        from beacon.datasets import NarrativesDataset
-        ds = NarrativesDataset(
-            data_dir=data_dir,
-            stories=['pieman']  # Use pieman for testing
-        )
-        ann = ds.load_annotation('story')
-        y = ann['data']
-        print(f"\nStory classification: {ann['n_classes']} classes")
+        # Story classification - labels already loaded in load_dataset
+        y = y_story
+        n_classes = len(np.unique(y))
+        print(f"\nStory classification: {n_classes} classes, {len(y)} scans")
     elif args.task in ["content", "ordering"]:
         # MrBean behavioral tasks
         from beacon.datasets import MrBeanDataset

@@ -14,12 +14,17 @@ Protocol:
 5. Save results with sparse-aware metrics
 
 Usage:
+    # LePetitPrince (default)
     python scripts/run_benchmark_timeseries.py --model pca_ridge --target f0
-    python scripts/run_benchmark_timeseries.py --model pca_ridge --target intensity
-    python scripts/run_benchmark_timeseries.py --model pca_ridge --target logfreq
+    python scripts/run_benchmark_timeseries.py --model pca_ridge --target intensity --section 2
 
-Models: pca_ridge (foundation models in Phase 3)
-Targets: f0, intensity, logfreq, top_down, bottom_up, left_corner
+    # Narratives
+    python scripts/run_benchmark_timeseries.py --dataset narratives --model pca_ridge --target f0 --story pieman
+    python scripts/run_benchmark_timeseries.py --dataset narratives --model pca_ridge --target intensity --story tunnel
+
+Models: pca_ridge (foundation models use run_benchmark_timeseries_fm.py)
+Datasets: lepetitprince (default), narratives
+Targets: f0, intensity, logfreq (LPP only), top_down, bottom_up, left_corner (LPP only)
 """
 
 import argparse
@@ -40,7 +45,20 @@ from beacon.evaluation.metrics import timeseries_metrics, subject_averaged_corre
 # Configuration
 # ============================================================
 
-DATA_DIR = "/storage/connectome/kimbo/ds003643"
+# Dataset configurations
+DATASET_CONFIGS = {
+    "lepetitprince": {
+        "data_dir": "/storage/connectome/kimbo/ds003643",
+        "id": "LePetitPrince",
+        "targets": ["f0", "intensity", "logfreq", "top_down", "bottom_up", "left_corner", "glove", "bert"],
+    },
+    "narratives": {
+        "data_dir": "/storage/connectome/kimbo/ds002345",
+        "id": "Narratives",
+        "targets": ["f0", "intensity"],  # Only prosody available
+    },
+}
+
 RESULTS_DIR = Path("/scratch/connectome/kimbo/beacon-benchmark/results")
 
 # Standard evaluation settings
@@ -81,8 +99,8 @@ TARGET_INFO = {
 # Data Loading with TimeseriesTask
 # ============================================================
 
-def load_timeseries_data(target: str, section: int = 1):
-    """Load fMRI and aligned timeseries targets.
+def load_timeseries_data_lepetitprince(target: str, section: int = 1):
+    """Load LePetitPrince fMRI and aligned timeseries targets.
 
     Args:
         target: Target signal (f0, intensity, logfreq, etc.)
@@ -92,17 +110,19 @@ def load_timeseries_data(target: str, section: int = 1):
         X_list: List of feature arrays (one per subject)
         y_list: List of target arrays (one per subject)
         subject_ids: List of subject IDs
-        n_trs: Number of TRs per subject
     """
     from beacon.datasets import LePetitPrinceDataset
     from beacon.tasks import TimeseriesTask
 
-    print(f"Loading LePetitPrince dataset from {DATA_DIR}...")
+    config = DATASET_CONFIGS["lepetitprince"]
+    data_dir = config["data_dir"]
+
+    print(f"Loading LePetitPrince dataset from {data_dir}...")
     print(f"Target: {target}, Section: {section}")
 
     # Load dataset for specific run/section
     ds = LePetitPrinceDataset(
-        data_dir=DATA_DIR,
+        data_dir=data_dir,
         language='EN',
         run=section,  # Use section number to select run
     )
@@ -169,6 +189,125 @@ def load_timeseries_data(target: str, section: int = 1):
         print(f"Features per TR: {X_list[0].shape[1]}")
 
     return X_list, y_list, subject_ids
+
+
+def load_timeseries_data_narratives(target: str, story: str = "pieman"):
+    """Load Narratives fMRI and aligned timeseries targets.
+
+    Args:
+        target: Target signal (f0, intensity)
+        story: Which story to use (e.g., 'pieman', 'tunnel')
+
+    Returns:
+        X_list: List of feature arrays (one per scan)
+        y_list: List of target arrays (one per scan)
+        subject_ids: List of subject/scan IDs
+    """
+    from beacon.datasets import NarrativesDataset
+
+    config = DATASET_CONFIGS["narratives"]
+    data_dir = config["data_dir"]
+
+    print(f"Loading Narratives dataset from {data_dir}...")
+    print(f"Target: {target}, Story: {story}")
+
+    # Validate target
+    if target not in config["targets"]:
+        raise ValueError(f"Target '{target}' not available for Narratives. "
+                        f"Available: {config['targets']}")
+
+    # Load dataset for specific story
+    ds = NarrativesDataset(
+        data_dir=data_dir,
+        stories=story,
+    )
+    print(f"Total scans: {len(ds)}")
+
+    # Load prosody aligned to TRs (using dataset's built-in method)
+    prosody_data = ds.load_prosody(target=target)
+    story_prosody = prosody_data['data']
+
+    if story not in story_prosody:
+        raise ValueError(f"No prosody data for story '{story}'")
+
+    aligned_prosody = story_prosody[story]
+    print(f"Prosody aligned to TRs: shape={aligned_prosody.shape}")
+
+    # Collect data per scan (subject × story)
+    X_list = []
+    y_list = []
+    subject_ids = []
+    skipped = 0
+
+    for i in range(len(ds)):
+        fmri, meta = ds[i]
+        subj_id = meta['subject_id']
+        scan_story = meta.get('story', story)
+
+        # Verify story matches
+        if scan_story != story:
+            skipped += 1
+            continue
+
+        n_trs_fmri = fmri.shape[0]
+        n_trs_prosody = aligned_prosody.shape[0]
+
+        # Ensure alignment (truncate to shorter length)
+        n_trs = min(n_trs_fmri, n_trs_prosody)
+
+        if n_trs < 10:  # Skip very short scans
+            print(f"  [{i+1}/{len(ds)}] {subj_id}: SKIPPED (too short: {n_trs} TRs)")
+            skipped += 1
+            continue
+
+        # Truncate to match lengths
+        fmri_truncated = fmri[:n_trs]
+        prosody_truncated = aligned_prosody[:n_trs]
+
+        # Flatten fMRI per TR (temporal_mean already gives per-TR, need to flatten spatial)
+        # fMRI shape is (T, X, Y, Z) -> flatten to (T, X*Y*Z)
+        if fmri_truncated.ndim == 4:
+            features = fmri_truncated.reshape(n_trs, -1)
+        else:
+            features = fmri_truncated  # Already flattened
+
+        print(f"  [{i+1}/{len(ds)}] {subj_id}: fMRI={features.shape}, target={prosody_truncated.shape}")
+
+        X_list.append(features)
+        y_list.append(prosody_truncated)
+        subject_ids.append(subj_id)
+
+    print(f"\nLoaded {len(X_list)} scans with valid alignments")
+    if skipped > 0:
+        print(f"Skipped {skipped} scans (wrong story or too short)")
+    if len(X_list) > 0:
+        print(f"TRs per scan: ~{X_list[0].shape[0]}")
+        print(f"Features per TR: {X_list[0].shape[1]}")
+
+    return X_list, y_list, subject_ids
+
+
+def load_timeseries_data(dataset_name: str, target: str, **kwargs):
+    """Load fMRI and aligned timeseries targets (dispatcher).
+
+    Args:
+        dataset_name: 'lepetitprince' or 'narratives'
+        target: Target signal (f0, intensity, etc.)
+        **kwargs: Dataset-specific arguments (section, story)
+
+    Returns:
+        X_list: List of feature arrays
+        y_list: List of target arrays
+        subject_ids: List of subject IDs
+    """
+    if dataset_name == "lepetitprince":
+        section = kwargs.get("section", 1)
+        return load_timeseries_data_lepetitprince(target, section)
+    elif dataset_name == "narratives":
+        story = kwargs.get("story", "pieman")
+        return load_timeseries_data_narratives(target, story)
+    else:
+        raise ValueError(f"Unknown dataset: {dataset_name}")
 
 
 # ============================================================
@@ -412,6 +551,9 @@ def run_timeseries_evaluation(
 
 def main():
     parser = argparse.ArgumentParser(description="BEACON Timeseries Benchmark")
+    parser.add_argument("--dataset", default="lepetitprince",
+                        choices=list(DATASET_CONFIGS.keys()),
+                        help="Dataset to use (default: lepetitprince)")
     parser.add_argument("--model", required=True,
                         choices=["pca_ridge"],
                         help="Model to evaluate")
@@ -419,7 +561,9 @@ def main():
                         choices=list(TARGET_INFO.keys()),
                         help="Target signal to predict")
     parser.add_argument("--section", type=int, default=1,
-                        help="Section/run to use (1-9, default: 1)")
+                        help="Section/run for LePetitPrince (1-9, default: 1)")
+    parser.add_argument("--story", default="pieman",
+                        help="Story for Narratives (default: pieman)")
     parser.add_argument("--hrf-method", default="convolve",
                         choices=["convolve", "shift"],
                         help="HRF correction method (default: convolve)")
@@ -427,29 +571,52 @@ def main():
                         help="Experiment ID (default: auto-generated)")
     args = parser.parse_args()
 
+    # Validate target is available for dataset
+    available_targets = DATASET_CONFIGS[args.dataset]["targets"]
+    if args.target not in available_targets:
+        print(f"ERROR: Target '{args.target}' not available for dataset '{args.dataset}'")
+        print(f"Available targets: {available_targets}")
+        sys.exit(1)
+
     # Generate experiment ID
     if args.experiment_id is None:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         hrf_tag = "conv" if args.hrf_method == "convolve" else "shift"
-        args.experiment_id = f"{args.model}_{args.target}_{hrf_tag}_sec{args.section}_{timestamp}"
+        if args.dataset == "lepetitprince":
+            args.experiment_id = f"{args.model}_{args.target}_{hrf_tag}_sec{args.section}_{timestamp}"
+        else:  # narratives
+            args.experiment_id = f"{args.model}_{args.target}_{hrf_tag}_{args.story}_{timestamp}"
 
     # Update task config with command line argument
     TASK_CONFIG["hrf_method"] = args.hrf_method
 
+    # Build dataset identifier
+    config = DATASET_CONFIGS[args.dataset]
+    if args.dataset == "lepetitprince":
+        dataset_id = f"{config['id']}-EN-Sec{args.section}"
+    else:  # narratives
+        dataset_id = f"{config['id']}-{args.story}"
+
     print("=" * 60)
     print("BEACON Timeseries Benchmark")
     print("=" * 60)
+    print(f"Dataset: {args.dataset}")
     print(f"Model: {args.model}")
     print(f"Target: {args.target} ({TARGET_INFO[args.target]['name']})")
-    print(f"Section: {args.section}")
+    if args.dataset == "lepetitprince":
+        print(f"Section: {args.section}")
+    else:
+        print(f"Story: {args.story}")
     print(f"Experiment ID: {args.experiment_id}")
     print(f"Eval config: {EVAL_CONFIG}")
     print(f"Task config: {TASK_CONFIG}")
 
     # Load data
     X_list, y_list, subject_ids = load_timeseries_data(
+        dataset_name=args.dataset,
         target=args.target,
         section=args.section,
+        story=args.story,
     )
 
     if len(X_list) == 0:
@@ -475,7 +642,7 @@ def main():
         benchmark_id=f"BM-TIMESERIES-{args.target.upper()}",
         model_id=args.model,
         metrics=results["test_metrics"],
-        dataset_id=f"LePetitPrince-EN-Sec{args.section}",
+        dataset_id=dataset_id,
         cv_results={
             "n_folds": EVAL_CONFIG["n_folds"],
             "mean": results["cv_metrics"],

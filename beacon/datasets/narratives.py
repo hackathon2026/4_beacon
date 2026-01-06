@@ -378,9 +378,78 @@ class NarrativesDataset(BaseDataset):
                 'type': 'regression',
             }
 
+        elif target in ['f0', 'intensity', 'prosody']:
+            # Prosody timeseries (Level 4)
+            # Returns dict mapping story -> aligned prosody array
+            return self.load_prosody(target, **kwargs)
+
         else:
-            available = {'story', 'sex', 'age'}
+            available = {'story', 'sex', 'age', 'f0', 'intensity', 'prosody'}
             raise ValueError(f"Unknown target '{target}'. Available: {available}")
+
+    def load_prosody(
+        self,
+        target: str = 'f0',
+        tr: Optional[float] = None,
+        downsample_method: str = 'mean'
+    ) -> Dict[str, Any]:
+        """Load prosody annotations aligned to TR.
+
+        Args:
+            target: 'f0', 'intensity', or 'prosody' (both)
+            tr: TR in seconds (default: use story-specific TR)
+            downsample_method: 'mean', 'max', or 'median'
+
+        Returns:
+            Dictionary with prosody data per story
+        """
+        annotation_dir = self.data_dir / 'annotation'
+
+        prosody_data = {}
+        for story in self.stories:
+            prosody_file = annotation_dir / f'{story}_prosody.csv'
+            if not prosody_file.exists():
+                continue
+
+            df = pd.read_csv(prosody_file)
+
+            # Get TR for this story
+            story_tr = tr if tr else self.STORY_TR.get(story, 1.5)
+
+            # Downsample from 10ms to TR resolution
+            samples_per_tr = int(story_tr / 0.01)  # 10ms resolution
+            n_trs = len(df) // samples_per_tr
+
+            if target == 'f0':
+                values = df['f0'].values
+            elif target == 'intensity':
+                values = df['intensity'].values
+            else:  # prosody (both)
+                values = df[['f0', 'intensity']].values
+
+            # Reshape and aggregate
+            if values.ndim == 1:
+                values = values[:n_trs * samples_per_tr].reshape(n_trs, samples_per_tr)
+            else:
+                values = values[:n_trs * samples_per_tr].reshape(n_trs, samples_per_tr, -1)
+
+            if downsample_method == 'mean':
+                aligned = np.mean(values, axis=1)
+            elif downsample_method == 'max':
+                aligned = np.max(values, axis=1)
+            elif downsample_method == 'median':
+                aligned = np.median(values, axis=1)
+            else:
+                raise ValueError(f"Unknown downsample_method: {downsample_method}")
+
+            prosody_data[story] = aligned
+
+        return {
+            'data': prosody_data,
+            'type': 'timeseries',
+            'target': target,
+            'downsample_method': downsample_method,
+        }
 
     def get_story_labels(self) -> Dict[str, int]:
         """Get story classification label mapping."""

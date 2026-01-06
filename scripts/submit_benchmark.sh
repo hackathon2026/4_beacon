@@ -108,10 +108,11 @@ case $MODEL in
         GPU=true
         NODE="node1"  # GPU required
         ;;
-    brain_jepa)
+    brain_jepa|brainjepa)
         PYTHON="/scratch/connectome/kimbo/conda_envs/brainjepa/bin/python"
         GPU=true
         NODE="node1"  # GPU required
+        MODEL="brainjepa"  # Normalize model name for run_benchmark.py
         ;;
     *)
         echo "Warning: Unknown model '$MODEL', using default python"
@@ -158,8 +159,25 @@ for TASK in $TASKS; do
     LOG_FILE="$LOG_DIR/${JOB_NAME}_%j.out"
     ERR_FILE="$LOG_DIR/${JOB_NAME}_%j.err"
 
-    # Build the command (-u for unbuffered output)
-    CMD="$PYTHON -u $PROJECT_DIR/scripts/run_benchmark.py --model $MODEL --dataset $DATASET --task $TASK"
+    # Determine which script to use based on task type
+    if [[ "$TASK" == "f0" || "$TASK" == "intensity" ]]; then
+        # Timeseries task - use appropriate script
+        if [[ "$MODEL" == "pca_ridge" ]]; then
+            SCRIPT="run_benchmark_timeseries.py"
+        else
+            # Foundation models use FM script
+            SCRIPT="run_benchmark_timeseries_fm.py"
+        fi
+        # Build timeseries command with dataset-specific args
+        if [[ "$DATASET" == "narratives" ]]; then
+            CMD="$PYTHON -u $PROJECT_DIR/scripts/$SCRIPT --dataset $DATASET --model $MODEL --target $TASK --story pieman --hrf-method shift"
+        else
+            CMD="$PYTHON -u $PROJECT_DIR/scripts/$SCRIPT --dataset $DATASET --model $MODEL --target $TASK --hrf-method shift"
+        fi
+    else
+        # Scalar task - use standard benchmark script
+        CMD="$PYTHON -u $PROJECT_DIR/scripts/run_benchmark.py --model $MODEL --dataset $DATASET --task $TASK"
+    fi
 
     SBATCH_CMD="sbatch --job-name=$JOB_NAME --output=$LOG_FILE --error=$ERR_FILE $SLURM_OPTS --wrap=\"$CMD\""
 

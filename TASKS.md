@@ -2,7 +2,7 @@
 
 BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 
-> **Last Updated**: 2026-01-05
+> **Last Updated**: 2026-01-06
 
 ---
 
@@ -194,6 +194,99 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 #### References
 - Caucheteux & King (2022) Communications Biology - Language models and brain
 - Schrimpf et al. (2021) PNAS - Neural language models predict brain activity
+
+---
+
+### BM-SEMANTIC-ENCODE: Voxelwise Semantic Encoding
+
+#### What
+- **Input**: Word embeddings (BERT/GloVe) timeseries
+- **Output**: Predicted fMRI timeseries (voxelwise)
+- **Direction**: Language model → Brain
+
+#### Why
+- **뇌과학적 의미**: 언어 모델의 의미 표상이 뇌 활동을 얼마나 잘 예측하는가?
+- **Encoding Model 패러다임**: Stimulus → Brain response 매핑
+- **핵심 질문**: 어떤 언어 모델이 뇌와 가장 잘 정렬되는가?
+- **관련 영역**: STG (청각), Angular gyrus (의미), IFG (통합)
+
+#### How
+- **Metric**: Voxelwise correlation, Noise-corrected R²
+- **Model**: Ridge regression (word embeddings → fMRI)
+- **Noise ceiling**: Test story 반복 측정으로 계산
+- **Expected r**: 0.1-0.4 (언어 영역), 0.05-0.2 (전체 cortex)
+
+#### Datasets
+- **UT Austin NL (ds003020)** ⭐ — 최적 (9 subjects × 84 stories, noise ceiling 가능)
+- Le Petit Prince
+- Narratives
+
+#### Special Notes
+- UT Austin NL이 이 task에 최적화된 데이터셋
+- "wheretheressmoke" 반복으로 noise ceiling 계산 가능
+- english1000sm.hf5에 사전 계산된 semantic feature space 포함
+
+#### References
+- LeBel et al. (2023) Scientific Data - UT Austin NL dataset
+- Huth et al. (2016) Nature - Semantic maps in human cortex
+
+---
+
+### BM-SEMANTIC-DECODE: Brain-to-Text Semantic Decoding
+
+#### What
+- **Input**: fMRI timeseries
+- **Output**: Predicted word embeddings
+- **Direction**: Brain → Language model
+
+#### Why
+- **뇌과학적 의미**: 뇌 활동에서 언어적 의미를 복원할 수 있는가?
+- **BCI 응용**: 의사소통 장애 환자를 위한 brain-to-text interface
+- **핵심 발견**: GPT-4 수준 모델로 연속 언어 재구성 가능 (Tang et al. 2023)
+
+#### How
+- **Metric**: 2-Alternative Forced Choice (2AFC) accuracy, Cosine similarity
+- **Model**: Ridge regression (fMRI → word embeddings) + GPT decoder
+- **Expected 2AFC**: 70-80% (chance: 50%)
+
+#### Datasets
+- **UT Austin NL (ds003020)** ⭐ — 유일하게 검증된 데이터셋
+- (다른 데이터셋: 피험자당 데이터 부족으로 어려움)
+
+#### Special Notes
+- ⚠️ **Very Hard Task**: 피험자당 ~6h+ 데이터 필요
+- Tang et al. (2023)의 GPT decoder 재현용
+- 개인화 모델 필수 (cross-subject 일반화 어려움)
+
+#### References
+- Tang et al. (2023) Nature Neuroscience - Semantic reconstruction from brain recordings (landmark)
+- LeBel et al. (2023) Scientific Data - Dataset paper
+
+---
+
+### BM-WORDRATE: Word Rate Tracking
+
+#### What
+- **Input**: fMRI timeseries
+- **Output**: Words per TR (from TextGrid alignment)
+
+#### Why
+- **뇌과학적 의미**: 청각 피질이 발화 속도를 실시간 추적하는지
+- **관련 영역**: Superior temporal gyrus (STG), auditory cortex
+- **저수준 통제 변수**: Semantic 분석의 기저 효과 제거용
+
+#### How
+- **Metric**: Pearson Correlation
+- **HRF Correction**: Convolution (5s delay)
+- **Expected r**: 0.2-0.4
+
+#### Datasets
+- UT Austin NL (ds003020)
+- Le Petit Prince
+- Narratives
+
+#### References
+- Brennan & Hale (2019) Cognition - Hierarchical structure in speech
 
 ---
 
@@ -517,10 +610,10 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 
 | Difficulty | Tasks |
 |------------|-------|
-| **Easy** | BM-SEX, BM-CONTEXT-3, BM-SITCOM-EP |
-| **Medium** | BM-AGE, BM-CONTEXT-7, BM-WM, BM-AROUSAL, BM-EVENT-BOUNDARY |
+| **Easy** | BM-SEX, BM-CONTEXT-3, BM-SITCOM-EP, BM-WORDRATE |
+| **Medium** | BM-AGE, BM-CONTEXT-7, BM-WM, BM-AROUSAL, BM-EVENT-BOUNDARY, BM-SEMANTIC-ENCODE |
 | **Hard** | BM-PROSODY, BM-ENGAGE-TS, BM-RTV, BM-STATE-TS, BM-VALENCE |
-| **Very Hard** | BM-SEMANTIC-BERT, BM-SYNTAX, BM-SCENE, BM-RECALL |
+| **Very Hard** | BM-SEMANTIC-BERT, BM-SYNTAX, BM-SCENE, BM-RECALL, BM-SEMANTIC-DECODE |
 
 ### By Output Type
 
@@ -528,17 +621,20 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 |------|-------|
 | **Scalar Classification** | SEX, CONTEXT-7, CONTEXT-3, SITCOM-EP, SCENE |
 | **Scalar Regression** | AGE, WM, ENGAGE-TRAIT, RECALL |
-| **Timeseries Regression** | PROSODY, LOGFREQ, SYNTAX, ENGAGE-TS, RTV, AROUSAL, VALENCE |
+| **Timeseries Regression** | PROSODY, LOGFREQ, SYNTAX, ENGAGE-TS, RTV, AROUSAL, VALENCE, WORDRATE |
 | **Timeseries Classification** | STATE-TS |
 | **Event Detection** | EVENT-BOUNDARY |
 | **Multivariate Timeseries** | SEMANTIC-BERT, SEMANTIC-GLOVE, STATE-PROB |
+| **Encoding (Stim → Brain)** | SEMANTIC-ENCODE |
+| **Decoding (Brain → Stim)** | SEMANTIC-DECODE |
 
 ### By Dataset
 
 | Dataset | Tasks |
 |---------|-------|
-| **Le Petit Prince** | SEX, AGE, PROSODY, LOGFREQ, SYNTAX, SEMANTIC |
-| **Narratives** | SEX, AGE, STORY, COMPREHENSION, PROSODY, SEMANTIC |
+| **Le Petit Prince** | SEX, AGE, PROSODY, LOGFREQ, SYNTAX, SEMANTIC-BERT, SEMANTIC-ENCODE, WORDRATE |
+| **Narratives** | SEX, AGE, STORY, COMPREHENSION, PROSODY, SEMANTIC-BERT, SEMANTIC-ENCODE, WORDRATE |
 | **Sherlock** | AROUSAL, VALENCE, EVENT-BOUNDARY, SCENE, RECALL |
 | **SONG** | SEX, AGE, ENGAGE-TS, ENGAGE-TRAIT, RTV, WM, STATE-TS, CONTEXT |
 | **Mr. Bean** | EVENT-BOUNDARY, CONTENT, ORDERING |
+| **UT Austin NL** | SEMANTIC-ENCODE ⭐, SEMANTIC-DECODE ⭐, WORDRATE |
