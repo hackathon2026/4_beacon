@@ -46,6 +46,21 @@ DATASET_CONFIGS = {
         "id": "SONG",
         "tasks": ["sex", "age", "context"],
     },
+    "narratives": {
+        "data_dir": "/storage/connectome/kimbo/ds002345",
+        "id": "Narratives",
+        "tasks": ["sex", "age", "story"],
+    },
+    "mrbean": {
+        "data_dir": "/storage/connectome/kimbo/Mr_Bean",
+        "id": "MrBean",
+        "tasks": ["content", "ordering"],  # No sex/age data available
+    },
+    "sherlock": {
+        "data_dir": "/storage/connectome/kimbo/Sherlock",
+        "id": "Sherlock",
+        "tasks": ["arousal"],  # No demographics, arousal annotation
+    },
 }
 
 # Default dataset (for backwards compatibility)
@@ -153,19 +168,35 @@ def load_dataset(dataset_name: str = "lepetitprince"):
         print(f"Loading SONG dataset from {data_dir}...")
         # Use single run for faster loading (sitcomep1 is representative)
         ds = SONGDataset(data_dir=data_dir, runs='sitcomep1')
+    elif dataset_name == "narratives":
+        from beacon.datasets import NarrativesDataset
+        print(f"Loading Narratives dataset from {data_dir}...")
+        # Use pieman story for initial testing (most subjects)
+        ds = NarrativesDataset(data_dir=data_dir, stories=['pieman'])
+    elif dataset_name == "mrbean":
+        from beacon.datasets import MrBeanDataset
+        print(f"Loading MrBean dataset from {data_dir}...")
+        ds = MrBeanDataset(data_dir=data_dir)
+    elif dataset_name == "sherlock":
+        from beacon.datasets import SherlockDataset
+        print(f"Loading Sherlock dataset from {data_dir}...")
+        ds = SherlockDataset(data_dir=data_dir)
     else:
         raise ValueError(f"Unknown dataset: {dataset_name}")
 
-    print(f"Total subjects: {len(ds)}")
+    print(f"Total subjects/scans: {len(ds)}")
 
     # Get affine from first subject
     fmri0, meta0 = ds[0]
     subj_id0 = meta0['subject_id']
 
-    if dataset_name == "lepetitprince":
-        func_dir = Path(data_dir) / 'derivatives' / subj_id0 / 'func'
-    else:  # song (has session structure: ses-01, ses-02)
+    # Find func directory based on dataset structure
+    if dataset_name == "song":
+        # SONG has session structure: ses-01, ses-02
         func_dir = Path(data_dir) / 'derivatives' / subj_id0 / 'ses-01' / 'func'
+    else:
+        # Others: derivatives/sub-XX/func
+        func_dir = Path(data_dir) / 'derivatives' / subj_id0 / 'func'
 
     nii_files = list(func_dir.glob('*_bold.nii.gz'))
     if not nii_files:
@@ -178,27 +209,32 @@ def load_dataset(dataset_name: str = "lepetitprince"):
     y_age = []
     subject_ids = []
 
+    # For datasets without demographics, load all subjects
+    require_demographics = dataset_name in ["lepetitprince", "song", "narratives"]
+
     for i in range(len(ds)):
         fmri, meta = ds[i]
         subj_id = meta['subject_id']
         sex = meta.get('sex')
         age = meta.get('age')
 
-        if sex is None:
+        # Skip if demographics required but missing
+        if require_demographics and sex is None:
             continue
 
         print(f"  [{i+1}/{len(ds)}] {subj_id}: sex={sex}, age={age}")
 
         X_raw.append(fmri)
-        y_sex.append(1 if sex == 'F' else 0)
+        y_sex.append(1 if sex == 'F' else (0 if sex == 'M' else -1))
         y_age.append(float(age) if age is not None else np.nan)
         subject_ids.append(subj_id)
 
     y_sex = np.array(y_sex)
     y_age = np.array(y_age)
 
-    print(f"\nLoaded {len(X_raw)} subjects")
-    print(f"Sex distribution: M={np.sum(y_sex==0)}, F={np.sum(y_sex==1)}")
+    print(f"\nLoaded {len(X_raw)} subjects/scans")
+    if require_demographics:
+        print(f"Sex distribution: M={np.sum(y_sex==0)}, F={np.sum(y_sex==1)}")
 
     return X_raw, y_sex, y_age, subject_ids, affine, data_dir
 
@@ -216,8 +252,15 @@ def create_model(model_name: str, task_type: str, config: Dict, data_dir: str = 
         cache_dir = CACHE_DIR
 
     # Determine task configuration
-    is_classification = task_type in ["sex", "context"]
-    num_classes = 2 if task_type == "sex" else (7 if task_type == "context" else 1)
+    is_classification = task_type in ["sex", "context", "story"]
+    if task_type == "sex":
+        num_classes = 2
+    elif task_type == "context":
+        num_classes = 7
+    elif task_type == "story":
+        num_classes = 19  # Narratives stories
+    else:
+        num_classes = 1  # regression (age, content, ordering)
 
     if model_name == "neuromamba":
         from beacon.models.foundation.neuromamba import NeuroMambaModel
@@ -535,8 +578,8 @@ def main():
                         choices=list(DATASET_CONFIGS.keys()),
                         help="Dataset to use (default: lepetitprince)")
     parser.add_argument("--task", required=True,
-                        choices=["sex", "age", "context"],
-                        help="Task: sex (classification), age (regression), or context (7-way classification)")
+                        choices=["sex", "age", "context", "story", "content", "ordering"],
+                        help="Task: sex, age, context (SONG), story (Narratives), content/ordering (MrBean)")
     parser.add_argument("--experiment-id", default=None,
                         help="Experiment ID (default: auto-generated)")
     # Pretrained options
@@ -627,6 +670,29 @@ def main():
         print("\nContext task requires multi-run data loading (TODO)")
         print("Using sex labels as placeholder")
         y = y_sex  # Placeholder until context task is fully implemented
+    elif args.task == "story":
+        # Story classification for Narratives dataset
+        from beacon.datasets import NarrativesDataset
+        ds = NarrativesDataset(
+            data_dir=data_dir,
+            stories=['pieman']  # Use pieman for testing
+        )
+        ann = ds.load_annotation('story')
+        y = ann['data']
+        print(f"\nStory classification: {ann['n_classes']} classes")
+    elif args.task in ["content", "ordering"]:
+        # MrBean behavioral tasks
+        from beacon.datasets import MrBeanDataset
+        ds = MrBeanDataset(data_dir=data_dir)
+        ann = ds.load_annotation(args.task)
+        # Note: Need to map indices - behavioral scores are for all 65 subjects
+        mapping = ds.get_subject_index_mapping()
+        y = np.array([ann['data'][mapping[sid]] for sid in subject_ids if sid in mapping])
+        # Filter X_raw to match
+        valid_indices = [i for i, sid in enumerate(subject_ids) if sid in mapping]
+        X_raw = [X_raw[i] for i in valid_indices]
+        subject_ids = [subject_ids[i] for i in valid_indices]
+        print(f"\n{args.task.capitalize()} regression: {len(y)} subjects")
 
     # Get model config and apply pretrained settings
     config = MODEL_CONFIGS.get(args.model, {}).copy()
