@@ -258,9 +258,10 @@ tail -f /scratch/connectome/kimbo/beacon-benchmark/logs/slurm_*.out
 
 | Dataset | Tasks | Job ID | Node | Status | CV Time | Memory | Notes |
 |---------|-------|--------|------|--------|---------|--------|-------|
-| lepetitprince | sex, age | 70944 | node2 | ⏳ | | | node2 busy (fmriprep) |
-| song | sex, age, context | 70945 | node4 | 🏃 | | | 데이터 로딩 중 |
-| mrbean | content, ordering | 70946 | node2 | ⏳ | | | node2 busy (fmriprep) |
+| lepetitprince | sex, age | 70944 | node2 | ✅ | ~20min | | sex ba=0.58, age mae=2.7 |
+| song | sex, age, context | 70959 | node4 | 🏃 | | | 2h limit |
+| mrbean | content, ordering | 70967 | node4 | 🏃 | | | 재제출 6h limit |
+| narratives | sex, age | 70964 | node2 | 🏃 | | | 6h limit |
 
 ### Foundation Models (Day 2-3) - node1 GPU
 
@@ -269,7 +270,7 @@ tail -f /scratch/connectome/kimbo/beacon-benchmark/logs/slurm_*.out
 | Dataset | Task | Job ID | Status | 1-Epoch | Est.Full | GPU | Notes |
 |---------|------|--------|--------|---------|----------|-----|-------|
 | lepetitprince | sex | 70953 | ✅ | 11.5s | ~10min | 10.2GB | ba=0.50, swiftio env |
-| lepetitprince | age | | ⏳ | | | | |
+| lepetitprince | age | 70957 | ✅ | 11.0s | ~9min | 10.2GB | mae=3.64, r2=-0.90 |
 | lepetitprince | f0 | | ⏳ | | | | |
 | song | sex | | ⏳ | | | | |
 | song | age | | ⏳ | | | | |
@@ -283,7 +284,7 @@ tail -f /scratch/connectome/kimbo/beacon-benchmark/logs/slurm_*.out
 | Dataset | Task | Job ID | Status | 1-Epoch | Est.Full | GPU | Notes |
 |---------|------|--------|--------|---------|----------|-----|-------|
 | lepetitprince | sex | 70949 | ✅ | 51.2s | ~43min | 23.6GB | ba=0.50, 5-fold CV 완료 |
-| lepetitprince | age | | ⏳ | | | | |
+| lepetitprince | age | 70963 | ✅ | 41.5s | ~35min | 23.9GB | mae=14.9, 5-fold CV 완료 |
 | lepetitprince | f0 | | ⏳ | | | | |
 | song | sex | | ⏳ | | | | |
 | song | age | | ⏳ | | | | |
@@ -296,9 +297,8 @@ tail -f /scratch/connectome/kimbo/beacon-benchmark/logs/slurm_*.out
 
 | Dataset | Task | Job ID | Status | 1-Epoch | Est.Full | GPU | Notes |
 |---------|------|--------|--------|---------|----------|-----|-------|
-| lepetitprince | sex | 70950 | ✅ | 6.4s | ~6.4min | ~2GB | ba=0.50 (expected for 1-epoch) |
-| lepetitprince | age | | ⏳ | | | | |
-| lepetitprince | age | | ⏳ | | | | |
+| lepetitprince | sex | 70950 | ✅ | 6.4s | ~5min | ~2GB | ba=0.50 (expected for 1-epoch) |
+| lepetitprince | age | 70958 | ✅ | 6.1s | ~5min | ~2GB | mae=22.0, r2=-33.0 (1-epoch) |
 | lepetitprince | f0 | | ⏳ | | | | |
 | song | sex | | ⏳ | | | | |
 | song | age | | ⏳ | | | | |
@@ -311,14 +311,14 @@ tail -f /scratch/connectome/kimbo/beacon-benchmark/logs/slurm_*.out
 
 ## Optimal Settings (discovered)
 
-| Model | Dataset | Batch Size | GPU Mem | GPU Util | 1-Epoch Time |
-|-------|---------|------------|---------|----------|--------------|
-| swift | lepetitprince | | | | |
-| swift | song | | | | |
-| neuromamba | lepetitprince | | | | |
-| neuromamba | song | | | | |
-| brain_jepa | lepetitprince | | | | |
-| brain_jepa | song | | | | |
+| Model | Dataset | Batch Size | GPU Mem | 1-Epoch Time | Notes |
+|-------|---------|------------|---------|--------------|-------|
+| brain_jepa | lepetitprince | 4 | ~2GB | 6.1-6.4s | 가장 빠름, 가장 적은 메모리 |
+| swift | lepetitprince | 2 | 10.2GB | 11.0-11.5s | swiftio env 필수 (monai) |
+| neuromamba | lepetitprince | 4 | 23.6GB | 51.2s | GPU 거의 full (24GB) |
+| swift | song | 2 | TBD | TBD | |
+| neuromamba | song | 4 | TBD | TBD | |
+| brain_jepa | song | 4 | TBD | TBD | |
 
 ---
 
@@ -373,3 +373,57 @@ model_kwargs["batch_size"] = args.batch_size
 - [ ] 각 조합의 실행 시간, GPU memory 기록
 - [ ] 코드 문제 없이 동작하는 조합 리스트 확정
 - [ ] 다음 주 full run을 위한 시간 추정치 확보
+
+---
+
+## Execution Log (실행 중 발견/수정 사항)
+
+### 2026-01-07 (Day 1)
+
+#### 계획 대비 변경사항
+
+| 시간 | 변경 내용 | 이유 |
+|------|----------|------|
+| 17:00 | Foundation Models 조기 시작 (Day 2 → Day 1) | GPU node1 여유, 병렬 활용 |
+| 18:00 | Narratives PCA-Ridge 추가 제출 | 초기 제출에서 누락됨 |
+| 18:20 | `--test-time` 15분 → 6시간 변경 | SONG 데이터 로딩만 30분 소요 |
+| 18:25 | mrbean job 취소 후 재제출 (6h limit) | 30분 timeout으로 부족 |
+
+#### 발견된 이슈 및 해결
+
+| 이슈 | 원인 | 해결 |
+|------|------|------|
+| SwiFT OOM (1708GB 할당 시도) | neuromamba env에 monai 없음 → fallback encoder 버그 | swiftio env 사용 (monai 포함) |
+| SONG job timeout | 26명 × 7 runs = 182개 NIfTI 로딩 ~30분 | --time 2h로 재제출 |
+| Mr.Bean sex/age 없음 | participants.tsv 파일 없음 | content, ordering만 테스트 |
+
+#### 코드 수정 (submit_benchmark.sh)
+
+```bash
+# 1. SwiFT 환경 변경
+swift)
+    PYTHON="/home/connectome/kimbo/.conda/envs/swiftio/bin/python"  # monai 필수
+    NODE="node1"  # swiftio는 /home에 있어 node1만 접근 가능
+    ;;
+
+# 2. --test-time timeout 변경
+TIME="06:00:00"  # 기존 00:15:00 → 06:00:00
+```
+
+#### 데이터셋별 특이사항
+
+| Dataset | 특이사항 |
+|---------|----------|
+| **LePetitPrince** | 49명 × 1 run, 로딩 빠름 (~2분) |
+| **SONG** | 26명 × 7 runs, 로딩 느림 (~30분) |
+| **Mr.Bean** | 53명, 인구통계 없음 (sex/age 불가) |
+| **Narratives** | 345 scans, 대용량 (로딩 시간 미확인) |
+
+#### 모델별 1-epoch 성능 (LePetitPrince)
+
+| Model | 1-Epoch Time | GPU Memory | Notes |
+|-------|--------------|------------|-------|
+| Brain-JEPA | 6.1-6.4s | ~2GB | 가장 빠름/가벼움 |
+| SwiFT | 11.0-11.5s | 10.2GB | swiftio env 필수 |
+| NeuroMamba | 41-51s | 23.6GB | GPU 거의 full |
+| PCA-Ridge | ~20min (5-fold CV) | CPU only | 전체 CV 포함 |

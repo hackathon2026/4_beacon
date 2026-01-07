@@ -2,7 +2,7 @@
 
 BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 
-> **Last Updated**: 2026-01-06
+> **Last Updated**: 2026-01-07
 
 ---
 
@@ -17,7 +17,7 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 | **Affective** | 감정/주관적 경험 | Engagement, Arousal |
 | **Cognitive** | 인지 기능 | Attention (RTV), Working Memory |
 | **Neural Dynamics** | 뇌 상태 변화 | HMM States |
-| **Context** | 인지 맥락 | Movie vs Task vs Rest |
+| **Context** | 인지 맥락 | Movie vs Task vs Rest, Temporal Structure |
 
 ---
 
@@ -42,6 +42,7 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 #### Datasets
 - Le Petit Prince (112 subjects)
 - SONG (27 subjects, F:15, M:12)
+- GBU Temporal Learning (30 subjects, F:18, M:12)
 - Narratives, Sherlock, Mr. Bean
 
 #### References
@@ -426,6 +427,53 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 
 ---
 
+### BM-TEMPORAL-CONDITION: Temporal Structure Condition Classification ⭐
+
+#### What
+- **Input**: fMRI timeseries (90s movie clip = 60 volumes at TR=1.5s)
+- **Output**: 3 classes (Intact, Scrambled-Fixed, Scrambled-Random)
+
+#### Why
+- **뇌과학적 의미**: Posterior Medial Network(PMN)가 시간 구조를 어떻게 인코딩하는지 검증
+- **핵심 질문**: 같은 content, 다른 시간 순서 → 뇌 활동 패턴 차이?
+- **학습 추적**: Scrambled-Fixed 조건에서 반복에 따른 학습 효과
+- **관련 영역**: Precuneus, PCC, Angular Gyrus, Hippocampus
+
+#### Classes
+1. `Intact` - 원본 영화 순서 유지 (coherent narrative)
+2. `Scrambled-Fixed` - 무작위 순서, 6회 동일 (learnable structure)
+3. `Scrambled-Random` - 무작위 순서, 매번 다름 (no consistent structure)
+
+#### How
+- **Metric**: Balanced Accuracy, F1-macro
+- **Chance**: 33.3%
+- **Expected**: 50-70% (linear model), 70-85% (deep model)
+- **Note**: 6 repetitions per clip → leave-repetition-out CV 가능
+
+#### Datasets
+- **GBU Temporal Learning (ds001545)** ⭐ — 유일한 해당 task 데이터셋
+
+#### Implementation
+```python
+# Parse trial_type from events.tsv
+def get_condition_label(trial_type):
+    if trial_type.startswith("Intact"):
+        return 0  # Intact
+    elif trial_type.startswith("Scramble Fix"):
+        return 1  # Scrambled-Fixed
+    elif trial_type.startswith("Scramble Rnd"):
+        return 2  # Scrambled-Random
+
+# Data: 90s clip = 60 volumes (TR=1.5s)
+# Volume mapping (after discarding first 3):
+# Clip 1: volumes 5-64, Clip 2: 71-130, ...
+```
+
+#### References
+- Aly et al. (2018) J Cogn Neurosci - Learning Naturalistic Temporal Structure in the PMN
+
+---
+
 ## Event Tasks
 
 ### BM-EVENT-BOUNDARY: Event Boundary Detection
@@ -611,7 +659,7 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 | Difficulty | Tasks |
 |------------|-------|
 | **Easy** | BM-SEX, BM-CONTEXT-3, BM-SITCOM-EP, BM-WORDRATE |
-| **Medium** | BM-AGE, BM-CONTEXT-7, BM-WM, BM-AROUSAL, BM-EVENT-BOUNDARY, BM-SEMANTIC-ENCODE |
+| **Medium** | BM-AGE, BM-CONTEXT-7, BM-TEMPORAL-CONDITION, BM-WM, BM-AROUSAL, BM-EVENT-BOUNDARY, BM-SEMANTIC-ENCODE |
 | **Hard** | BM-PROSODY, BM-ENGAGE-TS, BM-RTV, BM-STATE-TS, BM-VALENCE |
 | **Very Hard** | BM-SEMANTIC-BERT, BM-SYNTAX, BM-SCENE, BM-RECALL, BM-SEMANTIC-DECODE |
 
@@ -638,3 +686,6 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 | **SONG** | SEX, AGE, ENGAGE-TS, ENGAGE-TRAIT, RTV, WM, STATE-TS, CONTEXT |
 | **Mr. Bean** | EVENT-BOUNDARY, CONTENT, ORDERING |
 | **UT Austin NL** | SEMANTIC-ENCODE ⭐, SEMANTIC-DECODE ⭐, WORDRATE |
+| **Grand Budapest Hotel** | SEX ✅, AGE ⚠️, FACE-ONSET*, SCENE-BOUNDARY* |
+
+*: 외부 annotation 필요

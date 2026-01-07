@@ -116,11 +116,11 @@ if [[ -z "$MODEL" || -z "$DATASET" || -z "$TASKS" ]]; then
     exit 1
 fi
 
-# Handle test-time mode: 1 epoch, 15 min timeout
+# Handle test-time mode: 1 epoch, 6 hour timeout (large datasets need time for data loading)
 if [[ "$TEST_TIME" == true ]]; then
     EPOCHS="1"
-    TIME="00:15:00"
-    echo "[TEST-TIME MODE] Running 1 epoch with 15 min timeout"
+    TIME="06:00:00"
+    echo "[TEST-TIME MODE] Running 1 epoch with 6 hour timeout"
 fi
 
 # Select Python environment and node based on model

@@ -367,6 +367,28 @@ SHERLOCK_TASKS = [
     ),
 ]
 
+# GBU (Grand Budapest Hotel) Temporal Learning detailed tasks
+GBU_TASKS = [
+    TaskInfo(
+        task_id="BM-SEX",
+        name="Sex Classification",
+        target="Sex (F:18, M:12)",
+        task_type="Scalar Classification",
+        description="성별에 따른 뇌 구조/기능 차이 검증. 균형 잡힌 클래스(60:40). Movie watching paradigm에서 cross-dataset 비교 가능.",
+        difficulty="Easy",
+        metrics=["Accuracy", "Balanced Accuracy", "AUC"],
+    ),
+    TaskInfo(
+        task_id="BM-TEMPORAL-CONDITION",
+        name="Temporal Structure Condition ⭐",
+        target="3 Classes (Intact, Scrambled-Fixed, Scrambled-Random)",
+        task_type="Scalar Classification",
+        description="시간적 구조(temporal structure) 학습 평가. Intact=정상순서, Scrambled-Fixed=고정셔플, Scrambled-Random=랜덤셔플. Posterior Medial Network의 temporal integration 능력 측정. Aly et al. (2018) J Cogn Neurosci.",
+        difficulty="Medium",
+        metrics=["Accuracy", "Balanced Accuracy", "F1-macro"],
+    ),
+]
+
 # SONG detailed tasks (from EDA report)
 SONG_TASKS = [
     # Demographic Tasks
@@ -553,6 +575,22 @@ DATASETS = [
         detailed_tasks=SONG_TASKS,
         openneuro_id="ds004592",
         storage_path="/storage/connectome/kimbo/ds004592/derivatives/",
+        voxel_size="2×2×2 mm",
+        mni_space="MNI152NLin2009cAsym",
+        matrix_size="97×115×97",
+    ),
+    DatasetInfo(
+        dataset_id="gbu",
+        name="GBU Temporal Learning",
+        description="Grand Budapest Hotel 영화 클립을 이용한 시간적 구조 학습 연구. Intact/Scrambled-Fixed/Scrambled-Random 3가지 조건으로 Posterior Medial Network의 temporal integration 평가. Aly et al. (2018) J Cogn Neurosci.",
+        n_subjects=30,
+        paradigm="Movie",
+        tr=1.5,
+        status="preprocessing",
+        tasks=["Sex", "Temporal Condition"],
+        detailed_tasks=GBU_TASKS,
+        openneuro_id="ds001545",
+        storage_path="/storage/connectome/kimbo/ds001545/derivatives/",
         voxel_size="2×2×2 mm",
         mni_space="MNI152NLin2009cAsym",
         matrix_size="97×115×97",

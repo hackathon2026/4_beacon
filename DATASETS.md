@@ -28,8 +28,8 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | REELMO | Emotion | Affective processing | - | ? | - | - | - | - | 📦 |
 | Game of Thrones | Social > Vision | Face perception, Person ID | ds004848 | ? | ? | 3T | - | - | 📦 |
 | ParanoiaStory | Emotion > Social | Social interpretation, ISC | ds001338 | ? | ? | 3T | - | - | 📦 |
-| Grand Budapest Hotel | Narrative | Event structure | ds003017 | 25 | ? | 3T | - | - | 📦 |
-| GBU Movie | Narrative | Event segmentation | ds001545 | ? | ? | 3T | - | - | 📦 |
+| Grand Budapest Hotel | Social > Narrative | Face processing, Event structure | ds003017 | 25 | 1.0s | 3T Prisma | 27G | - | 📦 |
+| GBU Temporal Learning | Memory > Narrative | Temporal structure, Learning | ds001545 | 30 | 1.5s | 3T Prisma | 20G | - | 📦 |
 | Pippi on the Run | Narrative | Multimodal, Language mapping | ds003688 | 30 | ? | 3T | - | - | 📦 |
 | HCP 7T Movie | Vision > Narrative | Visual hierarchy, Motion | - | 184 | 1.0s | **7T** | - | - | 📦 |
 | NSD | Vision | Object/Scene recognition | - | 8 | 1.6s | **7T** | - | - | 📦 |
@@ -73,6 +73,8 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 # Raw/Blocked
 /storage/connectome/kimbo/ds000113/                # Forrest Gump 7T (downloading)
+/storage/connectome/kimbo/ds001545/                # GBU Temporal Learning (downloading)
+/storage/connectome/kimbo/ds003017/                # Grand Budapest Hotel (fMRIPrep 필요)
 /storage/connectome/kimbo/ds005920/                # Public Speaking
 /storage/connectome/kimbo/ds004669/                # Natural Dialogue (downloading)
 /storage/connectome/kimbo/ds005468/                # Love Playlist
@@ -418,33 +420,81 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Item | Value |
 |------|-------|
-| **Description** | Full-length feature movie watching |
-| **N** | 25 |
+| **Description** | fMRI during socially-rich movie watching (Wes Anderson film) |
+| **N** | 25 (13F, 12M) |
 | **Paradigm** | Passive movie watching |
-| **Stimuli** | "The Grand Budapest Hotel" (Wes Anderson) |
-| **Duration** | ~100 min (6 parts) |
-| **TR** | ? |
-| **Scanner** | 3T |
-| **Domains** | Narrative |
-| **Functions** | Event structure, Narrative comprehension |
-| **Status** | 📦 Raw |
+| **Stimuli** | "The Grand Budapest Hotel" (2014, second half ~51 min) |
+| **Duration** | ~51 min (5 runs, 9-13 min each) |
+| **TR** | 1.0s |
+| **TE** | 33ms |
+| **Voxel Size** | 2.5mm isotropic |
+| **Slices** | 52 axial (full brain) |
+| **Multiband** | Factor 4 |
+| **Scanner** | 3T Siemens Prisma, 32-channel head coil |
+| **Domains** | Social > Narrative |
+| **Functions** | Face processing, Social cognition, Event structure |
+| **Status** | 📦 Raw (fMRIPrep 필요) |
 | **Path** | `/storage/connectome/kimbo/ds003017/` |
+
+**Key Papers**:
+- [Visconti di Oleggio Castello et al. (2020) *Sci Data*](https://doi.org/10.1038/s41597-020-00735-4) — Dataset paper
+
+**Annotations**:
+- `events.tsv`: 간단한 movie onset/duration만 제공
+- ❌ Scene boundaries, face timestamps, emotion ratings 미제공 (외부 생성 필요)
+- 저작권 문제로 영화 자체 공유 불가
+
+**Preprocessing** (원 논문):
+- fMRIPrep 20.1.1 사용 (derivatives 미공개)
+- Quality: tSNR 74.42±3.91, median FD 0.09mm, motion outliers 2.72%
+
+**Unique**:
+- **Fast TR (1.0s)**: 높은 시간 해상도
+- **Social cognition**: 복잡한 사회적 상호작용, 다수 캐릭터
+- **Face processing**: 많은 얼굴 클로즈업 (FFA, STS 연구 적합)
+- **Fieldmaps**: Dual-echo GRE fieldmap 제공 (정확한 SDC 가능)
+- **균형 잡힌 성별**: F:M = 13:12 (BM-SEX 적합)
+
+**BEACON Tasks (제안)**: BM-SEX ✅, BM-AGE ⚠️ (좁은 범위), BM-FACE-ONSET* (annotation 필요)
+
+**⚠️ Notes**:
+- 연령 범위가 좁음 (22-31세, 9년 span) → Age regression 어려움
+- Annotation 제한적 → Timeseries task는 외부 annotation 생성 필요
+- Run 간 10초 overlap 있음 → 분석 시 처리 필요
+
+**Comprehensive Report**: `/scratch/connectome/kimbo/beacon-notes/03-Literature/grand-budapest-hotel-ds003017-comprehensive-report.md`
 
 ---
 
-### GBU Movie (ds001545)
+### GBU Temporal Learning (ds001545)
 
 | Item | Value |
 |------|-------|
-| **Description** | Classic western movie for event segmentation |
-| **N** | ? |
-| **Paradigm** | Movie watching |
-| **Stimuli** | "The Good, the Bad and the Ugly" |
-| **Domains** | Narrative |
-| **Functions** | Event segmentation, Temporal structure |
-| **Status** | 📦 Raw |
+| **Description** | Temporal structure learning during movie watching (intact vs scrambled) |
+| **N** | 30 (18F, 12M) |
+| **Age** | 18-33세 (mean: 23.0 ± 4.2) |
+| **Paradigm** | Movie watching with 3 conditions × 6 repetitions |
+| **Stimuli** | "The Grand Budapest Hotel" clips (90s × 3 clips) |
+| **Conditions** | Intact, Scrambled-Fixed, Scrambled-Random |
+| **Duration** | ~30 min (3 runs) |
+| **TR** | 1.5s |
+| **Scanner** | 3T Siemens Prisma, 64-channel head coil |
+| **Domains** | Memory > Narrative |
+| **Functions** | Temporal structure learning, Posterior Medial Network, Event segmentation |
+| **Status** | 📦 Raw (fMRIPrep 필요) |
+| **Path** | `/storage/connectome/kimbo/ds001545/` |
 
-**Key Papers**: Hasson lab event segmentation studies
+**Key Papers**:
+- [Aly et al. (2018) *J Cogn Neurosci*](https://doi.org/10.1162/jocn_a_01308) — Temporal structure learning
+
+**Unique Features**:
+- **Scrambling paradigm**: Same content, different temporal order
+- **Learning tracking**: 6 repetitions per clip → learning trajectory
+- **PMN focus**: Precuneus, PCC, Angular Gyrus, Hippocampus
+
+**BEACON Tasks**:
+- BM-SEX: ✅ (N=30, balanced 60/40)
+- BM-TEMPORAL-CONDITION: ⭐ Novel task (3-class: Intact vs Scrambled-Fixed vs Scrambled-Random)
 
 ---
 
@@ -684,11 +734,14 @@ singularity run fmriprep-23.2.1.sif \
 | SONG | `--use-syn-sdc` | PhaseEncodingDirection available |
 | LPP Multi-talker 7T | N/A | Already preprocessed (fMRIPrep 20.2.0, 7T 최적화) |
 | UT Austin NL | N/A | Custom Huth Lab preprocessing (HDF5 format) |
+| GBU Temporal Learning | `--use-syn-sdc` | Fieldmaps available, discard first 3 volumes |
 
 ---
 
 ## Changelog
 
+- **2026-01-07**: GBU Temporal Learning (ds001545) 추가 - 30명, 1.5s TR, Intact/Scrambled 조건, BM-TEMPORAL-CONDITION task
+- **2026-01-07**: Grand Budapest Hotel (ds003017) 상세 정보 업데이트 - 종합 보고서 작성 완료 (25명, 1.0s TR, 사회적 영화)
 - **2026-01-07**: Master table에 Domains/Functions 컬럼 복원 (Dataset 다음 순서로 배치)
 - **2026-01-06**: Forrest Gump 7T (ds000113) **⏸️ Blocked** - Partial brain coverage (2014년 7T 한계, 36 slices only)
 - **2026-01-06**: UT Austin NL (ds003020) Ready 상태 업데이트 - 종합 보고서 작성 완료 (9명, 84 stories, ~6-9.5h/subject)
