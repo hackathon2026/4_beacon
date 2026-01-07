@@ -20,6 +20,7 @@ A standardized benchmark for evaluating Brain Foundation Models on naturalistic 
 - [Datasets](#datasets)
 - [Project Structure](#project-structure)
 - [Development](#development)
+- [SLURM Job Submission](#slurm-job-submission)
 - [Roadmap](#roadmap)
 - [Citation](#citation)
 
@@ -372,10 +373,9 @@ Raw BIDS Data
 ```
 beacon/
 ├── core/               # Config loading, registry
-├── datasets/           # Dataset loaders
-│   └── lepetitprince.py
+├── datasets/           # Dataset loaders (lepetitprince, narratives, song, ...)
 ├── tasks/              # Task definitions
-│   ├── scalar.py       # Sex, Age
+│   ├── scalar.py       # Sex, Age, Context classification
 │   └── timeseries.py   # Prosody, Word features
 ├── models/
 │   ├── baselines/      # PCA+Ridge
@@ -390,8 +390,22 @@ beacon/
 │   └── tabs/           # Leaderboard, Datasets, Comparison, Submit
 └── cli.py              # Command-line interface
 
-configs/                # YAML benchmark configurations
+scripts/
+├── run_benchmark.py           # Standard benchmark runner
+├── run_benchmark_timeseries_fm.py  # Timeseries with Foundation Models
+├── submit_benchmark.sh        # SLURM job submission (auto settings)
+└── get_optimal_settings.sh    # Query optimal settings (pure bash)
+
+configs/
+├── benchmarks/         # BM-SEX.yaml, BM-AGE.yaml, etc.
+├── datasets/           # Dataset-specific configs
+└── optimal/            # Auto-managed experiment settings
+    ├── settings.cache  # Learned settings (batch_size, time_limit)
+    ├── settings.yaml   # YAML format for Python
+    └── suggestions.yaml # Batch size optimization suggestions
+
 results/                # Output files (eval.yaml)
+logs/                   # SLURM job logs
 ```
 
 ---
@@ -408,6 +422,96 @@ pytest
 # Format code
 black beacon/ tests/
 ruff check beacon/ tests/
+```
+
+---
+
+## SLURM Job Submission
+
+For HPC environments with SLURM, BEACON provides an automated job submission system with **optimal settings management**.
+
+### Quick Start
+
+```bash
+# Submit PCA-Ridge baseline (CPU)
+./scripts/submit_benchmark.sh --model pca_ridge --dataset lepetitprince --tasks "sex age"
+
+# Submit Foundation Model (GPU, auto-detects optimal settings)
+./scripts/submit_benchmark.sh --model swift --dataset song --tasks "sex age context" --auto
+
+# 1-epoch test to measure timing
+./scripts/submit_benchmark.sh --model neuromamba --dataset narratives --tasks "sex" --test-time
+```
+
+### Optimal Settings System
+
+BEACON automatically learns and applies optimal settings (batch_size, time_limit, memory) for each `(model, dataset, task)` combination.
+
+**How it works:**
+
+1. **First run**: Uses model defaults (conservative settings)
+2. **After completion**: Records GPU usage, time, and memory to `configs/optimal/settings.cache`
+3. **Next run with `--auto`**: Automatically applies learned settings
+4. **Suggestions**: If GPU usage < 50%, recommends increasing batch_size in `suggestions.yaml`
+
+**Query settings manually:**
+
+```bash
+# Get all settings for a combination
+./scripts/get_optimal_settings.sh --model swift --dataset lepetitprince --task sex
+# Output: BATCH_SIZE="4" TIME_LIMIT="00:30:00" GPU="true" ...
+
+# Get specific field
+./scripts/get_optimal_settings.sh --model neuromamba --dataset song --task age --field BATCH_SIZE
+# Output: 4
+
+# Use in scripts
+eval $(./scripts/get_optimal_settings.sh --model swift --dataset song --task sex)
+echo $BATCH_SIZE  # 4
+```
+
+**Settings priority:**
+
+```
+1. OVERRIDE__model__dataset__task  # Manual override (never auto-updated)
+2. SETTING__model__dataset__task   # Learned from experiments
+3. DEFAULT__model__*               # Model defaults
+4. Global defaults                 # BATCH_SIZE=2, TIME_LIMIT=01:00:00
+```
+
+### Submit Options
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `--model` | Model name (pca_ridge, swift, neuromamba, brainjepa) | Required |
+| `--dataset` | Dataset name | Required |
+| `--tasks` | Space-separated task list (e.g., "sex age") | Required |
+| `--auto` | Auto-apply optimal settings from cache | false |
+| `--test-time` | Run 1-epoch test (sets `--epochs 1`, `--time 6h`) | false |
+| `--gpu` | Request GPU (auto-enabled for Foundation Models) | false |
+| `--node` | Target node (e.g., node1, node3) | auto |
+| `--time` | Time limit (e.g., 02:00:00) | 01:00:00 |
+| `--batch-size` | Override batch size | from cache |
+| `--dry-run` | Print commands without submitting | false |
+
+### Workflow Example
+
+```bash
+# Step 1: Run 1-epoch test to measure timing
+./scripts/submit_benchmark.sh --model swift --dataset narratives --tasks "sex" --test-time
+
+# Step 2: Check results (log shows "1 epoch time: 45s")
+# Estimate full run: 45s × 50 epochs × 1.2 = ~45min
+
+# Step 3: Submit full run with learned settings
+./scripts/submit_benchmark.sh --model swift --dataset narratives --tasks "sex" --auto --time 01:30:00
+
+# Step 4: Check batch optimization suggestions
+cat configs/optimal/suggestions.yaml
+# → "swift narratives sex: batch_size 2→4 recommended (GPU 42%)"
+
+# Step 5: Apply suggestion and re-run
+./scripts/submit_benchmark.sh --model swift --dataset narratives --tasks "sex" --auto --batch-size 4
 ```
 
 ---

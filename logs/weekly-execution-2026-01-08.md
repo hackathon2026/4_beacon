@@ -259,9 +259,9 @@ tail -f /scratch/connectome/kimbo/beacon-benchmark/logs/slurm_*.out
 | Dataset | Tasks | Job ID | Node | Status | CV Time | Memory | Notes |
 |---------|-------|--------|------|--------|---------|--------|-------|
 | lepetitprince | sex, age | 70944 | node2 | ✅ | ~20min | | sex ba=0.58, age mae=2.7 |
-| song | sex, age, context | 70959 | node4 | 🏃 | | | 2h limit |
-| mrbean | content, ordering | 70967 | node4 | 🏃 | | | 재제출 6h limit |
-| narratives | sex, age | 70964 | node2 | 🏃 | | | 6h limit |
+| song | sex, age, context | 70959 | node4 | ✅ | ~5min/fold | | sex ba=0.67 |
+| mrbean | content, ordering | 70967 | node4 | ❌ | - | | **shape 버그** (수정 필요) |
+| narratives | sex, age | 70964 | node2 | ✅ | ~2min/fold | | sex ba=0.84, age mae=4.35 |
 
 ### Foundation Models (Day 2-3) - node1 GPU
 

@@ -8,35 +8,35 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 ## Master Table
 
-| Dataset | Domains | Functions | ID | N | TR | Scanner | Raw | Deriv | Status |
-|---------|---------|-----------|-----|---|-----|---------|-----|-------|--------|
-| **Narratives** | Language > Narrative | Semantic, Predictive coding, ISC | ds002345 | 345 | 1.5s | 3T Siemens | 1.1T | 877G | ✅ |
-| **Le Petit Prince** | Language | Semantic, Syntactic, Cross-lingual | ds003643 | 112 | 2.0s | 3T | 226G | 72G | ✅ |
-| **Sherlock** | Narrative > Memory | Event segmentation, Episodic recall | ds001132 | 16 | 1.5s | 3T | 107G | 91G | ✅ |
-| **Mr. Bean** | Memory > Narrative | Temporal sequencing, Hippocampus | ds005215 | 53 | 1.0s | 3T | 192G | 131G | ✅ |
-| **SONG** | Engagement > Emotion | Attention, State dynamics | ds004592 | 27 | 1.0s | 3T | 565G | ~500G | ✅ |
-| **LPP Multi-talker 7T** | Language > Attention | Cocktail party, Speech segregation | ds005345 | 26 | 1.0s | **7T** Siemens | 406G | 236G | ✅ |
-| **UT Austin NL** | Language | Semantic encoding/decoding | ds003020 | 9 | 2.0s | 3T Siemens | 389G | 123G | ✅ |
-| Forrest Gump 7T | Language > Narrative | Auditory cognition, Music | ds000113 | 20 | 2.0s | **7T** | 422G | - | ⏸️ |
-| Love Playlist | Memory > Social | Memorability, Social novelty | ds005468 | 24 | 1.0s | 3T | 21G | - | ⏸️ |
-| Stanford Emotional | Emotion > Social | Empathy, Intent/Inference | ds006111 | 100 | 2.0s | 3T | 25G | - | ⏸️ |
-| Public Speaking | Engagement > Language | Neural synchrony, Engagement | ds005920 | 31 | 2.0s | 3T | 60G | - | 📦 |
-| Natural Dialogue | Language > Social | Speech production, Temporal | ds004669 | ? | ? | 3T | 438G | - | 📦 |
-| NNDb | Engagement > Vision | Passive viewing, NIH Toolbox | ds002837 | 86 | ? | 3T | 1.2T | ~1T | 📦 |
-| FilmFestival | Memory > Emotion | Recall, Arousal | ds004042 | ? | ? | 3T | 2M | - | 📦 |
-| Emo-FiLM | Emotion | Valence, Arousal | ds004872/92 | ? | ? | 3T | - | - | 📦 |
-| REELMO | Emotion | Affective processing | - | ? | - | - | - | - | 📦 |
-| Game of Thrones | Social > Vision | Face perception, Person ID | ds004848 | ? | ? | 3T | - | - | 📦 |
-| ParanoiaStory | Emotion > Social | Social interpretation, ISC | ds001338 | ? | ? | 3T | - | - | 📦 |
-| Grand Budapest Hotel | Social > Narrative | Face processing, Event structure | ds003017 | 25 | 1.0s | 3T Prisma | 27G | - | 📦 |
-| GBU Temporal Learning | Memory > Narrative | Temporal structure, Learning | ds001545 | 30 | 1.5s | 3T Prisma | 20G | - | 📦 |
-| Pippi on the Run | Narrative | Multimodal, Language mapping | ds003688 | 30 | ? | 3T | - | - | 📦 |
-| HCP 7T Movie | Vision > Narrative | Visual hierarchy, Motion | - | 184 | 1.0s | **7T** | - | - | 📦 |
-| NSD | Vision | Object/Scene recognition | - | 8 | 1.6s | **7T** | - | - | 📦 |
-| THINGS-fMRI | Vision | Object recognition | ds006192 | ? | ? | 3T | - | - | 📦 |
-| BOLD Moments | Vision | Short event, Action | ds005165 | 10 | ? | 3T | - | - | 📦 |
+| Dataset | Modality | Rest | Domains | Functions | ID | N | TR | Scanner | Raw | Deriv | Status |
+|---------|----------|------|---------|-----------|-----|---|-----|---------|-----|-------|--------|
+| **Narratives** | Audio+Lang | ❌ | Language > Narrative | Semantic, Predictive coding, ISC | ds002345 | 345 | 1.5s | 3T Siemens | 1.1T | 877G | ✅ |
+| **Le Petit Prince** | Audio+Lang | ❌ | Language | Semantic, Syntactic, Cross-lingual | ds003643 | 112 | 2.0s | 3T | 226G | 72G | ✅ |
+| **Sherlock** | AV+Lang | ❌ | Narrative > Memory | Event segmentation, Episodic recall | ds001132 | 16 | 1.5s | 3T | 107G | 91G | ✅ |
+| **Mr. Bean** | Visual | ❌ | Memory > Narrative | Temporal sequencing, Hippocampus | ds005215 | 53 | 1.0s | 3T | 192G | 131G | ✅ |
+| **SONG** | AV+Lang | ✅ | Engagement > Emotion | Attention, State dynamics | ds004592 | 27 | 1.0s | 3T | 565G | ~500G | ✅ |
+| **LPP Multi-talker 7T** | Audio+Lang | ❌ | Language > Attention | Cocktail party, Speech segregation | ds005345 | 26 | 1.0s | **7T** Siemens | 406G | 236G | ✅ |
+| **UT Austin NL** | Audio+Lang | ❌ | Language | Semantic encoding/decoding | ds003020 | 9 | 2.0s | 3T Siemens | 389G | 123G | ✅ |
+| Forrest Gump 7T | Audio+Lang | ❌ | Language > Narrative | Auditory cognition, Music | ds000113 | 20 | 2.0s | **7T** | 422G | - | ⏸️ |
+| Love Playlist | AV+Lang | ❌ | Memory > Social | Memorability, Social novelty | ds005468 | 24 | 1.0s | 3T | 21G | - | ⏸️ |
+| Stanford Emotional | AV+Lang | ❌ | Emotion > Social | Empathy, Intent/Inference | ds006111 | 100 | 2.0s | 3T | 25G | - | ⏸️ |
+| Public Speaking | AV+Lang | ❌ | Engagement > Language | Neural synchrony, Engagement | ds005920 | 31 | 2.0s | 3T | 60G | - | 📦 |
+| Natural Dialogue | Audio+Lang | ❌ | Language > Social | Speech production, Temporal | ds004669 | ? | ? | 3T | 438G | - | 📦 |
+| NNDb | AV+Lang | ✅ | Engagement > Vision | Passive viewing, NIH Toolbox | ds002837 | 86 | ? | 3T | 1.2T | ~1T | 📦 |
+| FilmFestival | AV+Lang | ❌ | Memory > Emotion | Recall, Arousal | ds004042 | ? | ? | 3T | 2M | - | 📦 |
+| Emo-FiLM | AV+Lang | ❌ | Emotion | Valence, Arousal | ds004872/92 | ? | ? | 3T | - | - | 📦 |
+| REELMO | AV+Lang | ❌ | Emotion | Affective processing | - | ? | - | - | - | - | 📦 |
+| Game of Thrones | AV+Lang | ❌ | Social > Vision | Face perception, Person ID | ds004848 | ? | ? | 3T | - | - | 📦 |
+| ParanoiaStory | Audio+Lang | ❌ | Emotion > Social | Social interpretation, ISC | ds001338 | ? | ? | 3T | - | - | 📦 |
+| Grand Budapest Hotel | AV+Lang | ❌ | Social > Narrative | Face processing, Event structure | ds003017 | 25 | 1.0s | 3T Prisma | 27G | 🔄 | 🔄 22/25 |
+| GBU Temporal Learning | AV+Lang | ❌ | Memory > Narrative | Temporal structure, Learning | ds001545 | 30 | 1.5s | 3T Prisma | 20G | 🔄 | 🔄 8/30 |
+| Pippi on the Run | AV+Lang | ❌ | Narrative | Multimodal, Language mapping | ds003688 | 30 | ? | 3T | - | - | 📦 |
+| HCP 7T Movie | AV+Lang | ✅ | Vision > Narrative | Visual hierarchy, Motion | - | 184 | 1.0s | **7T** | - | - | 📦 |
+| NSD | Visual | ❌ | Vision | Object/Scene recognition | - | 8 | 1.6s | **7T** | - | - | 📦 |
+| THINGS-fMRI | Visual | ❌ | Vision | Object recognition | ds006192 | ? | ? | 3T | - | - | 📦 |
+| BOLD Moments | Visual | ❌ | Vision | Short event, Action | ds005165 | 10 | ? | 3T | - | - | 📦 |
 
-**Status Legend**: ✅ Ready | ⏸️ Blocked | 📦 Raw/Need preprocessing
+**Status Legend**: ✅ Ready | 🔄 fMRIPrep 진행중 | ⏸️ Blocked | 📦 Raw/Need preprocessing
 
 **Storage Notes**:
 - **Raw**: 전체 BIDS 데이터셋 크기 (anat + func + auxiliary files)
@@ -56,6 +56,46 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Social** | ToM, 얼굴/인물 인식, 의도 추론 | TPJ, mPFC, STS |
 | **Engagement** | 주의, 몰입, 상태 변화 | FPN, DMN, Salience network |
 | **Vision** | 시각 처리, 객체/장면 인식 | Visual cortex, LOC, PPA |
+
+---
+
+## Modality Legend
+
+| Abbreviation | Description |
+|--------------|-------------|
+| **Audio+Lang** | 청각 자극 + 언어 콘텐츠 (음성 스토리, 오디오북 등) |
+| **AV+Lang** | 시청각 자극 + 언어 콘텐츠 (영화, TV 시리즈, 비디오 등) |
+| **Visual** | 시각 전용 (무성 영상, 이미지) |
+| **Rest** | Resting-state fMRI 포함 여부 |
+
+---
+
+## Annotation Summary
+
+각 데이터셋의 **공개된 annotation** 요약. Key Paper는 데이터셋 공개 논문과 핵심 발견 논문을 구분.
+
+| Dataset | Key Papers | Stimuli Annotations | Individual Annotations |
+|---------|------------|---------------------|------------------------|
+| **Narratives** | [Nastase 2021](https://doi.org/10.1038/s41597-021-01033-3) (data), [Hahamy 2023](https://doi.org/10.1038/s41593-023-01331-6) (event) | Word/phoneme timestamps (Gentle), story transcripts | Comprehension scores, demographics |
+| **Le Petit Prince** | [Li 2022](https://doi.org/10.1038/s41597-022-01625-7) | Prosody (f0, intensity), surprisal, word timestamps, BERT/GloVe embeddings | Demographics (sex, age, language) |
+| **Sherlock** | [Chen 2017](https://doi.org/10.1038/nn.4450), [Baldassano 2017](https://doi.org/10.1016/j.neuron.2017.06.041) | Event boundaries, scene labels | Arousal/valence (external: [Ke 2025](https://doi.org/10.1371/journal.pcbi.1012994)), free recall transcripts |
+| **Mr. Bean** | [Park 2025](https://doi.org/10.1038/s42003-025-08377-1) | Event structure (46 sub-events), BERT NSP | Content/ordering scores (recall-based) |
+| **SONG** | [Song 2023](https://doi.org/10.7554/eLife.85487) | Engagement ratings (HRF convolved), HMM states | RTV (reaction time variability), trait questionnaires |
+| **LPP Multi-talker 7T** | [Ma 2025](https://doi.org/10.1038/s41597-025-05158-7) | Acoustic (f0, intensity, 1ms), word-level (POS, syntax) | Comprehension quiz, attention condition |
+| **UT Austin NL** | [LeBel 2023](https://doi.org/10.1038/s41597-023-02437-z) (data), [Tang 2023](https://doi.org/10.1038/s41593-023-01304-9) (decode) | Word/phoneme alignments (TextGrid), semantic features (1000dim) | Multiple repetitions per story (noise ceiling) |
+| Forrest Gump 7T | [Hanke 2014](https://doi.org/10.1038/sdata.2014.3) | Audio description transcripts, scene boundaries (198 scenes) | Behavioral questionnaire (music, language, familiarity) |
+| Love Playlist | [Kwon 2025](https://doi.org/10.1038/s41467-025-55833-x) | ❌ 미공개 (저자 연락 필요) | Event boundaries, memorability scores (미공개) |
+| Stanford Emotional | [Reddan 2025](https://doi.org/10.1038/s41467-025-59931-8) | 24 emotional videos (AV/A/V conditions) | Intent/inference ratings, empathic accuracy |
+| Public Speaking | [Wang 2025](https://doi.org/10.1038/s41597-025-05017-5) | Speech effectiveness labels | 18-dimension engagement ratings |
+| Natural Dialogue | [Yamashita 2025](https://doi.org/10.1038/s41562-025-02231-4) | Conversation transcripts | Turn-taking timing |
+| NNDb | [Aliko 2020](https://doi.org/10.1038/s41597-020-00680-2) | 10 full-length films | NIH Toolbox scores (cognitive/emotional), demographics |
+| FilmFestival | [Park 2025](https://doi.org/10.1038/s41562-025-02315-1) | Short film segments | Recall ratings (GitHub) |
+| Grand Budapest Hotel | [Visconti di Oleggio Castello 2020](https://doi.org/10.1038/s41597-020-00735-4) | Movie onset/duration only (minimal) | Demographics (sex, age) |
+| GBU Temporal Learning | [Aly 2018](https://doi.org/10.1162/jocn_a_01308) | Condition labels (Intact/Scrambled-Fixed/Scrambled-Random) | Demographics, repetition number |
+| ParanoiaStory | [Finn 2018](https://doi.org/10.1038/s41467-018-04387-2) | Ambiguous narrative | Paranoia trait scores |
+| REELMO | [Sampaolo 2025](https://doi.org/10.1038/s41597-025-05159-6) | Film segments | 1060h affective reports (behavioral only) |
+
+**Note**: "Individual Annotations"는 참가자별로 수집된 개인 응답/특성 (demographics, behavioral, recall 등)
 
 ---
 
@@ -433,8 +473,8 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Scanner** | 3T Siemens Prisma, 32-channel head coil |
 | **Domains** | Social > Narrative |
 | **Functions** | Face processing, Social cognition, Event structure |
-| **Status** | 📦 Raw (fMRIPrep 필요) |
-| **Path** | `/storage/connectome/kimbo/ds003017/` |
+| **Status** | 🔄 fMRIPrep 진행중 (22/25 완료) |
+| **Path** | `/storage/connectome/kimbo/ds003017/derivatives/` |
 
 **Key Papers**:
 - [Visconti di Oleggio Castello et al. (2020) *Sci Data*](https://doi.org/10.1038/s41597-020-00735-4) — Dataset paper
@@ -444,9 +484,9 @@ Curated fMRI datasets for brain foundation model benchmarking.
 - ❌ Scene boundaries, face timestamps, emotion ratings 미제공 (외부 생성 필요)
 - 저작권 문제로 영화 자체 공유 불가
 
-**Preprocessing** (원 논문):
-- fMRIPrep 20.1.1 사용 (derivatives 미공개)
-- Quality: tSNR 74.42±3.91, median FD 0.09mm, motion outliers 2.72%
+**Preprocessing**:
+- 🔄 fMRIPrep 23.2.1 진행중 (node2, node4)
+- Quality (원 논문): tSNR 74.42±3.91, median FD 0.09mm, motion outliers 2.72%
 
 **Unique**:
 - **Fast TR (1.0s)**: 높은 시간 해상도
@@ -481,11 +521,13 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Scanner** | 3T Siemens Prisma, 64-channel head coil |
 | **Domains** | Memory > Narrative |
 | **Functions** | Temporal structure learning, Posterior Medial Network, Event segmentation |
-| **Status** | 📦 Raw (fMRIPrep 필요) |
-| **Path** | `/storage/connectome/kimbo/ds001545/` |
+| **Status** | 🔄 fMRIPrep 진행중 (8/30 완료) |
+| **Path** | `/storage/connectome/kimbo/ds001545/derivatives/` |
 
 **Key Papers**:
 - [Aly et al. (2018) *J Cogn Neurosci*](https://doi.org/10.1162/jocn_a_01308) — Temporal structure learning
+
+**Preprocessing**: 🔄 fMRIPrep 23.2.1 진행중 (node2)
 
 **Unique Features**:
 - **Scrambling paradigm**: Same content, different temporal order

@@ -384,16 +384,39 @@ def preprocess_for_baselines(X_raw: List) -> np.ndarray:
 
     For baseline models, we need to convert 4D fMRI arrays to 2D feature matrix:
     1. Take temporal mean of each 4D fMRI: (x, y, z, t) → (x, y, z)
-    2. Flatten to 1D: (x, y, z) → (x*y*z,)
-    3. Stack all subjects: (n_samples, n_features)
+    2. Resample to common shape if needed (handles varying subject dimensions)
+    3. Flatten to 1D: (x, y, z) → (x*y*z,)
+    4. Stack all subjects: (n_samples, n_features)
     """
-    features = []
-    for fmri in X_raw:
-        # fmri shape: (x, y, z, t) - take temporal mean
-        mean_fmri = np.mean(fmri, axis=-1)  # (x, y, z)
-        flat = mean_fmri.flatten()  # (x*y*z,)
-        features.append(flat)
+    from scipy.ndimage import zoom
 
+    # First pass: compute temporal means and find target shape
+    mean_fmris = []
+    shapes = []
+    for fmri in X_raw:
+        mean_fmri = np.mean(fmri, axis=-1)  # (x, y, z)
+        mean_fmris.append(mean_fmri)
+        shapes.append(mean_fmri.shape)
+
+    # Check if all shapes are the same
+    unique_shapes = list(set(shapes))
+    if len(unique_shapes) > 1:
+        # Use most common shape as target (or median dimensions)
+        from collections import Counter
+        target_shape = Counter(shapes).most_common(1)[0][0]
+        print(f"  [Resample] Found {len(unique_shapes)} different shapes, resampling to {target_shape}")
+
+        # Resample all to target shape
+        resampled = []
+        for i, mean_fmri in enumerate(mean_fmris):
+            if mean_fmris[i].shape != target_shape:
+                zoom_factors = tuple(t / s for t, s in zip(target_shape, mean_fmri.shape))
+                mean_fmri = zoom(mean_fmri, zoom_factors, order=1)  # linear interpolation
+            resampled.append(mean_fmri)
+        mean_fmris = resampled
+
+    # Flatten and stack
+    features = [mf.flatten() for mf in mean_fmris]
     return np.stack(features)  # (n_samples, n_features)
 
 

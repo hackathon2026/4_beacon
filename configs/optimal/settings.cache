@@ -44,12 +44,12 @@ DEFAULT__brainjepa__PYTHON=/scratch/connectome/kimbo/conda_envs/brainjepa/bin/py
 # EXPERIMENT SETTINGS (model.dataset.task)
 # ============================================================
 
-# SwiFT - LePetitPrince
-BATCH_SIZE__swift__lepetitprince__sex=2
+# SwiFT - LePetitPrince (optimized: batch 2→4, GPU was 42%)
+BATCH_SIZE__swift__lepetitprince__sex=4
 TIME_LIMIT__swift__lepetitprince__sex=00:30:00
 GPU_MEMORY__swift__lepetitprince__sex=10.2
 
-BATCH_SIZE__swift__lepetitprince__age=2
+BATCH_SIZE__swift__lepetitprince__age=4
 TIME_LIMIT__swift__lepetitprince__age=00:30:00
 GPU_MEMORY__swift__lepetitprince__age=10.2
 
@@ -62,14 +62,73 @@ BATCH_SIZE__neuromamba__lepetitprince__age=4
 TIME_LIMIT__neuromamba__lepetitprince__age=01:30:00
 GPU_MEMORY__neuromamba__lepetitprince__age=23.9
 
-# Brain-JEPA - LePetitPrince
-BATCH_SIZE__brainjepa__lepetitprince__sex=4
+# Brain-JEPA - LePetitPrince (optimized: batch 4→8, GPU was 34%)
+BATCH_SIZE__brainjepa__lepetitprince__sex=8
 TIME_LIMIT__brainjepa__lepetitprince__sex=00:30:00
 GPU_MEMORY__brainjepa__lepetitprince__sex=8.2
 
-BATCH_SIZE__brainjepa__lepetitprince__age=4
+BATCH_SIZE__brainjepa__lepetitprince__age=8
 TIME_LIMIT__brainjepa__lepetitprince__age=00:30:00
 GPU_MEMORY__brainjepa__lepetitprince__age=8.2
+
+# ============================================================
+# SONG Dataset (26 subjects × 7 runs, data loading ~30min)
+# ============================================================
+
+# SwiFT - SONG
+BATCH_SIZE__swift__song__sex=4
+TIME_LIMIT__swift__song__sex=02:00:00
+
+BATCH_SIZE__swift__song__age=4
+TIME_LIMIT__swift__song__age=02:00:00
+
+BATCH_SIZE__swift__song__context=4
+TIME_LIMIT__swift__song__context=02:00:00
+
+# NeuroMamba - SONG
+BATCH_SIZE__neuromamba__song__sex=4
+TIME_LIMIT__neuromamba__song__sex=02:00:00
+
+BATCH_SIZE__neuromamba__song__age=4
+TIME_LIMIT__neuromamba__song__age=02:00:00
+
+BATCH_SIZE__neuromamba__song__context=4
+TIME_LIMIT__neuromamba__song__context=02:00:00
+
+# Brain-JEPA - SONG
+BATCH_SIZE__brainjepa__song__sex=8
+TIME_LIMIT__brainjepa__song__sex=02:00:00
+
+BATCH_SIZE__brainjepa__song__age=8
+TIME_LIMIT__brainjepa__song__age=02:00:00
+
+BATCH_SIZE__brainjepa__song__context=8
+TIME_LIMIT__brainjepa__song__context=02:00:00
+
+# ============================================================
+# MrBean Dataset (53 subjects)
+# ============================================================
+
+# SwiFT - MrBean
+BATCH_SIZE__swift__mrbean__content=4
+TIME_LIMIT__swift__mrbean__content=02:00:00
+
+BATCH_SIZE__swift__mrbean__ordering=4
+TIME_LIMIT__swift__mrbean__ordering=02:00:00
+
+# NeuroMamba - MrBean
+BATCH_SIZE__neuromamba__mrbean__content=4
+TIME_LIMIT__neuromamba__mrbean__content=02:00:00
+
+BATCH_SIZE__neuromamba__mrbean__ordering=4
+TIME_LIMIT__neuromamba__mrbean__ordering=02:00:00
+
+# Brain-JEPA - MrBean
+BATCH_SIZE__brainjepa__mrbean__content=8
+TIME_LIMIT__brainjepa__mrbean__content=02:00:00
+
+BATCH_SIZE__brainjepa__mrbean__ordering=8
+TIME_LIMIT__brainjepa__mrbean__ordering=02:00:00
 
 # PCA-Ridge - LePetitPrince
 TIME_LIMIT__pca_ridge__lepetitprince__sex=00:30:00
