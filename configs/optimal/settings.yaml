@@ -1,0 +1,153 @@
+# Optimal Settings for BEACON Benchmark
+# Auto-updated after each job completion
+# Manual overrides preserved in 'overrides' section
+
+schema_version: "1.0"
+last_updated: "2026-01-07T19:00:00"
+
+# Global defaults (fallback when no specific setting exists)
+defaults:
+  batch_size: 2
+  epochs: 50
+  learning_rate: 0.0001
+  patience: 10
+  time_limit: "01:00:00"
+  mem_limit: "32G"
+  gpu_memory_buffer: 1.2  # 20% safety margin for time estimates
+
+# Model-level defaults
+models:
+  pca_ridge:
+    gpu: false
+    node_preference: ["node2", "node4"]
+    time_limit: "06:00:00"
+    mem_limit: "32G"
+
+  swift:
+    gpu: true
+    node_preference: ["node1"]  # swiftio env only accessible from node1
+    time_limit: "02:00:00"
+    mem_limit: "48G"
+    batch_size: 2
+    python_env: "/home/connectome/kimbo/.conda/envs/swiftio/bin/python"
+
+  neuromamba:
+    gpu: true
+    node_preference: ["node1", "node3"]
+    time_limit: "02:00:00"
+    mem_limit: "48G"
+    batch_size: 4
+    python_env: "/scratch/connectome/kimbo/env/neuromamba/bin/python"
+
+  brainjepa:
+    gpu: true
+    node_preference: ["node1", "node3"]
+    time_limit: "02:00:00"
+    mem_limit: "32G"
+    batch_size: 4
+    python_env: "/scratch/connectome/kimbo/conda_envs/brainjepa/bin/python"
+
+# Per-(model, dataset, task) optimal settings
+# Key format: "{model}.{dataset}.{task}"
+# Auto-populated from experiment results
+experiments:
+  # SwiFT - LePetitPrince
+  swift.lepetitprince.sex:
+    batch_size: 2
+    time_limit: "00:30:00"
+    observed:
+      gpu_memory_peak_gb: 10.2
+      one_epoch_time_seconds: 11.5
+      train_time_seconds: 57.5  # 5-fold CV
+      last_experiment_id: "swift_sex_sc_20260107_180422"
+      last_run_date: "2026-01-07"
+
+  swift.lepetitprince.age:
+    batch_size: 2
+    time_limit: "00:30:00"
+    observed:
+      gpu_memory_peak_gb: 10.2
+      one_epoch_time_seconds: 11.0
+      last_experiment_id: "swift_age_sc_20260107_180817"
+      last_run_date: "2026-01-07"
+
+  # NeuroMamba - LePetitPrince
+  neuromamba.lepetitprince.sex:
+    batch_size: 4
+    time_limit: "01:30:00"
+    observed:
+      gpu_memory_peak_gb: 23.6
+      one_epoch_time_seconds: 51.2
+      last_experiment_id: "neuromamba_sex_sc_20260107_174712"
+      last_run_date: "2026-01-07"
+
+  neuromamba.lepetitprince.age:
+    batch_size: 4
+    time_limit: "01:30:00"
+    observed:
+      gpu_memory_peak_gb: 23.9
+      one_epoch_time_seconds: 41.5
+      last_experiment_id: "neuromamba_age_sc_20260107_182411"
+      last_run_date: "2026-01-07"
+
+  # Brain-JEPA - LePetitPrince
+  brainjepa.lepetitprince.sex:
+    batch_size: 4
+    time_limit: "00:30:00"
+    observed:
+      gpu_memory_peak_gb: 8.2
+      one_epoch_time_seconds: 6.4
+      last_experiment_id: "brainjepa_sex_sc_20260107_174737"
+      last_run_date: "2026-01-07"
+
+  brainjepa.lepetitprince.age:
+    batch_size: 4
+    time_limit: "00:30:00"
+    observed:
+      gpu_memory_peak_gb: 8.2
+      one_epoch_time_seconds: 6.1
+      last_experiment_id: "brainjepa_age_sc_20260107_180825"
+      last_run_date: "2026-01-07"
+
+  # PCA-Ridge - LePetitPrince
+  pca_ridge.lepetitprince.sex:
+    time_limit: "00:30:00"
+    observed:
+      train_time_seconds: 1200  # ~20 min for 5-fold CV
+      last_experiment_id: "pca_ridge_sex_sc_20260107_181520"
+      last_run_date: "2026-01-07"
+
+  pca_ridge.lepetitprince.age:
+    time_limit: "00:30:00"
+    observed:
+      train_time_seconds: 1200
+      last_experiment_id: "pca_ridge_age_sc_20260107_181804"
+      last_run_date: "2026-01-07"
+
+# Manual overrides (NEVER auto-updated)
+# Use this section for known special cases
+overrides:
+  # SONG dataset requires extended time due to 7 runs per subject (~30min loading)
+  pca_ridge.song.sex:
+    time_limit: "02:00:00"
+    reason: "26 subjects x 7 runs = 182 NIfTI files, ~30min loading time"
+
+  pca_ridge.song.age:
+    time_limit: "02:00:00"
+    reason: "26 subjects x 7 runs = 182 NIfTI files, ~30min loading time"
+
+  pca_ridge.song.context:
+    time_limit: "02:00:00"
+    reason: "26 subjects x 7 runs = 182 NIfTI files, ~30min loading time"
+
+  # Narratives is large dataset
+  pca_ridge.narratives.sex:
+    time_limit: "06:00:00"
+    reason: "345 scans, large dataset"
+
+  pca_ridge.narratives.age:
+    time_limit: "06:00:00"
+    reason: "345 scans, large dataset"
+
+  # MrBean has no demographics
+  # Note: mrbean only supports content, ordering tasks (no sex/age)

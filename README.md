@@ -179,7 +179,7 @@ python -m beacon.web.app
 | Tab | Purpose |
 |-----|---------|
 | **Leaderboard** | Rankings by benchmark, filterable by metric |
-| **Datasets** | 5 datasets, 553 subjects, detailed task catalog with difficulty |
+| **Datasets** | 6 datasets, 583 subjects, detailed task catalog with difficulty |
 | **Comparison** | Multi-model comparison with Radar & Bar charts |
 | **Submit** | Upload eval.yaml, auto-validate, add to leaderboard |
 
@@ -349,7 +349,8 @@ Raw BIDS Data
 | Sherlock | Movie | 16 | EN | Ready |
 | Mr. Bean | Movie (comedy) | 53 | Non-verbal | Ready |
 | SONG | Movie + CPT | 27 | Korean | Ready |
-| **Total** | | **553** | | |
+| GBU Temporal | Movie | 30 | EN | Preprocessing |
+| **Total** | | **583** | | |
 
 ### fMRI Acquisition Parameters
 
@@ -360,6 +361,7 @@ Raw BIDS Data
 | Sherlock | 1.5s | 2×2×2 mm | 97×115×97 | MNI152NLin2009cAsym |
 | Mr. Bean | 1.0s | 2×2×2 mm | 97×115×97 | MNI152NLin2009cAsym |
 | SONG | 1.0s | 2×2×2 mm | 97×115×97 | MNI152NLin2009cAsym |
+| GBU Temporal | 1.5s | 2×2×2 mm | 97×115×97 | MNI152NLin2009cAsym |
 
 > See [DATASETS.md](DATASETS.md) for detailed information, annotations, and possible tasks.
 

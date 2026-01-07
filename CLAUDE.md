@@ -2,6 +2,27 @@
 
 This file provides guidance to Claude Code when working with this repository.
 
+## Session Start Checklist (IMPORTANT)
+
+**벤치마크 실험 관련 작업 시작 전 반드시 확인:**
+
+1. **Batch 최적화 제안 확인**:
+   ```bash
+   cat configs/optimal/suggestions.yaml
+   ```
+   - `pending_suggestions`가 있으면 사용자에게 알림
+   - 예: "SwiFT lepetitprince sex: batch_size 2→4 권장 (GPU 42% 사용)"
+
+2. **실행 중인 작업 확인**:
+   ```bash
+   squeue -u $(whoami) --format="%.10i %.15j %.8T %.10M"
+   ```
+
+3. **최근 완료된 결과 확인** (필요시):
+   ```bash
+   ls -lt results/*.yaml | head -5
+   ```
+
 ## Build & Development Commands
 
 ```bash
@@ -403,6 +424,83 @@ python script.py --task all
 | `swift` | `/scratch/.../neuromamba/bin/python` | Yes |
 | `neuromamba` | `/scratch/.../neuromamba/bin/python` | Yes |
 | `brain_jepa` | `/scratch/.../brainjepa/bin/python` | Yes |
+
+## Optimal Settings (실험별 최적 설정 자동화)
+
+**목적**: (model, dataset, task) 조합별로 최적 설정(batch_size, GPU memory, time limit)을 자동 저장/적용
+
+**현재 환경**: Transconnectome Lab Server (RTX A5000 24GB × 8)
+- 다른 서버에서는 `configs/optimal/README.md` 참조하여 설정 수정 필요
+
+### 파일 구조
+
+```
+configs/optimal/
+├── settings.cache          # Shell-readable 설정 (bash에서 source)
+├── settings.yaml           # YAML 설정 (Python용)
+├── suggestions.yaml        # Batch 최적화 제안 (Claude 리마인드용)
+├── settings.cache.template # 다른 서버용 템플릿
+└── README.md               # 환경 문서 + 사용법
+```
+
+### 설정 조회 (Pure Bash - 로그인 노드에서 실행 가능)
+
+```bash
+# 모든 설정 조회
+./scripts/get_optimal_settings.sh --model swift --dataset lepetitprince --task sex
+# 출력: BATCH_SIZE="2" TIME_LIMIT="00:30:00" ...
+
+# eval로 변수 설정
+eval $(./scripts/get_optimal_settings.sh --model swift --dataset lepetitprince --task sex)
+echo $BATCH_SIZE  # 2
+
+# 특정 필드만 조회
+./scripts/get_optimal_settings.sh --model neuromamba --dataset song --task age --field BATCH_SIZE
+```
+
+### 설정 우선순위
+
+```
+1. OVERRIDE__model__dataset__task  # 수동 설정 (최우선, 자동 업데이트 안됨)
+2. SETTING__model__dataset__task   # 실험별 자동 학습된 설정
+3. DEFAULT__model__SETTING         # 모델 기본값
+4. 전역 기본값 (BATCH_SIZE=2, TIME_LIMIT=01:00:00)
+```
+
+### 자동 업데이트 (SLURM Job 완료 시)
+
+`run_benchmark.py`가 Job 완료 후 자동으로:
+1. `settings.cache`/`settings.yaml`에 GPU memory, time 기록
+2. GPU 여유 있으면 `suggestions.yaml`에 batch 증가 제안 추가
+
+```python
+# run_benchmark.py에서 자동 호출됨
+from beacon.core.optimal_settings import OptimalSettings
+opt = OptimalSettings()
+opt.update_from_result(result_yaml_path)
+```
+
+### Batch Size 제안 확인
+
+Claude 세션 시작 시 `suggestions.yaml` 확인하여 제안 알림:
+```yaml
+# suggestions.yaml 예시
+pending_suggestions:
+  - model: swift
+    dataset: lepetitprince
+    task: sex
+    current_batch_size: 2
+    suggested_batch_size: 4
+    reason: "GPU 사용률 42% (10.2GB / 24GB)"
+```
+
+### 다른 서버에서 사용
+
+1. `cp configs/optimal/settings.cache.template configs/optimal/settings.cache`
+2. 서버 스펙에 맞게 `SERVER_GPU_MEMORY_GB`, Python 경로 수정
+3. 1-epoch 테스트 실행하여 설정 자동 학습
+
+자세한 내용: `configs/optimal/README.md` 참조
 
 ## Usage Examples
 

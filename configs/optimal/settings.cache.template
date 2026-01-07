@@ -1,0 +1,69 @@
+# Optimal Settings Template for BEACON Benchmark
+# Copy this file to settings.cache and customize for your server
+#
+# Usage:
+#   cp configs/optimal/settings.cache.template configs/optimal/settings.cache
+#   # Then edit the values below for your hardware
+
+# Last updated: (auto-updated by jobs)
+
+# ============================================================
+# SERVER ENVIRONMENT (수정 필요)
+# ============================================================
+# GPU Memory in GB (nvidia-smi로 확인)
+# RTX 2080: 8, RTX 3080: 12, RTX A5000/3090: 24, A100: 40/80
+SERVER_GPU_MEMORY_GB=24
+
+# ============================================================
+# MODEL DEFAULTS (서버 환경에 맞게 수정)
+# ============================================================
+
+# PCA-Ridge (CPU baseline)
+DEFAULT__pca_ridge__GPU=false
+DEFAULT__pca_ridge__NODE=node2
+DEFAULT__pca_ridge__TIME_LIMIT=06:00:00
+DEFAULT__pca_ridge__MEM_LIMIT=32G
+DEFAULT__pca_ridge__PYTHON=/path/to/python
+
+# SwiFT (requires monai)
+DEFAULT__swift__GPU=true
+DEFAULT__swift__NODE=node1
+DEFAULT__swift__TIME_LIMIT=02:00:00
+DEFAULT__swift__MEM_LIMIT=48G
+DEFAULT__swift__BATCH_SIZE=2
+DEFAULT__swift__PYTHON=/path/to/swiftio/python
+
+# NeuroMamba
+DEFAULT__neuromamba__GPU=true
+DEFAULT__neuromamba__NODE=node1
+DEFAULT__neuromamba__TIME_LIMIT=02:00:00
+DEFAULT__neuromamba__MEM_LIMIT=48G
+DEFAULT__neuromamba__BATCH_SIZE=4
+DEFAULT__neuromamba__PYTHON=/path/to/neuromamba/python
+
+# Brain-JEPA
+DEFAULT__brainjepa__GPU=true
+DEFAULT__brainjepa__NODE=node1
+DEFAULT__brainjepa__TIME_LIMIT=02:00:00
+DEFAULT__brainjepa__MEM_LIMIT=32G
+DEFAULT__brainjepa__BATCH_SIZE=4
+DEFAULT__brainjepa__PYTHON=/path/to/brainjepa/python
+
+# ============================================================
+# EXPERIMENT SETTINGS (자동으로 채워짐)
+# 1-epoch 테스트 실행 후 자동 업데이트됨
+# ============================================================
+
+# 예시 (실험 후 자동 추가):
+# BATCH_SIZE__swift__lepetitprince__sex=4
+# TIME_LIMIT__swift__lepetitprince__sex=00:30:00
+# GPU_MEMORY__swift__lepetitprince__sex=10.2
+
+# ============================================================
+# OVERRIDES (수동 설정, 자동 업데이트 안됨)
+# 특수한 경우에만 사용 (예: 데이터 로딩이 오래 걸리는 경우)
+# ============================================================
+
+# 예시:
+# TIME_LIMIT__pca_ridge__song__sex=02:00:00
+# OVERRIDE__pca_ridge__song__sex=true

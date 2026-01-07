@@ -59,6 +59,22 @@ def reset_gpu_peak_memory() -> None:
     except ImportError:
         pass
 
+
+def get_gpu_peak_memory() -> Optional[float]:
+    """Get peak GPU memory usage in GB.
+
+    Returns:
+        Peak GPU memory in GB, or None if GPU not available.
+    """
+    try:
+        import torch
+        if torch.cuda.is_available():
+            return torch.cuda.max_memory_allocated() / 1e9
+    except ImportError:
+        pass
+    return None
+
+
 from beacon.evaluation.results import EvalResult
 
 # ============================================================
@@ -831,6 +847,9 @@ def main():
             data_dir=data_dir,
         )
 
+        # Get GPU memory usage
+        gpu_memory_peak = get_gpu_peak_memory()
+
         # Create EvalResult
         eval_result = EvalResult(
             experiment_id=experiment_id,
@@ -843,6 +862,12 @@ def main():
                 "mean": results["cv_metrics"],
                 "std": results["cv_std"],
                 "fold_results": results["fold_results"],
+            },
+            resources={
+                "train_time_seconds": results["train_time"],
+                "gpu_memory_peak_gb": gpu_memory_peak,
+                "batch_size": config.get("batch_size"),
+                "epochs": config.get("epochs"),
             },
             metadata={
                 "train_metrics": results["train_metrics"],
@@ -860,6 +885,30 @@ def main():
         eval_result.to_yaml(yaml_path)
         print(f"\nResults saved to: {yaml_path}")
         print(eval_result)
+
+        # Update optimal settings (auto-update for next runs)
+        # Skip if metrics contain NaN (indicates failed training)
+        has_nan = any(
+            isinstance(v, float) and np.isnan(v)
+            for v in results["test_metrics"].values()
+        )
+        if has_nan:
+            print("[WARN] Skipping optimal settings update - metrics contain NaN")
+        else:
+            try:
+                from beacon.core.optimal_settings import OptimalSettings
+                opt = OptimalSettings()
+                opt.update_from_result(
+                    model=args.model,
+                    dataset=args.dataset,
+                    task=current_task,
+                    gpu_memory_peak_gb=gpu_memory_peak,
+                    train_time_seconds=results["train_time"],
+                    batch_size=config.get("batch_size"),
+                    experiment_id=experiment_id,
+                )
+            except Exception as e:
+                print(f"[WARN] Failed to update optimal settings: {e}")
 
     print(f"\n{'='*60}")
     print(f"ALL {len(task_list)} TASKS COMPLETED")

@@ -26,6 +26,7 @@ BATCH_SIZE=""
 TEST_TIME=false
 DISTRIBUTE_CPU=false
 CPU_NODE_COUNTER=0
+AUTO_SETTINGS=false
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -78,6 +79,10 @@ while [[ $# -gt 0 ]]; do
             DISTRIBUTE_CPU=true
             shift
             ;;
+        --auto)
+            AUTO_SETTINGS=true
+            shift
+            ;;
         --reset-cpu-counter)
             rm -f /tmp/beacon_cpu_node_counter
             echo "CPU node counter reset."
@@ -96,8 +101,9 @@ while [[ $# -gt 0 ]]; do
             echo "  --mem       Memory limit (default: 32G)"
             echo "  --epochs    Number of epochs (default: 50 for FM)"
             echo "  --batch-size Batch size for training"
-            echo "  --test-time Run 1-epoch test to measure timing (sets --epochs 1, --time 00:15:00)"
+            echo "  --test-time Run 1-epoch test to measure timing (sets --epochs 1, --time 06:00:00)"
             echo "  --distribute-cpu  Distribute CPU jobs across node2/node4 (for pca_ridge)"
+            echo "  --auto      Auto-apply optimal settings from configs/optimal/settings.cache"
             echo "  --reset-cpu-counter  Reset the CPU node distribution counter"
             echo "  --dry-run   Print commands without submitting"
             exit 0
@@ -273,21 +279,46 @@ if [[ -n "$SCALAR_TASKS" ]]; then
             LOG_FILE="$LOG_DIR/${JOB_NAME}_%j.out"
             ERR_FILE="$LOG_DIR/${JOB_NAME}_%j.err"
 
+            # Auto-apply optimal settings if --auto flag is set
+            TASK_TIME="$TIME"
+            TASK_BATCH="$BATCH_SIZE"
+            TASK_MEM="$MEM"
+            if [[ "$AUTO_SETTINGS" == true ]]; then
+                echo "[AUTO] Loading optimal settings for $MODEL/$DATASET/$TASK..."
+                OPT_OUTPUT=$("$SCRIPT_DIR/get_optimal_settings.sh" --model "$MODEL" --dataset "$DATASET" --task "$TASK" 2>/dev/null || echo "")
+                if [[ -n "$OPT_OUTPUT" ]]; then
+                    # Parse output without overwriting existing vars
+                    OPT_BATCH=$(echo "$OPT_OUTPUT" | grep '^BATCH_SIZE=' | cut -d'"' -f2)
+                    OPT_TIME=$(echo "$OPT_OUTPUT" | grep '^TIME_LIMIT=' | cut -d'"' -f2)
+                    OPT_MEM=$(echo "$OPT_OUTPUT" | grep '^MEM_LIMIT=' | cut -d'"' -f2)
+                    OPT_SOURCE=$(echo "$OPT_OUTPUT" | grep '^SETTINGS_SOURCE=' | cut -d'"' -f2)
+                    # Only override if user didn't specify (check against defaults)
+                    [[ -z "$BATCH_SIZE" && -n "$OPT_BATCH" ]] && TASK_BATCH="$OPT_BATCH"
+                    [[ "$TIME" == "01:00:00" && -n "$OPT_TIME" ]] && TASK_TIME="$OPT_TIME"
+                    [[ "$MEM" == "32G" && -n "$OPT_MEM" ]] && TASK_MEM="$OPT_MEM"
+                    echo "[AUTO] Applied: batch=$TASK_BATCH, time=$TASK_TIME, mem=$TASK_MEM (source: ${OPT_SOURCE:-default})"
+                fi
+            fi
+
+            # Override SLURM opts with task-specific values
+            TASK_SLURM_OPTS="--cpus-per-task=4 --mem=$TASK_MEM --time=$TASK_TIME --nodelist=$NODE"
+            [[ "$GPU" == true ]] && TASK_SLURM_OPTS="$TASK_SLURM_OPTS --gres=gpu:1"
+
             CMD="$PYTHON -u $PROJECT_DIR/scripts/run_benchmark.py --model $MODEL --dataset $DATASET --tasks \"$TASK\""
             if [[ -n "$EPOCHS" ]]; then
                 CMD="$CMD --epochs $EPOCHS"
             fi
-            if [[ -n "$BATCH_SIZE" ]]; then
-                CMD="$CMD --batch-size $BATCH_SIZE"
+            if [[ -n "$TASK_BATCH" ]]; then
+                CMD="$CMD --batch-size $TASK_BATCH"
             fi
 
             if [[ "$DRY_RUN" == true ]]; then
-                echo "[DRY-RUN] sbatch --job-name=$JOB_NAME --output=$LOG_FILE --error=$ERR_FILE $SLURM_OPTS --wrap=\"$CMD\""
+                echo "[DRY-RUN] sbatch --job-name=$JOB_NAME --output=$LOG_FILE --error=$ERR_FILE $TASK_SLURM_OPTS --wrap=\"$CMD\""
             else
                 OUTPUT=$(sbatch --job-name="$JOB_NAME" \
                     --output="$LOG_FILE" \
                     --error="$ERR_FILE" \
-                    $SLURM_OPTS \
+                    $TASK_SLURM_OPTS \
                     --wrap="$CMD")
                 JOB_ID=$(echo "$OUTPUT" | awk '{print $4}')
                 JOB_IDS="$JOB_IDS $JOB_ID"

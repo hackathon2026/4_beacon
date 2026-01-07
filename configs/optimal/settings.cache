@@ -1,0 +1,94 @@
+# Auto-generated shell cache for optimal settings
+# Format: SETTING__MODEL__DATASET__TASK=value
+# Source this file and use lookup function
+# Updated by SLURM jobs after completion
+
+# Last updated: 2026-01-07T19:00:00
+
+# ============================================================
+# MODEL DEFAULTS
+# ============================================================
+
+# PCA-Ridge defaults
+DEFAULT__pca_ridge__GPU=false
+DEFAULT__pca_ridge__NODE=node2
+DEFAULT__pca_ridge__TIME_LIMIT=06:00:00
+DEFAULT__pca_ridge__MEM_LIMIT=32G
+DEFAULT__pca_ridge__PYTHON=/scratch/connectome/kimbo/env/neuromamba/bin/python
+
+# SwiFT defaults
+DEFAULT__swift__GPU=true
+DEFAULT__swift__NODE=node1
+DEFAULT__swift__TIME_LIMIT=02:00:00
+DEFAULT__swift__MEM_LIMIT=48G
+DEFAULT__swift__BATCH_SIZE=2
+DEFAULT__swift__PYTHON=/home/connectome/kimbo/.conda/envs/swiftio/bin/python
+
+# NeuroMamba defaults
+DEFAULT__neuromamba__GPU=true
+DEFAULT__neuromamba__NODE=node1
+DEFAULT__neuromamba__TIME_LIMIT=02:00:00
+DEFAULT__neuromamba__MEM_LIMIT=48G
+DEFAULT__neuromamba__BATCH_SIZE=4
+DEFAULT__neuromamba__PYTHON=/scratch/connectome/kimbo/env/neuromamba/bin/python
+
+# Brain-JEPA defaults
+DEFAULT__brainjepa__GPU=true
+DEFAULT__brainjepa__NODE=node1
+DEFAULT__brainjepa__TIME_LIMIT=02:00:00
+DEFAULT__brainjepa__MEM_LIMIT=32G
+DEFAULT__brainjepa__BATCH_SIZE=4
+DEFAULT__brainjepa__PYTHON=/scratch/connectome/kimbo/conda_envs/brainjepa/bin/python
+
+# ============================================================
+# EXPERIMENT SETTINGS (model.dataset.task)
+# ============================================================
+
+# SwiFT - LePetitPrince
+BATCH_SIZE__swift__lepetitprince__sex=2
+TIME_LIMIT__swift__lepetitprince__sex=00:30:00
+GPU_MEMORY__swift__lepetitprince__sex=10.2
+
+BATCH_SIZE__swift__lepetitprince__age=2
+TIME_LIMIT__swift__lepetitprince__age=00:30:00
+GPU_MEMORY__swift__lepetitprince__age=10.2
+
+# NeuroMamba - LePetitPrince
+BATCH_SIZE__neuromamba__lepetitprince__sex=4
+TIME_LIMIT__neuromamba__lepetitprince__sex=01:30:00
+GPU_MEMORY__neuromamba__lepetitprince__sex=23.6
+
+BATCH_SIZE__neuromamba__lepetitprince__age=4
+TIME_LIMIT__neuromamba__lepetitprince__age=01:30:00
+GPU_MEMORY__neuromamba__lepetitprince__age=23.9
+
+# Brain-JEPA - LePetitPrince
+BATCH_SIZE__brainjepa__lepetitprince__sex=4
+TIME_LIMIT__brainjepa__lepetitprince__sex=00:30:00
+GPU_MEMORY__brainjepa__lepetitprince__sex=8.2
+
+BATCH_SIZE__brainjepa__lepetitprince__age=4
+TIME_LIMIT__brainjepa__lepetitprince__age=00:30:00
+GPU_MEMORY__brainjepa__lepetitprince__age=8.2
+
+# PCA-Ridge - LePetitPrince
+TIME_LIMIT__pca_ridge__lepetitprince__sex=00:30:00
+TIME_LIMIT__pca_ridge__lepetitprince__age=00:30:00
+
+# ============================================================
+# OVERRIDES (manual, never auto-updated)
+# ============================================================
+
+# SONG - extended time for data loading (26 subjects x 7 runs)
+TIME_LIMIT__pca_ridge__song__sex=02:00:00
+TIME_LIMIT__pca_ridge__song__age=02:00:00
+TIME_LIMIT__pca_ridge__song__context=02:00:00
+OVERRIDE__pca_ridge__song__sex=true
+OVERRIDE__pca_ridge__song__age=true
+OVERRIDE__pca_ridge__song__context=true
+
+# Narratives - large dataset (345 scans)
+TIME_LIMIT__pca_ridge__narratives__sex=06:00:00
+TIME_LIMIT__pca_ridge__narratives__age=06:00:00
+OVERRIDE__pca_ridge__narratives__sex=true
+OVERRIDE__pca_ridge__narratives__age=true

@@ -1,0 +1,63 @@
+# Pending Batch Size Optimization Suggestions
+# Claude will remind about these when running experiments
+# Auto-populated when GPU usage < 50%
+
+schema_version: "1.0"
+last_updated: "2026-01-07T19:00:00"
+
+# Pending suggestions for batch size optimization
+# Each entry represents a potential optimization opportunity
+pending_suggestions:
+  # SwiFT uses only 42% GPU (10.2GB / 24GB) - can increase batch_size
+  - model: swift
+    dataset: lepetitprince
+    task: sex
+    current_batch_size: 2
+    suggested_batch_size: 4
+    gpu_memory_used_gb: 10.2
+    gpu_memory_total_gb: 24.0
+    gpu_utilization_pct: 42.5
+    reason: "GPU utilization 42.5% - can safely double batch_size"
+    created_date: "2026-01-07"
+    experiment_id: "swift_sex_sc_20260107_180422"
+
+  - model: swift
+    dataset: lepetitprince
+    task: age
+    current_batch_size: 2
+    suggested_batch_size: 4
+    gpu_memory_used_gb: 10.2
+    gpu_memory_total_gb: 24.0
+    gpu_utilization_pct: 42.5
+    reason: "GPU utilization 42.5% - can safely double batch_size"
+    created_date: "2026-01-07"
+    experiment_id: "swift_age_sc_20260107_180817"
+
+  # Brain-JEPA uses only 34% GPU (8.2GB / 24GB) - can increase significantly
+  - model: brainjepa
+    dataset: lepetitprince
+    task: sex
+    current_batch_size: 4
+    suggested_batch_size: 8
+    gpu_memory_used_gb: 8.2
+    gpu_memory_total_gb: 24.0
+    gpu_utilization_pct: 34.2
+    reason: "GPU utilization 34.2% - can double batch_size"
+    created_date: "2026-01-07"
+    experiment_id: "brainjepa_sex_sc_20260107_174737"
+
+  - model: brainjepa
+    dataset: lepetitprince
+    task: age
+    current_batch_size: 4
+    suggested_batch_size: 8
+    gpu_memory_used_gb: 8.2
+    gpu_memory_total_gb: 24.0
+    gpu_utilization_pct: 34.2
+    reason: "GPU utilization 34.2% - can double batch_size"
+    created_date: "2026-01-07"
+    experiment_id: "brainjepa_age_sc_20260107_180825"
+
+# Applied suggestions (history)
+# Moved here when user approves a suggestion
+applied_suggestions: []
