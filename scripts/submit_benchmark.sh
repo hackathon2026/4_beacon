@@ -21,6 +21,8 @@ DRY_RUN=false
 NODE="node1"
 TIME="01:00:00"
 MEM="32G"
+EPOCHS=""
+TEST_TIME=false
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -57,6 +59,14 @@ while [[ $# -gt 0 ]]; do
             DRY_RUN=true
             shift
             ;;
+        --epochs)
+            EPOCHS="$2"
+            shift 2
+            ;;
+        --test-time)
+            TEST_TIME=true
+            shift
+            ;;
         -h|--help)
             echo "Usage: $0 --model MODEL --dataset DATASET --tasks \"task1 task2 ...\""
             echo ""
@@ -68,6 +78,8 @@ while [[ $# -gt 0 ]]; do
             echo "  --node      Node to use (default: node1)"
             echo "  --time      Time limit (default: 01:00:00)"
             echo "  --mem       Memory limit (default: 32G)"
+            echo "  --epochs    Number of epochs (default: 50 for FM)"
+            echo "  --test-time Run 1-epoch test to measure timing (sets --epochs 1, --time 00:15:00)"
             echo "  --dry-run   Print commands without submitting"
             exit 0
             ;;
@@ -83,6 +95,13 @@ if [[ -z "$MODEL" || -z "$DATASET" || -z "$TASKS" ]]; then
     echo "Error: --model, --dataset, and --tasks are required"
     echo "Run with --help for usage"
     exit 1
+fi
+
+# Handle test-time mode: 1 epoch, 15 min timeout
+if [[ "$TEST_TIME" == true ]]; then
+    EPOCHS="1"
+    TIME="00:15:00"
+    echo "[TEST-TIME MODE] Running 1 epoch with 15 min timeout"
 fi
 
 # Select Python environment and node based on model
@@ -173,6 +192,10 @@ for TASK in $TASKS; do
             CMD="$PYTHON -u $PROJECT_DIR/scripts/$SCRIPT --dataset $DATASET --model $MODEL --target $TASK --story pieman --hrf-method shift"
         else
             CMD="$PYTHON -u $PROJECT_DIR/scripts/$SCRIPT --dataset $DATASET --model $MODEL --target $TASK --hrf-method shift"
+        fi
+        # Add epochs parameter for FM models (not pca_ridge)
+        if [[ -n "$EPOCHS" && "$MODEL" != "pca_ridge" ]]; then
+            CMD="$CMD --epochs $EPOCHS"
         fi
     else
         # Scalar task - use standard benchmark script

@@ -231,11 +231,108 @@ voxel_data = resampler.transform(fmri_data, affine, subject_id="sub-01")
 /scratch/connectome/kimbo/SwiFT_v2/
 ```
 
+## fMRIPrep Preprocessing
+
+### 경로 및 리소스
+
+```bash
+# fMRIPrep 관련 경로
+SINGULARITY_IMG="/scratch/connectome/kimbo/singularity_images/fmriprep-23.2.1.sif"
+FS_LICENSE="/scratch/connectome/kimbo/beacon-benchmark/license.txt"
+TEMPLATEFLOW_DIR="/scratch/connectome/kimbo/templateflow"
+WORK_DIR="/scratch/connectome/kimbo/fmriprep_work_sing"
+
+# fMRIPrep 스크립트 위치
+/scratch/connectome/kimbo/beacon-benchmark/scripts/fmriprep/
+├── singularity_node4_norecon.sh      # 기본 템플릿
+├── singularity_mrbean_node2.sh       # Mr. Bean 예시
+├── singularity_song_node4.sh         # SONG 예시
+└── rerun_*_failed.sh                 # 실패 재처리 스크립트
+```
+
+### 기본 실행 명령어
+
+```bash
+singularity run --cleanenv \
+    -B ${BIDS_DIR}:/data:ro \
+    -B ${OUTPUT_DIR}:/out \
+    -B ${WORK_DIR}:/work \
+    -B ${FS_LICENSE}:/opt/freesurfer/license.txt:ro \
+    -B ${TEMPLATEFLOW_DIR}:/opt/templateflow \
+    ${SINGULARITY_IMG} \
+    /data /out participant \
+    --participant-label ${SUBJECT_ID} \
+    --output-spaces MNI152NLin2009cAsym:res-2 \
+    --use-syn-sdc \
+    --fs-no-reconall \
+    --nprocs 32 \
+    --omp-nthreads 8 \
+    --mem-mb 115000 \
+    -w /work \
+    --skip_bids_validation
+```
+
+### 데이터셋별 SDC 설정
+
+| Dataset | SDC Option | 이유 |
+|---------|------------|------|
+| Narratives (ds002345) | `--use-syn-sdc` | PhaseEncodingDirection 있음 |
+| Sherlock | `--ignore fieldmaps` | PhaseEncodingDirection 없음 |
+| Mr. Bean | `--use-syn-sdc` | PhaseEncodingDirection 있음 |
+| SONG | `--use-syn-sdc` | PhaseEncodingDirection 있음 |
+| UT Austin NL (ds003020) | `--use-syn-sdc` | PhaseEncodingDirection 있음 |
+
+### 노드 선택
+
+- **node2, node4**: CPU 전용 노드 → fMRIPrep 실행에 적합
+- **node1, node3**: GPU 노드 → Foundation model 학습에 사용 (fMRIPrep 비권장)
+
+### 새 데이터셋 fMRIPrep 실행 시
+
+1. 기존 스크립트 복사: `cp scripts/fmriprep/singularity_node4_norecon.sh scripts/fmriprep/singularity_NEWDATA_node2.sh`
+2. BIDS_DIR, OUTPUT_DIR, SUBJECTS 수정
+3. PhaseEncodingDirection 확인 후 SDC 옵션 결정
+4. `sbatch scripts/fmriprep/singularity_NEWDATA_node2.sh`
+
 ## Benchmark Protocol
 
 - **Test split**: 20% hold-out
 - **CV**: 5-fold on 80% train pool
 - **Random state**: 42
+
+### 실험 전 시간 테스트 원칙 (CRITICAL)
+
+**규칙 0: 1 Epoch 테스트 먼저 실행**
+
+Foundation Model 실험은 항상 1 epoch 테스트를 먼저 실행하여 시간을 측정한 후 full run으로 확장한다.
+
+```bash
+# Step 1: 1 epoch 테스트 (--test-time 플래그)
+./scripts/submit_benchmark.sh --model swift --dataset narratives --tasks "f0" --test-time
+# → 15분 타임아웃으로 제출, 1 epoch만 실행
+
+# Step 2: 결과 확인 (자동 or 수동)
+# 로그에서 "1 epoch time: XXs" 확인
+# 예: 1 epoch = 30s → 50 epochs ≈ 25분 → --time 01:00:00
+
+# Step 3: Full run 제출
+./scripts/submit_benchmark.sh --model swift --dataset narratives --tasks "f0" --time 01:00:00
+```
+
+**시간 추정 공식:**
+```
+estimated_time = (1_epoch_time × n_epochs × 1.2) + data_loading_time
+```
+- 1.2 = 안전 마진 (validation, logging 등)
+- data_loading_time = 첫 로그에서 "Loaded X scans" 전까지 시간
+
+**자동화 Flow:**
+1. `--test-time` 플래그로 제출 시:
+   - `--epochs 1`, `--time 00:15:00` 자동 설정
+   - Job 완료 후 로그에서 epoch time 파싱
+2. 테스트 완료 후:
+   - Claude가 로그 확인하여 시간 계산
+   - Full run 시간 추천 및 제출
 
 ### Job 제출 규칙 (CRITICAL)
 

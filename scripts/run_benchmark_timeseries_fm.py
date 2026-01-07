@@ -401,8 +401,10 @@ def train_model(
 
     best_val_loss = float('inf')
     patience_counter = 0
+    epoch_times = []
 
     for epoch in range(TRAIN_CONFIG["num_epochs"]):
+        epoch_start = time.time()
         model.train()
         train_losses = []
 
@@ -438,8 +440,15 @@ def train_model(
 
         train_loss = np.mean(train_losses)
         val_loss = np.mean(val_losses)
+        epoch_time = time.time() - epoch_start
+        epoch_times.append(epoch_time)
 
-        print(f"  Epoch {epoch+1}/{TRAIN_CONFIG['num_epochs']}: train_loss={train_loss:.4f}, val_loss={val_loss:.4f}")
+        print(f"  Epoch {epoch+1}/{TRAIN_CONFIG['num_epochs']}: train_loss={train_loss:.4f}, val_loss={val_loss:.4f}, time={epoch_time:.1f}s")
+
+        # Print timing estimate after first epoch (for test-time mode)
+        if epoch == 0:
+            estimated_total = epoch_time * TRAIN_CONFIG["num_epochs"]
+            print(f"  [TIMING] 1 epoch time: {epoch_time:.1f}s → {TRAIN_CONFIG['num_epochs']} epochs ≈ {estimated_total/60:.1f}min")
 
         if val_loss < best_val_loss:
             best_val_loss = val_loss
@@ -509,7 +518,12 @@ def main():
                         choices=["cross_attention", "interpolation"])
     parser.add_argument("--model-variant", default=None,
                         help="Model variant (e.g., fmamba_small, fmamba_base, swin4d_small)")
+    parser.add_argument("--epochs", type=int, default=50,
+                        help="Number of training epochs (default: 50)")
     args = parser.parse_args()
+
+    # Override TRAIN_CONFIG with command line args
+    TRAIN_CONFIG["num_epochs"] = args.epochs
 
     # Validate target is available for dataset
     available_targets = DATASET_CONFIGS[args.dataset]["targets"]
