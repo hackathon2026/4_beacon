@@ -186,7 +186,7 @@ class SherlockDataset(BaseDataset):
             # Load NIfTI
             img = nib.load(matches[0])
             # (X, Y, Z, T) -> (T, X, Y, Z)
-            data = img.get_fdata().transpose(3, 0, 1, 2)
+            data = img.get_fdata().astype(np.float16).transpose(3, 0, 1, 2)
 
             # Apply cropping if requested (for scene alignment)
             if self.apply_cropping and part_name in self.TR_COUNTS:

@@ -135,7 +135,7 @@ class MrBeanDataset(BaseDataset):
         bold_file = self._subject_files[subject_id]
         img = nib.load(bold_file)
         # (X, Y, Z, T) -> (T, X, Y, Z)
-        data = img.get_fdata().transpose(3, 0, 1, 2)
+        data = img.get_fdata().astype(np.float16).transpose(3, 0, 1, 2)
         return data
 
     def _get_subject_metadata(self, subject_id: str) -> Dict[str, Any]:

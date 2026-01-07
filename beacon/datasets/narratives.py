@@ -243,7 +243,7 @@ class NarrativesDataset(BaseDataset):
 
         img = nib.load(file_path)
         # (X, Y, Z, T) -> (T, X, Y, Z)
-        data = img.get_fdata().transpose(3, 0, 1, 2)
+        data = img.get_fdata().astype(np.float16).transpose(3, 0, 1, 2)
         return data
 
     def _get_scan_metadata(self, subject_id: str, story: str) -> Dict[str, Any]:

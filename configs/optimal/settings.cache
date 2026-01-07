@@ -3,7 +3,11 @@
 # Source this file and use lookup function
 # Updated by SLURM jobs after completion
 
-# Last updated: 2026-01-07T19:00:00
+# Last updated: 2026-01-08T06:00:00
+
+# Note: Data loading changed from float64 to float16 (2026-01-08)
+# - Reduces CPU RAM usage by 75% (critical for large datasets like SONG)
+# - GPU memory measurements below still valid (models use float32 internally)
 
 # ============================================================
 # MODEL DEFAULTS

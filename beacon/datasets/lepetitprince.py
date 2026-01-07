@@ -199,7 +199,7 @@ class LePetitPrinceDataset(BaseDataset):
         for f in files_to_load:
             img = nib.load(f)
             # Original shape: (X, Y, Z, T) -> transpose to (T, X, Y, Z)
-            data = img.get_fdata().transpose(3, 0, 1, 2)
+            data = img.get_fdata().astype(np.float16).transpose(3, 0, 1, 2)
             data_list.append(data)
 
         if len(data_list) == 1:

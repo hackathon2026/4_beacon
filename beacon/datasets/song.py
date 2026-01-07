@@ -209,8 +209,8 @@ class SONGDataset(BaseDataset):
                 matches = list(ses_dir.glob(pattern))
                 if matches:
                     img = nib.load(matches[0])
-                    # (X, Y, Z, T) -> (T, X, Y, Z)
-                    data = img.get_fdata().transpose(3, 0, 1, 2)
+                    # (X, Y, Z, T) -> (T, X, Y, Z), convert to float16 to save memory (1/4 of float64)
+                    data = img.get_fdata().astype(np.float16).transpose(3, 0, 1, 2)
                     data_list.append(data)
                     run_lengths[run_name] = data.shape[0]
                     found = True

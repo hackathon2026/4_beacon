@@ -389,6 +389,28 @@ GBU_TASKS = [
     ),
 ]
 
+# Grand Budapest Hotel (ds003017) detailed tasks
+GBH_TASKS = [
+    TaskInfo(
+        task_id="BM-SEX",
+        name="Sex Classification",
+        target="Sex (M/F)",
+        task_type="Scalar Classification",
+        description="성별에 따른 뇌 구조/기능 차이 검증. Movie watching paradigm에서 cross-dataset 비교 가능.",
+        difficulty="Easy",
+        metrics=["Accuracy", "Balanced Accuracy", "AUC"],
+    ),
+    TaskInfo(
+        task_id="BM-AGE",
+        name="Age Regression",
+        target="Age",
+        task_type="Scalar Regression",
+        description="뇌 노화(brain aging) 지표를 모델이 포착하는지 평가. fMRI의 temporal mean을 input으로 사용.",
+        difficulty="Medium",
+        metrics=["MAE", "Correlation"],
+    ),
+]
+
 # SONG detailed tasks (from EDA report)
 SONG_TASKS = [
     # Demographic Tasks
@@ -591,6 +613,22 @@ DATASETS = [
         detailed_tasks=GBU_TASKS,
         openneuro_id="ds001545",
         storage_path="/storage/connectome/kimbo/ds001545/derivatives/",
+        voxel_size="2×2×2 mm",
+        mni_space="MNI152NLin2009cAsym",
+        matrix_size="97×115×97",
+    ),
+    DatasetInfo(
+        dataset_id="budapest",
+        name="Grand Budapest Hotel",
+        description="Grand Budapest Hotel 영화 시청 fMRI. 얼굴 처리(face processing)와 이벤트 구조(event structure) 연구. Visconti di Oleggio Castello et al. (2020). 최소한의 annotation(onset/duration)만 제공되어 Sex/Age 기본 task 위주.",
+        n_subjects=25,
+        paradigm="Movie",
+        tr=1.0,
+        status="preprocessing",
+        tasks=["Sex", "Age"],
+        detailed_tasks=GBH_TASKS,
+        openneuro_id="ds003017",
+        storage_path="/storage/connectome/kimbo/ds003017/derivatives/",
         voxel_size="2×2×2 mm",
         mni_space="MNI152NLin2009cAsym",
         matrix_size="97×115×97",

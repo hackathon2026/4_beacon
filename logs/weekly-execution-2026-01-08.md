@@ -272,9 +272,9 @@ tail -f /scratch/connectome/kimbo/beacon-benchmark/logs/slurm_*.out
 | lepetitprince | sex | 70953 | ✅ | 11.5s | ~10min | 10.2GB | ba=0.50, swiftio env |
 | lepetitprince | age | 70957 | ✅ | 11.0s | ~9min | 10.2GB | mae=3.64, r2=-0.90 |
 | lepetitprince | f0 | | ⏳ | | | | |
-| song | sex | | ⏳ | | | | |
-| song | age | | ⏳ | | | | |
-| song | context | | ⏳ | | | | |
+| song | sex | 71021 | 🏃 | | | | batch=4, 데이터 로딩 중 |
+| song | age | 71022 | 🏃 | | | | batch=4 |
+| song | context | 71023 | 🏃 | | | | batch=4 |
 | song | engagement | | ⏳ | | | | |
 | mrbean | content | | ⏳ | | | | |
 | mrbean | ordering | | ⏳ | | | | |
@@ -286,9 +286,9 @@ tail -f /scratch/connectome/kimbo/beacon-benchmark/logs/slurm_*.out
 | lepetitprince | sex | 70949 | ✅ | 51.2s | ~43min | 23.6GB | ba=0.50, 5-fold CV 완료 |
 | lepetitprince | age | 70963 | ✅ | 41.5s | ~35min | 23.9GB | mae=14.9, 5-fold CV 완료 |
 | lepetitprince | f0 | | ⏳ | | | | |
-| song | sex | | ⏳ | | | | |
-| song | age | | ⏳ | | | | |
-| song | context | | ⏳ | | | | |
+| song | sex | 71024 | 🏃 | | | | batch=4, 데이터 로딩 중 |
+| song | age | 71025 | 🏃 | | | | batch=4 |
+| song | context | 71026 | 🏃 | | | | batch=4 |
 | song | engagement | | ⏳ | | | | |
 | mrbean | content | | ⏳ | | | | |
 | mrbean | ordering | | ⏳ | | | | |
@@ -300,12 +300,18 @@ tail -f /scratch/connectome/kimbo/beacon-benchmark/logs/slurm_*.out
 | lepetitprince | sex | 70950 | ✅ | 6.4s | ~5min | ~2GB | ba=0.50 (expected for 1-epoch) |
 | lepetitprince | age | 70958 | ✅ | 6.1s | ~5min | ~2GB | mae=22.0, r2=-33.0 (1-epoch) |
 | lepetitprince | f0 | | ⏳ | | | | |
-| song | sex | | ⏳ | | | | |
-| song | age | | ⏳ | | | | |
-| song | context | | ⏳ | | | | |
+| song | sex | 71027 | 🏃 | | | | batch=8 |
+| song | age | 71028 | ⏳ | | | | batch=8, pending |
+| song | context | 71029 | ⏳ | | | | batch=8, pending |
 | song | engagement | | ⏳ | | | | |
 | mrbean | content | | ⏳ | | | | |
 | mrbean | ordering | | ⏳ | | | | |
+
+#### PCA-Ridge (MrBean 재제출)
+
+| Dataset | Task | Job ID | Status | Notes |
+|---------|------|--------|--------|-------|
+| mrbean | content, ordering | 71020 | ⏳ | shape 버그 수정 완료, 재제출 |
 
 ---
 
