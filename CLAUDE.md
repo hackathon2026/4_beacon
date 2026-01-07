@@ -193,7 +193,7 @@ voxel_data = resampler.transform(fmri_data, affine, subject_id="sub-01")
 | Model | Python Path | Note |
 |-------|-------------|------|
 | Brain-JEPA | `/scratch/connectome/kimbo/conda_envs/brainjepa/bin/python` | GPU (node1) |
-| SwiFT | `/home/connectome/kimbo/.conda/envs/swiftio/bin/python` | GPU (node1만 접근 가능) |
+| SwiFT | `/home/connectome/kimbo/.conda/envs/swiftio/bin/python` | GPU (node1만), **monai 필수** |
 | NeuroMamba | `/scratch/connectome/kimbo/env/neuromamba/bin/python` | GPU (node1/node2 가능) |
 | Baselines (pca_ridge) | `/scratch/connectome/kimbo/env/neuromamba/bin/python` | CPU (node2 가능) |
 
