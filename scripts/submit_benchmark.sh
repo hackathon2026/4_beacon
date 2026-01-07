@@ -22,7 +22,10 @@ NODE="node1"
 TIME="01:00:00"
 MEM="32G"
 EPOCHS=""
+BATCH_SIZE=""
 TEST_TIME=false
+DISTRIBUTE_CPU=false
+CPU_NODE_COUNTER=0
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -63,9 +66,22 @@ while [[ $# -gt 0 ]]; do
             EPOCHS="$2"
             shift 2
             ;;
+        --batch-size)
+            BATCH_SIZE="$2"
+            shift 2
+            ;;
         --test-time)
             TEST_TIME=true
             shift
+            ;;
+        --distribute-cpu)
+            DISTRIBUTE_CPU=true
+            shift
+            ;;
+        --reset-cpu-counter)
+            rm -f /tmp/beacon_cpu_node_counter
+            echo "CPU node counter reset."
+            exit 0
             ;;
         -h|--help)
             echo "Usage: $0 --model MODEL --dataset DATASET --tasks \"task1 task2 ...\""
@@ -79,7 +95,10 @@ while [[ $# -gt 0 ]]; do
             echo "  --time      Time limit (default: 01:00:00)"
             echo "  --mem       Memory limit (default: 32G)"
             echo "  --epochs    Number of epochs (default: 50 for FM)"
+            echo "  --batch-size Batch size for training"
             echo "  --test-time Run 1-epoch test to measure timing (sets --epochs 1, --time 00:15:00)"
+            echo "  --distribute-cpu  Distribute CPU jobs across node2/node4 (for pca_ridge)"
+            echo "  --reset-cpu-counter  Reset the CPU node distribution counter"
             echo "  --dry-run   Print commands without submitting"
             exit 0
             ;;
@@ -113,24 +132,36 @@ case $MODEL in
     pca_ridge)
         PYTHON="/scratch/connectome/kimbo/env/neuromamba/bin/python"
         # Baselines use CPU nodes by default
-        if [[ "$NODE" == "node1" ]]; then
+        # If user specified --node explicitly, use that
+        # Otherwise default to node2 (or distribute if --distribute-cpu)
+        if [[ "$NODE" == "node1" || "$NODE" == "node3" ]]; then
+            # User didn't specify CPU node, use node2 as default
             NODE="node2"
         fi
         ;;
     swift)
-        PYTHON="/scratch/connectome/kimbo/env/neuromamba/bin/python"
+        # SwiFT requires swiftio env with monai installed
+        # swiftio is in /home, only accessible from node1
+        PYTHON="/home/connectome/kimbo/.conda/envs/swiftio/bin/python"
         GPU=true
-        NODE="node1"  # GPU required
+        # Force node1 only (swiftio env in /home not accessible from node3)
+        NODE="node1"
         ;;
     neuromamba)
         PYTHON="/scratch/connectome/kimbo/env/neuromamba/bin/python"
         GPU=true
-        NODE="node1"  # GPU required
+        # Keep user-specified node if it's a GPU node, otherwise default to node1
+        if [[ "$NODE" != "node1" && "$NODE" != "node3" ]]; then
+            NODE="node1"
+        fi
         ;;
     brain_jepa|brainjepa)
         PYTHON="/scratch/connectome/kimbo/conda_envs/brainjepa/bin/python"
         GPU=true
-        NODE="node1"  # GPU required
+        # Keep user-specified node if it's a GPU node, otherwise default to node1
+        if [[ "$NODE" != "node1" && "$NODE" != "node3" ]]; then
+            NODE="node1"
+        fi
         MODEL="brainjepa"  # Normalize model name for run_benchmark.py
         ;;
     *)
@@ -151,16 +182,36 @@ SLURM_OPTS="--cpus-per-task=4 --mem=$MEM --time=$TIME"
 
 if [[ "$GPU" == true ]]; then
     SLURM_OPTS="$SLURM_OPTS --gres=gpu:1"
-    # GPU jobs should use node1 or node3
-    if [[ "$NODE" == "node2" || "$NODE" == "node4" ]]; then
+    # GPU jobs should use node1 or node3 (GPU nodes)
+    if [[ "$NODE" != "node1" && "$NODE" != "node3" ]]; then
         echo "Warning: GPU requested but $NODE is CPU-only. Using node1."
         NODE="node1"
     fi
 fi
 
+# Handle CPU node distribution for pca_ridge
+CPU_NODES=("node2" "node4")
+CPU_COUNTER_FILE="/tmp/beacon_cpu_node_counter"
+
+get_next_cpu_node() {
+    if [[ ! -f "$CPU_COUNTER_FILE" ]]; then
+        echo "0" > "$CPU_COUNTER_FILE"
+    fi
+    local counter=$(cat "$CPU_COUNTER_FILE")
+    local idx=$((counter % 2))
+    echo $((counter + 1)) > "$CPU_COUNTER_FILE"
+    echo "${CPU_NODES[$idx]}"
+}
+
+# Apply distribute-cpu for pca_ridge
+if [[ "$DISTRIBUTE_CPU" == true && "$MODEL" == "pca_ridge" ]]; then
+    NODE=$(get_next_cpu_node)
+    echo "[DISTRIBUTE-CPU] Using $NODE for this job"
+fi
+
 SLURM_OPTS="$SLURM_OPTS --nodelist=$NODE"
 
-# Submit jobs for each task
+# Submit jobs
 echo "=============================================="
 echo "Submitting benchmark jobs"
 echo "  Model:   $MODEL"
@@ -173,47 +224,114 @@ echo "=============================================="
 echo ""
 
 JOB_IDS=""
+
+# Separate scalar and timeseries tasks
+SCALAR_TASKS=""
+TIMESERIES_TASKS=""
 for TASK in $TASKS; do
+    if [[ "$TASK" == "f0" || "$TASK" == "intensity" || "$TASK" == "engagement" ]]; then
+        TIMESERIES_TASKS="$TIMESERIES_TASKS $TASK"
+    else
+        SCALAR_TASKS="$SCALAR_TASKS $TASK"
+    fi
+done
+SCALAR_TASKS=$(echo $SCALAR_TASKS | xargs)  # trim whitespace
+TIMESERIES_TASKS=$(echo $TIMESERIES_TASKS | xargs)
+
+# ============================================================
+# Submit SCALAR tasks
+# ============================================================
+# For pca_ridge: all scalar tasks in ONE job (data loaded once)
+# For FM: one job per task (GPU parallelism)
+
+if [[ -n "$SCALAR_TASKS" ]]; then
+    if [[ "$MODEL" == "pca_ridge" ]]; then
+        # PCA-Ridge: bundle all scalar tasks into ONE job
+        TASK_LIST=$(echo $SCALAR_TASKS | tr ' ' '_')
+        JOB_NAME="${DATASET}_${MODEL}_${TASK_LIST}"
+        LOG_FILE="$LOG_DIR/${JOB_NAME}_%j.out"
+        ERR_FILE="$LOG_DIR/${JOB_NAME}_%j.err"
+
+        CMD="$PYTHON -u $PROJECT_DIR/scripts/run_benchmark.py --model $MODEL --dataset $DATASET --tasks \"$SCALAR_TASKS\""
+
+        if [[ "$DRY_RUN" == true ]]; then
+            echo "[DRY-RUN] sbatch --job-name=$JOB_NAME --output=$LOG_FILE --error=$ERR_FILE $SLURM_OPTS --wrap=\"$CMD\""
+        else
+            OUTPUT=$(sbatch --job-name="$JOB_NAME" \
+                --output="$LOG_FILE" \
+                --error="$ERR_FILE" \
+                $SLURM_OPTS \
+                --wrap="$CMD")
+            JOB_ID=$(echo "$OUTPUT" | awk '{print $4}')
+            JOB_IDS="$JOB_IDS $JOB_ID"
+            echo "Submitted: $JOB_NAME (Job $JOB_ID) - tasks: $SCALAR_TASKS"
+        fi
+    else
+        # Foundation models: one job per task (for GPU parallelism)
+        for TASK in $SCALAR_TASKS; do
+            JOB_NAME="${DATASET}_${MODEL}_${TASK}"
+            LOG_FILE="$LOG_DIR/${JOB_NAME}_%j.out"
+            ERR_FILE="$LOG_DIR/${JOB_NAME}_%j.err"
+
+            CMD="$PYTHON -u $PROJECT_DIR/scripts/run_benchmark.py --model $MODEL --dataset $DATASET --tasks \"$TASK\""
+            if [[ -n "$EPOCHS" ]]; then
+                CMD="$CMD --epochs $EPOCHS"
+            fi
+            if [[ -n "$BATCH_SIZE" ]]; then
+                CMD="$CMD --batch-size $BATCH_SIZE"
+            fi
+
+            if [[ "$DRY_RUN" == true ]]; then
+                echo "[DRY-RUN] sbatch --job-name=$JOB_NAME --output=$LOG_FILE --error=$ERR_FILE $SLURM_OPTS --wrap=\"$CMD\""
+            else
+                OUTPUT=$(sbatch --job-name="$JOB_NAME" \
+                    --output="$LOG_FILE" \
+                    --error="$ERR_FILE" \
+                    $SLURM_OPTS \
+                    --wrap="$CMD")
+                JOB_ID=$(echo "$OUTPUT" | awk '{print $4}')
+                JOB_IDS="$JOB_IDS $JOB_ID"
+                echo "Submitted: $JOB_NAME (Job $JOB_ID)"
+            fi
+        done
+    fi
+fi
+
+# ============================================================
+# Submit TIMESERIES tasks (always one job per task)
+# ============================================================
+for TASK in $TIMESERIES_TASKS; do
     JOB_NAME="${DATASET}_${MODEL}_${TASK}"
     LOG_FILE="$LOG_DIR/${JOB_NAME}_%j.out"
     ERR_FILE="$LOG_DIR/${JOB_NAME}_%j.err"
 
-    # Determine which script to use based on task type
-    if [[ "$TASK" == "f0" || "$TASK" == "intensity" ]]; then
-        # Timeseries task - use appropriate script
-        if [[ "$MODEL" == "pca_ridge" ]]; then
-            SCRIPT="run_benchmark_timeseries.py"
-        else
-            # Foundation models use FM script
-            SCRIPT="run_benchmark_timeseries_fm.py"
-        fi
-        # Build timeseries command with dataset-specific args
-        if [[ "$DATASET" == "narratives" ]]; then
-            CMD="$PYTHON -u $PROJECT_DIR/scripts/$SCRIPT --dataset $DATASET --model $MODEL --target $TASK --story pieman --hrf-method shift"
-        else
-            CMD="$PYTHON -u $PROJECT_DIR/scripts/$SCRIPT --dataset $DATASET --model $MODEL --target $TASK --hrf-method shift"
-        fi
-        # Add epochs parameter for FM models (not pca_ridge)
-        if [[ -n "$EPOCHS" && "$MODEL" != "pca_ridge" ]]; then
-            CMD="$CMD --epochs $EPOCHS"
-        fi
+    if [[ "$MODEL" == "pca_ridge" ]]; then
+        SCRIPT="run_benchmark_timeseries.py"
     else
-        # Scalar task - use standard benchmark script
-        CMD="$PYTHON -u $PROJECT_DIR/scripts/run_benchmark.py --model $MODEL --dataset $DATASET --task $TASK"
+        SCRIPT="run_benchmark_timeseries_fm.py"
     fi
 
-    SBATCH_CMD="sbatch --job-name=$JOB_NAME --output=$LOG_FILE --error=$ERR_FILE $SLURM_OPTS --wrap=\"$CMD\""
+    if [[ "$DATASET" == "narratives" ]]; then
+        CMD="$PYTHON -u $PROJECT_DIR/scripts/$SCRIPT --dataset $DATASET --model $MODEL --target $TASK --story pieman --hrf-method shift"
+    else
+        CMD="$PYTHON -u $PROJECT_DIR/scripts/$SCRIPT --dataset $DATASET --model $MODEL --target $TASK --hrf-method shift"
+    fi
+
+    if [[ -n "$EPOCHS" && "$MODEL" != "pca_ridge" ]]; then
+        CMD="$CMD --epochs $EPOCHS"
+    fi
+    if [[ -n "$BATCH_SIZE" && "$MODEL" != "pca_ridge" ]]; then
+        CMD="$CMD --batch-size $BATCH_SIZE"
+    fi
 
     if [[ "$DRY_RUN" == true ]]; then
-        echo "[DRY-RUN] $SBATCH_CMD"
+        echo "[DRY-RUN] sbatch --job-name=$JOB_NAME --output=$LOG_FILE --error=$ERR_FILE $SLURM_OPTS --wrap=\"$CMD\""
     else
-        # Submit and capture job ID
         OUTPUT=$(sbatch --job-name="$JOB_NAME" \
             --output="$LOG_FILE" \
             --error="$ERR_FILE" \
             $SLURM_OPTS \
             --wrap="$CMD")
-
         JOB_ID=$(echo "$OUTPUT" | awk '{print $4}')
         JOB_IDS="$JOB_IDS $JOB_ID"
         echo "Submitted: $JOB_NAME (Job $JOB_ID)"

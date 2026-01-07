@@ -28,6 +28,37 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+
+# ============================================================
+# GPU Profiling
+# ============================================================
+
+def log_gpu_memory(stage: str) -> None:
+    """Log GPU memory usage at a specific stage.
+
+    Args:
+        stage: Description of the current stage (e.g., "data_load", "forward", "backward")
+    """
+    try:
+        import torch
+        if torch.cuda.is_available():
+            allocated = torch.cuda.memory_allocated() / 1e9
+            reserved = torch.cuda.memory_reserved() / 1e9
+            max_allocated = torch.cuda.max_memory_allocated() / 1e9
+            print(f"[GPU] {stage}: {allocated:.2f}GB allocated, {reserved:.2f}GB reserved, {max_allocated:.2f}GB peak")
+    except ImportError:
+        pass  # torch not available
+
+
+def reset_gpu_peak_memory() -> None:
+    """Reset GPU peak memory statistics."""
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
+    except ImportError:
+        pass
+
 from beacon.evaluation.results import EvalResult
 
 # ============================================================
@@ -426,6 +457,10 @@ def run_evaluation(
     print(f"\nTrain pool: {len(X_pool)} samples")
     print(f"Test set: {len(X_test)} samples")
 
+    # Reset GPU memory tracking
+    reset_gpu_peak_memory()
+    log_gpu_memory("before_cv")
+
     # Step 2: Run K-fold CV on train pool
     print(f"\n--- {EVAL_CONFIG['n_folds']}-Fold Cross-Validation ---")
 
@@ -492,6 +527,7 @@ def run_evaluation(
             metrics = {"mae": mae, "rmse": rmse, "r2": r2}
             print(f"    MAE: {mae:.2f}, R2: {r2:.4f} (time: {train_time:.1f}s)")
 
+        log_gpu_memory(f"fold_{fold_idx+1}_end")
         fold_results.append(metrics)
 
     # Aggregate CV results
@@ -511,12 +547,14 @@ def run_evaluation(
 
     final_model = create_model(model_name, task_type, config, data_dir)
 
+    reset_gpu_peak_memory()
     start = time.time()
     if hasattr(final_model, 'auto_preprocess') and final_model.auto_preprocess:
         final_model.fit(X_pool, y_pool, subject_ids=ids_pool, affine=affine)
     else:
         final_model.fit(X_pool, y_pool)
     final_train_time = time.time() - start
+    log_gpu_memory("final_model_trained")
 
     # Train metrics (to check overfitting)
     if hasattr(final_model, 'auto_preprocess') and final_model.auto_preprocess:
@@ -601,11 +639,18 @@ def main():
     parser.add_argument("--dataset", default="lepetitprince",
                         choices=list(DATASET_CONFIGS.keys()),
                         help="Dataset to use (default: lepetitprince)")
-    parser.add_argument("--task", required=True,
+    parser.add_argument("--task", default=None,
                         choices=["sex", "age", "context", "story", "content", "ordering"],
-                        help="Task: sex, age, context (SONG), story (Narratives), content/ordering (MrBean)")
+                        help="Single task (deprecated, use --tasks)")
+    parser.add_argument("--tasks", default=None,
+                        help="Space-separated tasks to run sequentially (e.g., 'sex age'). Data loaded once.")
     parser.add_argument("--experiment-id", default=None,
                         help="Experiment ID (default: auto-generated)")
+    # Training options
+    parser.add_argument("--epochs", type=int, default=None,
+                        help="Number of training epochs (default: 50 for FM)")
+    parser.add_argument("--batch-size", type=int, default=None,
+                        help="Batch size for training (default: model-specific)")
     # Pretrained options
     parser.add_argument("--pretrained", action="store_true",
                         help="Use pretrained weights (freeze encoder, load checkpoint)")
@@ -614,6 +659,17 @@ def main():
     parser.add_argument("--freeze-encoder", action="store_true",
                         help="Freeze encoder weights (auto-enabled with --pretrained)")
     args = parser.parse_args()
+
+    # Parse tasks: support both --task and --tasks
+    if args.tasks:
+        task_list = args.tasks.split()
+    elif args.task:
+        task_list = [args.task]
+    else:
+        print("Error: Either --task or --tasks is required")
+        sys.exit(1)
+
+    print(f"Tasks to run: {task_list}")
 
     # Resolve pretrained settings
     initialization = "pretrained" if args.pretrained else "scratch"
@@ -654,19 +710,20 @@ def main():
         variant_tag = f"_{checkpoint_variant}" if checkpoint_variant and checkpoint_variant != "default" else ""
         args.experiment_id = f"{args.model}{variant_tag}_{args.task}_{init_tag}_{timestamp}"
 
-    # Validate task for dataset
+    # Validate tasks for dataset
     dataset_config = DATASET_CONFIGS[args.dataset]
-    if args.task not in dataset_config["tasks"]:
-        print(f"ERROR: Task '{args.task}' not supported for dataset '{args.dataset}'")
-        print(f"Supported tasks: {dataset_config['tasks']}")
-        sys.exit(1)
+    for task in task_list:
+        if task not in dataset_config["tasks"]:
+            print(f"ERROR: Task '{task}' not supported for dataset '{args.dataset}'")
+            print(f"Supported tasks: {dataset_config['tasks']}")
+            sys.exit(1)
 
     print("=" * 60)
     print("BEACON Benchmark")
     print("=" * 60)
     print(f"Dataset: {args.dataset}")
     print(f"Model: {args.model}")
-    print(f"Task: {args.task}")
+    print(f"Tasks: {task_list}")
     print(f"Initialization: {initialization.upper()}")
     if args.pretrained:
         print(f"Checkpoint: {checkpoint_path}")
@@ -675,48 +732,22 @@ def main():
     print(f"Experiment ID: {args.experiment_id}")
     print(f"Eval config: {EVAL_CONFIG}")
 
-    # Load data (pass task to handle story classification properly)
-    X_raw, y_sex, y_age, y_story, subject_ids, affine, data_dir = load_dataset(
-        args.dataset, task=args.task
+    # Load data ONCE (pass first task to handle story classification properly)
+    first_task = task_list[0]
+    X_raw_orig, y_sex, y_age, y_story, subject_ids_orig, affine, data_dir = load_dataset(
+        args.dataset, task=first_task
     )
 
-    # Select target
-    if args.task == "sex":
-        y = y_sex
-    elif args.task == "age":
-        # Filter out NaN ages
-        valid_mask = ~np.isnan(y_age)
-        X_raw = [X_raw[i] for i, v in enumerate(valid_mask) if v]
-        y = y_age[valid_mask]
-        subject_ids = [subject_ids[i] for i, v in enumerate(valid_mask) if v]
-        print(f"\nFiltered to {len(X_raw)} subjects with valid age")
-    elif args.task == "context":
-        # Context classification: need to load all runs per subject
-        # For now, placeholder - actual implementation needs multi-run loading
-        print("\nContext task requires multi-run data loading (TODO)")
-        print("Using sex labels as placeholder")
-        y = y_sex  # Placeholder until context task is fully implemented
-    elif args.task == "story":
-        # Story classification - labels already loaded in load_dataset
-        y = y_story
-        n_classes = len(np.unique(y))
-        print(f"\nStory classification: {n_classes} classes, {len(y)} scans")
-    elif args.task in ["content", "ordering"]:
-        # MrBean behavioral tasks
-        from beacon.datasets import MrBeanDataset
-        ds = MrBeanDataset(data_dir=data_dir)
-        ann = ds.load_annotation(args.task)
-        # Note: Need to map indices - behavioral scores are for all 65 subjects
-        mapping = ds.get_subject_index_mapping()
-        y = np.array([ann['data'][mapping[sid]] for sid in subject_ids if sid in mapping])
-        # Filter X_raw to match
-        valid_indices = [i for i, sid in enumerate(subject_ids) if sid in mapping]
-        X_raw = [X_raw[i] for i in valid_indices]
-        subject_ids = [subject_ids[i] for i in valid_indices]
-        print(f"\n{args.task.capitalize()} regression: {len(y)} subjects")
-
-    # Get model config and apply pretrained settings
+    # Get model config and apply pretrained settings (shared across tasks)
     config = MODEL_CONFIGS.get(args.model, {}).copy()
+
+    # Apply command-line overrides
+    if args.epochs is not None:
+        config["num_epochs"] = args.epochs
+        print(f"  Epochs override: {args.epochs}")
+    if args.batch_size is not None:
+        config["batch_size"] = args.batch_size
+        print(f"  Batch size override: {args.batch_size}")
 
     # Apply pretrained settings to config
     if args.pretrained or args.freeze_encoder:
@@ -725,12 +756,11 @@ def main():
         config["checkpoint_path"] = checkpoint_path
         # Update model_name based on checkpoint variant for neuromamba
         if args.model == "neuromamba" and checkpoint_variant in MODEL_EMBED_DIMS:
-            # Map variant to appropriate model config
             embed_dim = MODEL_EMBED_DIMS[checkpoint_variant]
             if embed_dim == 128:
-                config["model_name"] = "fmamba_small"  # Closest match
+                config["model_name"] = "fmamba_small"
             elif embed_dim == 192:
-                config["model_name"] = "fmamba_small"  # Use small as base
+                config["model_name"] = "fmamba_small"
             elif embed_dim == 256:
                 config["model_name"] = "fmamba_small"
             elif embed_dim == 512:
@@ -742,51 +772,98 @@ def main():
         config["checkpoint_path"] = checkpoint_path
         config["checkpoint_variant"] = checkpoint_variant
 
-    # Run evaluation
-    results = run_evaluation(
-        model_name=args.model,
-        task_type=args.task,
-        X_raw=X_raw,
-        y=y,
-        subject_ids=subject_ids,
-        affine=affine,
-        config=config,
-        data_dir=data_dir,
-    )
+    # ============================================================
+    # Run evaluation for each task (data already loaded)
+    # ============================================================
+    for task_idx, current_task in enumerate(task_list):
+        print(f"\n{'#'*60}")
+        print(f"# TASK {task_idx+1}/{len(task_list)}: {current_task.upper()}")
+        print(f"{'#'*60}")
 
-    # Create EvalResult
-    eval_result = EvalResult(
-        experiment_id=args.experiment_id,
-        benchmark_id=f"BM-{args.task.upper()}",
-        model_id=args.model,
-        metrics=results["test_metrics"],
-        dataset_id=dataset_config["id"],
-        cv_results={
-            "n_folds": EVAL_CONFIG["n_folds"],
-            "mean": results["cv_metrics"],
-            "std": results["cv_std"],
-            "fold_results": results["fold_results"],
-        },
-        metadata={
-            "train_metrics": results["train_metrics"],
-            "n_train": results["n_train"],
-            "n_test": results["n_test"],
-            "train_time_seconds": results["train_time"],
-            "eval_config": EVAL_CONFIG,
-            "model_config": config,
-        },
-    )
+        # Reset to original data for each task
+        X_raw = X_raw_orig.copy() if isinstance(X_raw_orig, list) else X_raw_orig
+        subject_ids = subject_ids_orig.copy()
 
-    # Save to YAML
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    yaml_path = RESULTS_DIR / f"{args.experiment_id}.yaml"
-    eval_result.to_yaml(yaml_path)
+        # Select target based on task
+        if current_task == "sex":
+            y = y_sex
+        elif current_task == "age":
+            # Filter out NaN ages
+            valid_mask = ~np.isnan(y_age)
+            X_raw = [X_raw_orig[i] for i, v in enumerate(valid_mask) if v]
+            y = y_age[valid_mask]
+            subject_ids = [subject_ids_orig[i] for i, v in enumerate(valid_mask) if v]
+            print(f"Filtered to {len(X_raw)} subjects with valid age")
+        elif current_task == "context":
+            print("Context task requires multi-run data loading (TODO)")
+            print("Using sex labels as placeholder")
+            y = y_sex
+        elif current_task == "story":
+            y = y_story
+            n_classes = len(np.unique(y))
+            print(f"Story classification: {n_classes} classes, {len(y)} scans")
+        elif current_task in ["content", "ordering"]:
+            from beacon.datasets import MrBeanDataset
+            ds = MrBeanDataset(data_dir=data_dir)
+            ann = ds.load_annotation(current_task)
+            mapping = ds.get_subject_index_mapping()
+            y = np.array([ann['data'][mapping[sid]] for sid in subject_ids_orig if sid in mapping])
+            valid_indices = [i for i, sid in enumerate(subject_ids_orig) if sid in mapping]
+            X_raw = [X_raw_orig[i] for i in valid_indices]
+            subject_ids = [subject_ids_orig[i] for i in valid_indices]
+            print(f"{current_task.capitalize()} regression: {len(y)} subjects")
+
+        # Generate experiment ID for this task
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        init_tag = "pt" if args.pretrained else "sc"
+        variant_tag = f"_{checkpoint_variant}" if checkpoint_variant and checkpoint_variant != "default" else ""
+        experiment_id = f"{args.model}{variant_tag}_{current_task}_{init_tag}_{timestamp}"
+
+        # Run evaluation
+        results = run_evaluation(
+            model_name=args.model,
+            task_type=current_task,
+            X_raw=X_raw,
+            y=y,
+            subject_ids=subject_ids,
+            affine=affine,
+            config=config,
+            data_dir=data_dir,
+        )
+
+        # Create EvalResult
+        eval_result = EvalResult(
+            experiment_id=experiment_id,
+            benchmark_id=f"BM-{current_task.upper()}",
+            model_id=args.model,
+            metrics=results["test_metrics"],
+            dataset_id=dataset_config["id"],
+            cv_results={
+                "n_folds": EVAL_CONFIG["n_folds"],
+                "mean": results["cv_metrics"],
+                "std": results["cv_std"],
+                "fold_results": results["fold_results"],
+            },
+            metadata={
+                "train_metrics": results["train_metrics"],
+                "n_train": results["n_train"],
+                "n_test": results["n_test"],
+                "train_time_seconds": results["train_time"],
+                "eval_config": EVAL_CONFIG,
+                "model_config": config,
+            },
+        )
+
+        # Save to YAML
+        RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+        yaml_path = RESULTS_DIR / f"{experiment_id}.yaml"
+        eval_result.to_yaml(yaml_path)
+        print(f"\nResults saved to: {yaml_path}")
+        print(eval_result)
+
     print(f"\n{'='*60}")
-    print(f"Results saved to: {yaml_path}")
+    print(f"ALL {len(task_list)} TASKS COMPLETED")
     print("=" * 60)
-
-    # Print final result
-    print(eval_result)
 
 
 if __name__ == "__main__":
