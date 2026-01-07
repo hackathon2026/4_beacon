@@ -111,25 +111,53 @@ class SONGDataset(BaseDataset):
         self._participants_df = pd.read_csv(participants_file, sep='\t')
 
     def _filter_subjects(self, subjects: Optional[List[str]]) -> None:
-        """Filter subjects based on provided list."""
+        """Filter subjects based on provided list and available runs."""
         all_subjects = self._participants_df['participant_id'].tolist()
 
         if subjects:
             all_subjects = [s for s in all_subjects if s in subjects]
 
-        # Verify derivatives exist (check both session-based and direct func dirs)
+        # Verify derivatives exist AND all required runs are available
         self._subject_list = []
+        self._excluded_subjects = []
+
         for subj in all_subjects:
             subj_dir = self.data_dir / 'derivatives' / subj
             # Check for session-based structure (ses-01/func, ses-02/func)
             ses_dirs = list(subj_dir.glob('ses-*/func'))
             # Or direct func directory
             direct_func = subj_dir / 'func'
-            if ses_dirs or direct_func.exists():
+
+            if not (ses_dirs or direct_func.exists()):
+                continue
+
+            # Check if all required runs exist
+            missing_runs = []
+            search_dirs = ses_dirs if ses_dirs else [direct_func]
+
+            for run_name in self.runs:
+                found = False
+                for ses_dir in search_dirs:
+                    pattern = f'{subj}_*task-{run_name}_*_desc-preproc_bold.nii.gz'
+                    if list(ses_dir.glob(pattern)):
+                        found = True
+                        break
+                if not found:
+                    missing_runs.append(run_name)
+
+            if missing_runs:
+                self._excluded_subjects.append((subj, missing_runs))
+            else:
                 self._subject_list.append(subj)
 
+        # Warn about excluded subjects
+        if self._excluded_subjects:
+            import warnings
+            for subj, missing in self._excluded_subjects:
+                warnings.warn(f"Excluding {subj}: missing runs {missing}")
+
         if len(self._subject_list) == 0:
-            raise ValueError("No valid subjects found with derivatives")
+            raise ValueError("No valid subjects found with all required runs")
 
     def __len__(self) -> int:
         """Return number of subjects."""
