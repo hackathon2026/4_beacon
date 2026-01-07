@@ -73,7 +73,7 @@ logs/*.log
 # This keeps the repo clean and avoids git branch complications
 
 # Local planning docs (copied from beacon-notes for Claude context)
-prd.md
+# prd.md
 execution-plan.md
 
 # Project checklist (Claude Code session tracking)
