@@ -2,41 +2,46 @@
 
 Curated fMRI datasets for brain foundation model benchmarking.
 
-> **Last Updated**: 2026-01-06
+> **Last Updated**: 2026-01-07
 
 ---
 
 ## Master Table
 
-| Dataset | ID | N | Domains | Brain Functions | TR | Scanner | Status |
-|---------|-----|---|---------|-----------------|-----|---------|--------|
-| **Narratives** | ds002345 | 345 | Language > Narrative | Semantic, ISC, Predictive | 1.5s | 3T Siemens | ✅ |
-| **Le Petit Prince** | ds003643 | 112 | Language | Semantic, Syntax, Cross-ling | 2.0s | 3T | ✅ |
-| **Sherlock** | ds001132 | 16 | Narrative > Memory > Emotion | Event seg, Recall, Arousal | 1.5s | 3T | ✅ |
-| **Mr. Bean** | ds005215 | 53 | Memory > Narrative | Episodic, Sequencing | 1.0s | 3T | ✅ |
-| **SONG** | ds004592 | 27 | Engagement > Emotion | Attention, State dynamics | 1.0s | 3T | ✅ |
-| **LPP Multi-talker 7T** | ds005345 | 26 | Language > Attention | Selective attention, Cocktail party | 1.0s | **7T** Siemens | ✅ |
-| Forrest Gump 7T | ds000113 | 20 | Language > Narrative > Emotion | Auditory, Music, Social | 2.0s | **7T** | ⏸️ |
-| **UT Austin NL** | ds003020 | 9 | Language | Semantic encoding/decoding | 2.0s | 3T Siemens | ✅ |
-| Public Speaking | ds005920 | 31 | Engagement > Language | Neural synchrony | 2.0s | 3T | 📦 |
-| Natural Dialogue | ds004669 | ? | Language > Social | Production, Timescales | ? | 3T | 📦 |
-| Love Playlist | ds005468 | 24 | Memory > Social | Memorability, Novelty | 1.0s | 3T | ⏸️ |
-| Stanford Emotional | ds006111 | 100 | Emotion > Social | Empathy, Intent/Inference | 2.0s | 3T | ⏸️ |
-| Emo-FiLM | ds004872/92 | ? | Emotion | Valence, Arousal | ? | 3T | 📦 |
-| REELMO | - | ? | Emotion | Affective reports | - | - | 📦 |
-| NNDb | ds002837 | 86 | Engagement > Vision | Passive viewing, Cognition | ? | 3T | 📦 |
-| FilmFestival | ds004042 | ? | Memory > Emotion | Recall, Arousal | ? | 3T | 📦 |
-| Game of Thrones | ds004848 | ? | Social > Vision | Face perception, Prosopagnosia | ? | 3T | 📦 |
-| ParanoiaStory | ds001338 | ? | Social > Narrative | Social interpretation | ? | 3T | 📦 |
-| Grand Budapest Hotel | ds003017 | 25 | Narrative | Event structure | ? | 3T | 📦 |
-| GBU Movie | ds001545 | ? | Narrative | Event segmentation | ? | 3T | 📦 |
-| Pippi on the Run | ds003688 | 30 | Narrative | Multimodal (fMRI+iEEG) | ? | 3T | 📦 |
-| HCP 7T Movie | - | 184 | Vision > Narrative | Visual hierarchy | 1.0s | **7T** | 📦 |
-| NSD | - | 8 | Vision | Object, Scene | 1.6s | **7T** | 📦 |
-| THINGS-fMRI | ds006192 | ? | Vision | Object recognition | ? | 3T | 📦 |
-| BOLD Moments | ds005165 | 10 | Vision | Short events | ? | 3T | 📦 |
+| Dataset | ID | N | TR | Scanner | Raw | Deriv (fMRI) | Status |
+|---------|-----|---|-----|---------|-----|--------------|--------|
+| **Narratives** | ds002345 | 345 | 1.5s | 3T Siemens | 1.1T | 877G | ✅ |
+| **Le Petit Prince** | ds003643 | 112 | 2.0s | 3T | 226G | 72G | ✅ |
+| **Sherlock** | ds001132 | 16 | 1.5s | 3T | 107G | 91G | ✅ |
+| **Mr. Bean** | ds005215 | 53 | 1.0s | 3T | 192G | 131G | ✅ |
+| **SONG** | ds004592 | 27 | 1.0s | 3T | 565G | ~500G | ✅ |
+| **LPP Multi-talker 7T** | ds005345 | 26 | 1.0s | **7T** Siemens | 406G | 236G | ✅ |
+| **UT Austin NL** | ds003020 | 9 | 2.0s | 3T Siemens | 389G | 123G | ✅ |
+| Forrest Gump 7T | ds000113 | 20 | 2.0s | **7T** | 422G | - | ⏸️ |
+| Love Playlist | ds005468 | 24 | 1.0s | 3T | 21G | - | ⏸️ |
+| Stanford Emotional | ds006111 | 100 | 2.0s | 3T | 25G | - | ⏸️ |
+| Public Speaking | ds005920 | 31 | 2.0s | 3T | 60G | - | 📦 |
+| Natural Dialogue | ds004669 | ? | ? | 3T | 438G | - | 📦 |
+| NNDb | ds002837 | 86 | ? | 3T | 1.2T | ~1T | 📦 |
+| FilmFestival | ds004042 | ? | ? | 3T | 2M | - | 📦 |
+| Emo-FiLM | ds004872/92 | ? | ? | 3T | - | - | 📦 |
+| REELMO | - | ? | - | - | - | - | 📦 |
+| Game of Thrones | ds004848 | ? | ? | 3T | - | - | 📦 |
+| ParanoiaStory | ds001338 | ? | ? | 3T | - | - | 📦 |
+| Grand Budapest Hotel | ds003017 | 25 | ? | 3T | - | - | 📦 |
+| GBU Movie | ds001545 | ? | ? | 3T | - | - | 📦 |
+| Pippi on the Run | ds003688 | 30 | ? | 3T | - | - | 📦 |
+| HCP 7T Movie | - | 184 | 1.0s | **7T** | - | - | 📦 |
+| NSD | - | 8 | 1.6s | **7T** | - | - | 📦 |
+| THINGS-fMRI | ds006192 | ? | ? | 3T | - | - | 📦 |
+| BOLD Moments | ds005165 | 10 | ? | 3T | - | - | 📦 |
 
 **Status Legend**: ✅ Ready | ⏸️ Blocked | 📦 Raw/Need preprocessing
+
+**Storage Notes**:
+- **Raw**: 전체 BIDS 데이터셋 크기 (anat + func + auxiliary files)
+- **Deriv (fMRI)**: fMRIPrep derivatives 중 func/ 폴더만 (preproc_bold.nii.gz)
+- 총 **Ready** 용량: Raw ~2.9TB, Derivatives ~2.0TB
 
 ---
 
@@ -684,6 +689,7 @@ singularity run fmriprep-23.2.1.sif \
 
 ## Changelog
 
+- **2026-01-07**: Master table 재구성 - Raw/Deriv(fMRI) 용량 칼럼 추가, Domains/Functions 칼럼 제거 (상세 정보는 개별 섹션 참조)
 - **2026-01-06**: Forrest Gump 7T (ds000113) **⏸️ Blocked** - Partial brain coverage (2014년 7T 한계, 36 slices only)
 - **2026-01-06**: UT Austin NL (ds003020) Ready 상태 업데이트 - 종합 보고서 작성 완료 (9명, 84 stories, ~6-9.5h/subject)
 - **2026-01-06**: Forrest Gump 7T (ds000113) 상세 정보 업데이트 - 종합 보고서 작성 완료
