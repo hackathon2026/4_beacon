@@ -3,9 +3,9 @@
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=16
-#SBATCH --mem=120G
+#SBATCH --mem=150G
 #SBATCH --time=72:00:00
-#SBATCH --nodelist=node2
+#SBATCH --nodelist=node4
 #SBATCH --array=0-1
 #SBATCH --output=/storage/connectome/kimbo/ds003020/logs/fmriprep_heavy_%A_%a.out
 #SBATCH --error=/storage/connectome/kimbo/ds003020/logs/fmriprep_heavy_%A_%a.err
@@ -45,7 +45,7 @@ echo "Subject: sub-${SUBJECT_ID} (16 sessions)"
 echo "Array Task ID: ${SLURM_ARRAY_TASK_ID}"
 echo "Node: $(hostname)"
 echo "Start time: $(date)"
-echo "Settings: nprocs=16, omp-nthreads=4 (reduced)"
+echo "Settings: nprocs=12, omp-nthreads=4, mem=140GB (adjusted for node4)"
 echo "=============================================="
 
 # Count BOLD files for this subject
@@ -66,9 +66,9 @@ singularity run --cleanenv \
     --output-spaces MNI152NLin2009cAsym:res-2 \
     --use-syn-sdc \
     --fs-no-reconall \
-    --nprocs 16 \
+    --nprocs 12 \
     --omp-nthreads 4 \
-    --mem-mb 115000 \
+    --mem-mb 140000 \
     -w /work \
     --skip_bids_validation
 

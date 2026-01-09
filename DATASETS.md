@@ -377,7 +377,8 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 **Annotations**: Event structure (46 sub-events), BERT NSP values, content/ordering scores
 
-**Known Issues**: 12 subjects with corrupted source data on OpenNeuro
+**Known Issues**: 12 subjects excluded (raw data quality issues - `select_volumes`/`hmc_boldref_wf` fMRIPrep errors):
+`BBN4K, BG4CW, EDOP8, NZJZN, PQ8JD, RTFX9, S3I4J, TIJD1, TPNCU, TV7EF, WF939, WLC4O`
 
 ---
 
@@ -784,6 +785,7 @@ singularity run fmriprep-23.2.1.sif \
 
 - **2026-01-07**: GBU Temporal Learning (ds001545) 추가 - 30명, 1.5s TR, Intact/Scrambled 조건, BM-TEMPORAL-CONDITION task
 - **2026-01-07**: Grand Budapest Hotel (ds003017) 상세 정보 업데이트 - 종합 보고서 작성 완료 (25명, 1.0s TR, 사회적 영화)
+- **2026-01-09**: Mr. Bean fMRIPrep 최종 결과 - 53/65 성공 (81.5%), 12명 실패 피험자 목록 추가
 - **2026-01-07**: Master table에 Domains/Functions 컬럼 복원 (Dataset 다음 순서로 배치)
 - **2026-01-06**: Forrest Gump 7T (ds000113) **⏸️ Blocked** - Partial brain coverage (2014년 7T 한계, 36 slices only)
 - **2026-01-06**: UT Austin NL (ds003020) Ready 상태 업데이트 - 종합 보고서 작성 완료 (9명, 84 stories, ~6-9.5h/subject)

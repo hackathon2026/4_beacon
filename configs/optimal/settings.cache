@@ -3,7 +3,7 @@
 # Source this file and use lookup function
 # Updated by SLURM jobs after completion
 
-# Last updated: 2026-01-08T06:00:00
+# Last updated: 2026-01-08T06:31:32
 
 # Note: Data loading changed from float64 to float16 (2026-01-08)
 # - Reduces CPU RAM usage by 75% (critical for large datasets like SONG)
@@ -80,8 +80,8 @@ GPU_MEMORY__brainjepa__lepetitprince__age=8.2
 # ============================================================
 
 # SwiFT - SONG
-BATCH_SIZE__swift__song__sex=4
-TIME_LIMIT__swift__song__sex=02:00:00
+BATCH_SIZE__swift__song__sex=2
+TIME_LIMIT__swift__song__sex=00:15:00
 
 BATCH_SIZE__swift__song__age=4
 TIME_LIMIT__swift__song__age=02:00:00
@@ -155,3 +155,4 @@ TIME_LIMIT__pca_ridge__narratives__sex=06:00:00
 TIME_LIMIT__pca_ridge__narratives__age=06:00:00
 OVERRIDE__pca_ridge__narratives__sex=true
 OVERRIDE__pca_ridge__narratives__age=true
+GPU_MEMORY__swift__song__sex=10.21
