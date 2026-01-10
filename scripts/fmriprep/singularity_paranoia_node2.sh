@@ -19,10 +19,10 @@
 #   - 3 story runs: story1 (8:46), story2 (7:32), story3 (5:32)
 #   - TR: 1.0s, Multiband 4
 #   - Voxel: 2mm isotropic
-#   - NO JSON sidecars -> use-syn-sdc required
+#   - NO JSON sidecars -> ignore fieldmaps required
 #
 # Key settings:
-#   --use-syn-sdc: Fieldmap-less SDC (no JSON sidecars available)
+#   --ignore fieldmaps: Skip SDC (no PhaseEncodingDirection available)
 #   --fs-no-reconall: Skip FreeSurfer for speed
 #
 # Array: 11 subjects, 2 concurrent jobs
@@ -85,7 +85,7 @@ echo "fMRIPrep Array Job - ParanoiaStory (ds001338)"
 echo "Subject: sub-${SUBJECT_ID}"
 echo "Array Task ID: ${SLURM_ARRAY_TASK_ID}"
 echo "Node: $(hostname)"
-echo "Settings: --use-syn-sdc --fs-no-reconall"
+echo "Settings: --ignore fieldmaps --fs-no-reconall"
 echo "Start time: $(date)"
 echo "=============================================="
 
@@ -103,7 +103,7 @@ singularity run --cleanenv \
     /data /out participant \
     --participant-label ${SUBJECT_ID} \
     --output-spaces MNI152NLin2009cAsym:res-2 \
-    --use-syn-sdc \
+    --ignore fieldmaps \
     --fs-no-reconall \
     --nprocs 32 \
     --omp-nthreads 8 \

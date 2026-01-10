@@ -75,6 +75,7 @@ class LazyVoxelDataset(Dataset):
         shuffle_time_sequence: bool = False,
         limit_samples: Optional[int] = None,
         num_train_segments: Optional[int] = None,
+        multi_run: bool = True,  # NEW: Support per-run directories
     ):
         if not TORCH_AVAILABLE:
             raise ImportError("PyTorch is required. Install with: pip install torch")
@@ -91,6 +92,7 @@ class LazyVoxelDataset(Dataset):
         self.shuffle_time_sequence = shuffle_time_sequence
         self.limit_samples = limit_samples
         self.num_train_segments = num_train_segments
+        self.multi_run = multi_run
 
         # Compute sample duration and stride
         self.sample_duration = sequence_length * stride_within_seq
@@ -107,6 +109,9 @@ class LazyVoxelDataset(Dataset):
         """Build list of (idx, subject_id, subject_path, start_frame, target, sex) tuples.
 
         Only stores metadata - no data loading happens here.
+
+        If multi_run=True, looks for run-* subdirectories under each subject.
+        If multi_run=False, looks for frame_*.pt directly under subject directory.
         """
         data = []
 
@@ -116,18 +121,6 @@ class LazyVoxelDataset(Dataset):
             # Check if preprocessed
             if not subject_path.exists():
                 print(f"Warning: {subject_id} not preprocessed, skipping")
-                continue
-
-            # Get number of frames from global_stats or by counting files
-            stats_file = subject_path / "global_stats.pt"
-            if stats_file.exists():
-                stats = torch.load(stats_file)
-                num_frames = stats.get("num_frames", 0)
-            else:
-                num_frames = len(list(subject_path.glob("frame_*.pt")))
-
-            if num_frames == 0:
-                print(f"Warning: {subject_id} has no frames, skipping")
                 continue
 
             # Get target based on task
@@ -144,34 +137,55 @@ class LazyVoxelDataset(Dataset):
             else:
                 target = target_info  # Use as-is for custom targets
 
-            # Generate samples (start frames)
-            session_duration = num_frames - self.sample_duration + 1
-            if session_duration <= 0:
-                print(f"Warning: {subject_id} too short ({num_frames} < {self.sample_duration}), skipping")
-                continue
+            # Find frame directories (either run subdirs or subject dir itself)
+            if self.multi_run:
+                # Look for run-* subdirectories
+                run_dirs = sorted(subject_path.glob("run-*"))
+                if not run_dirs:
+                    # Fallback to top-level frames
+                    run_dirs = [subject_path]
+            else:
+                run_dirs = [subject_path]
 
-            # Limit segments if specified (for training efficiency)
-            if self.train and self.num_train_segments is not None:
-                max_segments = min(self.num_train_segments, session_duration // self.stride)
-                session_duration = max_segments * self.stride
+            for run_path in run_dirs:
+                # Get number of frames from global_stats or by counting files
+                stats_file = run_path / "global_stats.pt"
+                if stats_file.exists():
+                    stats = torch.load(stats_file, weights_only=True)
+                    num_frames = stats.get("num_frames", 0)
+                else:
+                    num_frames = len(list(run_path.glob("frame_*.pt")))
 
-            # Generate start frames with stride
-            start_frames = list(range(0, session_duration, self.stride))
+                if num_frames == 0:
+                    continue
 
-            # Limit samples if specified
-            if self.limit_samples is not None:
-                start_frames = start_frames[:self.limit_samples]
+                # Generate samples (start frames)
+                session_duration = num_frames - self.sample_duration + 1
+                if session_duration <= 0:
+                    continue
 
-            for start_frame in start_frames:
-                data.append((
-                    i,  # subject index
-                    subject_id,
-                    subject_path,
-                    start_frame,
-                    target,
-                    sex_label,
-                    num_frames,
-                ))
+                # Limit segments if specified (for training efficiency)
+                if self.train and self.num_train_segments is not None:
+                    max_segments = min(self.num_train_segments, session_duration // self.stride)
+                    session_duration = max_segments * self.stride
+
+                # Generate start frames with stride
+                start_frames = list(range(0, session_duration, self.stride))
+
+                # Limit samples if specified
+                if self.limit_samples is not None:
+                    start_frames = start_frames[:self.limit_samples]
+
+                for start_frame in start_frames:
+                    data.append((
+                        i,  # subject index
+                        subject_id,
+                        run_path,  # Use run_path instead of subject_path
+                        start_frame,
+                        target,
+                        sex_label,
+                        num_frames,
+                    ))
 
         return data
 
