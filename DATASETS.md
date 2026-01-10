@@ -143,13 +143,13 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Domain | File | Datasets |
 |--------|------|----------|
-| **Language** | [language-domain.md](docs/datasets/language-domain.md) | Narratives, Le Petit Prince, LPP Multi-talker 7T, Forrest Gump 7T, UT Austin NL, Public Speaking, Natural Dialogue |
-| **Memory** | [memory-domain.md](docs/datasets/memory-domain.md) | Mr. Bean, Love Playlist, FilmFestival |
-| **Narrative** | [narrative-domain.md](docs/datasets/narrative-domain.md) | Sherlock, Grand Budapest Hotel, GBU Temporal Learning, Pippi on the Run |
-| **Emotion** | [emotion-domain.md](docs/datasets/emotion-domain.md) | Emo-FiLM, REELMO, Stanford Emotional, ParanoiaStory |
-| **Engagement** | [engagement-domain.md](docs/datasets/engagement-domain.md) | SONG, NNDb, Public Speaking |
-| **Vision** | [vision-domain.md](docs/datasets/vision-domain.md) | HCP 7T Movie, NSD, THINGS-fMRI, BOLD Moments |
-| **Social** | [social-domain.md](docs/datasets/social-domain.md) | Game of Thrones |
+| **Language** | [DATASETS-01-language.md](DATASETS-01-language.md) | Narratives, Le Petit Prince, LPP Multi-talker 7T, Forrest Gump 7T, UT Austin NL, Public Speaking, Natural Dialogue |
+| **Memory** | [DATASETS-02-memory.md](DATASETS-02-memory.md) | Mr. Bean, Love Playlist, FilmFestival |
+| **Narrative** | [DATASETS-03-narrative.md](DATASETS-03-narrative.md) | Sherlock, Grand Budapest Hotel, GBU Temporal Learning, Pippi on the Run |
+| **Emotion** | [DATASETS-04-emotion.md](DATASETS-04-emotion.md) | Emo-FiLM, REELMO, Stanford Emotional, ParanoiaStory |
+| **Engagement** | [DATASETS-05-engagement.md](DATASETS-05-engagement.md) | SONG, NNDb, Public Speaking |
+| **Vision** | [DATASETS-06-vision.md](DATASETS-06-vision.md) | HCP 7T Movie, NSD, THINGS-fMRI, BOLD Moments |
+| **Social** | [DATASETS-07-social.md](DATASETS-07-social.md) | Game of Thrones |
 
 ---
 

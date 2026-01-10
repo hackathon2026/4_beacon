@@ -375,6 +375,69 @@ blocks.0.norm1.weight:
 - 이전 verify 로그(71323)는 구버전 코드 또는 일시적 문제였음
 - **LP/FT 실험 재실행 가능**
 
+### 📊 expand_runs 실험 결과 (2026-01-10 저녁)
+
+> **핵심**: Subject-level split으로 데이터 누수 방지
+
+**설정:**
+- `expand_runs=True`: 49 subjects × 9 runs = 441 samples
+- **Subject-level split**: 같은 피험자의 모든 run이 train 또는 test에만 포함
+- Train: 351 samples (39 subjects), Test: 90 samples (10 subjects)
+
+**Sex Classification:**
+
+| Model | Strategy | Accuracy | Balanced Accuracy | Train Time |
+|-------|----------|----------|-------------------|------------|
+| Brain-JEPA | Scratch | 0.60 | **0.50** (chance) | 612s |
+| Brain-JEPA | LP (pretrained) | 0.60 | **0.54** | 497s |
+
+**Age Regression:**
+
+| Model | Strategy | Correlation | MAE | p-value | Train Time |
+|-------|----------|-------------|-----|---------|------------|
+| Brain-JEPA | Scratch | 0.15 | 2.38 | 0.16 (n.s.) | 1108s |
+| Brain-JEPA | LP (pretrained) | **-0.53** | 4.10 | 1e-7 | 496s |
+
+**⚠️ LP Age 음수 correlation 분석:**
+
+```
+Correlation = -0.53 의미:
+- 실제 나이가 높을수록 → 예측 나이가 낮음 (반대 방향)
+- 실제 나이가 낮을수록 → 예측 나이가 높음
+
+가설:
+1. Pretrained features가 나이와 역상관 정보를 인코딩
+2. Head가 features를 반전시키는 방향으로 학습
+3. 작은 데이터에서 우연히 반대 패턴 학습
+
+조사 방법:
+1. 예측값 vs 실제값 산점도 확인
+2. Training loss curve 확인 (학습이 제대로 됐는지)
+3. Predictions 분포 확인
+```
+
+**데이터 누수 버그 수정:**
+
+이전 결과 (버그): 100% accuracy → 같은 subject의 run들이 train/test에 혼재
+수정 후 결과: 50-54% → 현실적인 결과
+
+```python
+# 버그 코드 (sample-level split)
+train_idx, test_idx = train_test_split(np.arange(len(X)), ...)
+
+# 수정 코드 (subject-level split)
+train_subjs, test_subjs = train_test_split(unique_subjects, ...)
+train_idx = [i for subj in train_subjs for i in subject_to_indices[subj]]
+```
+
+**수정된 파일:**
+- `scripts/test_brainjepa_scalar.py`
+- `scripts/test_pca_ridge.py`
+
+**PCA Ridge expand_runs:** Job 71433 실행 중 (2시간 제한)
+
+---
+
 ### 🐛 Critical Bug 발견 (2026-01-10)
 
 **문제**: LP 실험에서 Pretrained weights가 로드되지 않았음!
