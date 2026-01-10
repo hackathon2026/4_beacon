@@ -41,8 +41,8 @@
 | **Scanner** | 3T Siemens |
 | **Domains** | Engagement > Vision |
 | **Functions** | Passive viewing, Individual differences (NIH Toolbox), Resting-state comparison |
-| **Status** | 📦 Raw (fMRIPrep 필요) |
-| **Path** | `/storage/connectome/kimbo/ds002837/` (✅ OpenNeuro 다운로드 완료 1.2T, derivatives 포함) |
+| **Status** | ✅ Ready (fMRIPrep 완료, 86/86) |
+| **Path** | `/storage/connectome/kimbo/ds002837/derivatives/` |
 
 **Key Papers**:
 - [Aliko et al. (2020) *Sci Data*](https://doi.org/10.1038/s41597-020-00680-2) — Dataset paper
@@ -114,8 +114,8 @@
 | **Scanner** | 3T Siemens Prisma |
 | **Domains** | Engagement > Language |
 | **Functions** | Neural synchrony, Audience engagement, Speech effectiveness |
-| **Status** | 🔄 fMRIPrep 진행중 |
-| **Path** | `/storage/connectome/kimbo/ds005920/` |
+| **Status** | ✅ Ready (fMRIPrep 23.2.1 완료, 31/31) |
+| **Path** | `/storage/connectome/kimbo/ds005920/derivatives/` |
 
 **Key Papers**:
 - [Wang et al. (2025) *Sci Data*](https://doi.org/10.1038/s41597-025-05017-5) — Dataset paper

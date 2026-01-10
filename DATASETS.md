@@ -20,9 +20,9 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | Forrest Gump 7T | Audio+Lang | ❌ | Language > Narrative | Auditory cognition, Music | ds000113 | 20 | 2.0s | **7T** | 422G | - | ⏸️ |
 | Love Playlist | AV+Lang | ❌ | Memory > Social | Memorability, Social novelty | ds005468 | 24 | 1.0s | 3T | 21G | - | ⏸️ |
 | Stanford Emotional | AV+Lang | ❌ | Emotion > Social | Empathy, Intent/Inference | ds006111 | 100 | 2.0s | 3T | 25G | - | ⏸️ T1w 없음 |
-| **Public Speaking** | AV+Lang | ❌ | Engagement > Language | Neural synchrony, Engagement | ds005920 | 31 | 1.0s | 3T Prisma | 300G | ~40G | 🔄 |
+| **Public Speaking** | AV+Lang | ❌ | Engagement > Language | Neural synchrony, Engagement | ds005920 | 31 | 1.0s | 3T Prisma | 300G | 241G | ✅ |
 | Natural Dialogue | Audio+Lang | ❌ | Language > Social | Speech production, Temporal | ds004669 | ? | ? | 3T | 438G | - | 📦 |
-| NNDb | AV+Lang | ✅ | Engagement > Vision | Passive viewing, NIH Toolbox | ds002837 | 86 | ? | 3T | 1.2T | ~1T | 📦 |
+| **NNDb** | AV+Lang | ✅ | Engagement > Vision | Passive viewing, NIH Toolbox | ds002837 | 86 | ? | 3T | 1.2T | 1.1T | ✅ |
 | FilmFestival | AV+Lang | ❌ | Memory > Emotion | Recall, Arousal | ds004042 | ? | ? | 3T | 2M | - | 📦 |
 | **Emo-FiLM** | AV+Lang | ✅ | Emotion | CPM 50-item, Physio | ds004892 | 30 | ~2s | 3T | (미다운로드) | - | 📦 |
 | **REELMO** | AV+Lang | ❌ | Emotion | 20D Affect, Personality | - | 20 | (TBD) | 3T | 51G | - | 📦 |
@@ -41,7 +41,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 **Storage Notes**:
 - **Raw**: 전체 BIDS 데이터셋 크기 (anat + func + auxiliary files)
 - **Deriv (fMRI)**: fMRIPrep derivatives 중 func/ 폴더만 (preproc_bold.nii.gz)
-- 총 **Ready** 용량: Raw ~4.1TB, Derivatives ~2.8TB
+- 총 **Ready** 용량: Raw ~5.6TB, Derivatives ~4.1TB
 
 ---
 
@@ -121,13 +121,13 @@ Curated fMRI datasets for brain foundation model benchmarking.
 /storage/connectome/kimbo/ds001338/derivatives/    # ParanoiaStory (fMRIPrep 23.2.1)
 /storage/connectome/kimbo/ds003017/derivatives/    # Grand Budapest Hotel (fMRIPrep 23.2.1)
 /storage/connectome/kimbo/ds001545/derivatives/    # GBU Temporal Learning (fMRIPrep 23.2.1)
+/storage/connectome/kimbo/ds005920/derivatives/    # Public Speaking (fMRIPrep 23.2.1)
+/storage/connectome/kimbo/ds002837/derivatives/    # NNDb (fMRIPrep)
 
 # Raw/Blocked
 /storage/connectome/kimbo/ds000113/                # Forrest Gump 7T (⏸️ Partial brain coverage)
-/storage/connectome/kimbo/ds005920/                # Public Speaking (🔄 fMRIPrep 진행중)
 /storage/connectome/kimbo/ds004669/                # Natural Dialogue (📦 Raw)
 /storage/connectome/kimbo/ds005468/                # Love Playlist (⏸️ annotation 미공개)
-/storage/connectome/kimbo/ds002837/                # NNDb (📦 Raw, 1.2T)
 /storage/connectome/kimbo/ds004042/                # FilmFestival (📦 Raw)
 /storage/connectome/kimbo/ds004848/                # Game of Thrones (📦 Raw)
 /storage/connectome/kimbo/ds003688/                # Pippi on the Run (📦 Raw)
@@ -185,10 +185,10 @@ singularity run fmriprep-23.2.1.sif \
 
 ## Changelog
 
-- **2026-01-10**: 용량 정보 검증 및 수정 (du -sh 실측치 반영, 총 Ready: Raw 4.1TB, Deriv 2.8TB)
-- **2026-01-10**: DATASETS.md 분할 - 7개 도메인별 파일로 분리 (docs/datasets/*-domain.md), 핵심 정보만 유지
-- **2026-01-10**: ParanoiaStory (ds001338) ✅ Ready - fMRIPrep 23.2.1 완료 (22/22, ~38분/subject)
-- **2026-01-10**: Public Speaking (ds005920) 🔄 fMRIPrep 진행중
+- **2026-01-10**: Public Speaking (ds005920) ✅ Ready - fMRIPrep 23.2.1 완료 (31/31), NNDb (ds002837) ✅ Ready 추가 (86명)
+- **2026-01-10**: 용량 정보 검증 및 수정 (du -sh 실측치 반영, 총 Ready: Raw 5.6TB, Deriv 4.1TB)
+- **2026-01-10**: DATASETS.md 분할 - 7개 도메인별 파일로 분리
+- **2026-01-10**: ParanoiaStory (ds001338) ✅ Ready - fMRIPrep 23.2.1 완료 (22/22)
 - **2026-01-10**: Grand Budapest Hotel (ds003017) ✅ Ready - fMRIPrep 23.2.1 완료 (25/25, ~1.3h/subject)
 - **2026-01-10**: GBU Temporal Learning (ds001545) ✅ Ready - fMRIPrep 23.2.1 완료 (30/30, ~0.6h/subject)
 - **2026-01-10**: UT Austin NL (ds003020) fMRIPrep 23.2.1 완료 (8/9, UTS09 제외)
