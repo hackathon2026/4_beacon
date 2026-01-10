@@ -189,9 +189,55 @@ for epoch in range(config['stage2_epochs']):
 
 ## 3. LLRD (Layer-wise Learning Rate Decay)
 
-### 3.1 개념
+### 3.1 배경: 왜 LLRD가 개발되었나?
 
-"깊은 레이어일수록 낮은 learning rate"
+#### 문제 인식: Pretrained Model의 레이어별 역할
+
+Deep neural network의 각 레이어는 서로 다른 수준의 features를 학습합니다:
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│  상위 레이어 (Top)                                                    │
+│  ├── Layer 12: Task-specific features (감정, 의미 등)                │
+│  ├── Layer 11: High-level abstractions                              │
+│  └── ...                                                             │
+│                                                                      │
+│  하위 레이어 (Bottom)                                                 │
+│  ├── Layer 2: Basic structures (문법, 기본 패턴)                     │
+│  ├── Layer 1: Low-level features (edges, textures)                  │
+│  └── Embeddings: Token/patch representations                        │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+**핵심 통찰** (Howard & Ruder, 2018; Sun et al., 2019):
+- **하위 레이어**: 일반적인 features 학습 (언어의 문법, 이미지의 edge)
+  - 이 지식은 **대부분의 downstream task에 유용**
+  - 많이 바꾸면 pretrained knowledge 손실
+- **상위 레이어**: Task-specific features 학습
+  - 새로운 task에 맞게 **적극적으로 adaptation 필요**
+
+#### 기존 방법들의 한계
+
+| 방법 | 문제점 |
+|------|--------|
+| **Full Fine-tune** | 모든 레이어에 같은 LR → 하위 레이어의 general knowledge 손상 |
+| **LP (Frozen)** | 상위 레이어도 고정 → adaptation 부족 |
+| **LP-FT** | 2단계로 개선했지만, Stage 2에서 여전히 uniform LR 사용 |
+
+#### LLRD의 해결책
+
+**"깊은 레이어일수록 낮은 learning rate"**
+
+```
+비유: 집 리모델링
+├── 기초 (Foundation) = 하위 레이어 → 건드리지 않음 (낮은 LR)
+├── 구조 (Structure)  = 중간 레이어 → 약간 수정 (중간 LR)
+└── 인테리어 (Interior) = 상위 레이어 → 자유롭게 변경 (높은 LR)
+```
+
+### 3.2 개념
+
+Layer-wise Learning Rate Decay는 각 레이어에 다른 LR을 적용합니다:
 
 ```
 Layer 12 (top):     LR = 1e-4          ← 가장 높음 (task-specific)
@@ -202,10 +248,16 @@ Layer 1 (bottom):   LR = 1e-4 × 0.9¹¹  ← 가장 낮음 (general features)
 Embeddings:         LR = 1e-4 × 0.9¹²
 ```
 
-### 3.2 왜 효과적인가?
+**Decay Factor (ξ)**: 보통 0.9 ~ 0.95 사용
+- ξ = 0.9: 레이어당 10% 감소 (aggressive decay)
+- ξ = 0.95: 레이어당 5% 감소 (gentle decay)
 
-- **하위 레이어**: General features (언어 구조, 기본 패턴) → 많이 바꾸면 안 됨
-- **상위 레이어**: Task-specific features → 적극적으로 adaptation 필요
+### 3.3 왜 효과적인가?
+
+1. **General Knowledge 보존**: 하위 레이어의 pretrained features 유지
+2. **Task Adaptation**: 상위 레이어는 자유롭게 새 task에 맞게 변형
+3. **안정적인 학습**: Catastrophic forgetting 방지
+4. **OOD 성능 향상**: Distribution shift에 더 robust
 
 ### 3.3 구현 코드
 
@@ -366,22 +418,45 @@ print(f"Trainable params: {model.print_trainable_parameters()}")
 | **LP** | 0.50 | 0.02 | Chance level (expected) |
 | **Scratch** | **0.72** | **0.24** | Best result, LR=1e-4 |
 | **LP-FT (v1)** | 0.50 | 0.007 | ❌ Failed: Stage2 LR=1e-5 too low |
-| **LP-FT (v2)** | - | - | 🔄 Job 71303, 71304: LR=1e-4 only |
-| **LP-FT (v3)** | - | - | 🔄 Job 71305, 71306: +warmup+cosine+wd |
+| **LP-FT (v2)** | - | - | 🔄 Job 71303, 71304 |
+| **LP-FT (v3)** | - | - | 🔄 Job 71305, 71306 |
+| **LP-FT (v4)** | - | - | 🔄 LLRD 적용 |
 
-### v2 vs v3 비교
+### 5.2 LP-FT 버전 히스토리
 
-| Version | Stage2 LR | Weight Decay | Warmup | LR Schedule | Grad Clip |
-|---------|-----------|--------------|--------|-------------|-----------|
-| **v1** | 1e-5 | 0 | ❌ | Fixed | ❌ |
-| **v2** | 1e-4 | 0 | ❌ | Fixed | ❌ |
-| **v3** | 1e-4 | 0.01 | ✅ 10% | Cosine | ✅ 1.0 |
+각 버전이 **왜** 만들어졌고 **무엇**을 테스트하는지 기록합니다.
+
+| Version | 목적 | 변경사항 | 스크립트 |
+|---------|------|----------|----------|
+| **v1** | 초기 구현 | Stage2 LR=1e-5 (너무 낮음) | `test_lp_ft.py` (구버전) |
+| **v2** | LR 수정 | Stage2 LR=1e-4로 상향 | `test_lp_ft.py` |
+| **v3** | Best practices | +warmup +cosine +weight_decay +grad_clip | `test_lp_ft_v3.py` |
+| **v4** | LLRD | +layer-wise LR decay (decay=0.9) | `test_lp_ft_v4.py` |
+
+### 5.3 버전별 하이퍼파라미터 비교
+
+| Parameter | v1 | v2 | v3 | v4 |
+|-----------|-----|-----|-----|-----|
+| **Stage 2 LR** | 1e-5 ❌ | 1e-4 ✅ | 1e-4 ✅ | layer별 |
+| **Weight Decay** | 0 | 0 | 0.01 ✅ | 0.01 ✅ |
+| **Warmup** | ❌ | ❌ | 10% ✅ | 10% ✅ |
+| **LR Schedule** | Fixed | Fixed | Cosine ✅ | Cosine ✅ |
+| **Grad Clip** | ❌ | ❌ | 1.0 ✅ | 1.0 ✅ |
+| **LLRD** | ❌ | ❌ | ❌ | **decay=0.9** ✅ |
+
+### 5.4 버전별 핵심 질문
+
+| Version | 질문 | 예상 |
+|---------|------|------|
+| **v2** | LR만 수정하면 충분한가? | Scratch (0.72)에 근접할 것 |
+| **v3** | Warmup/Cosine이 추가로 도움되는가? | v2보다 안정적인 학습 |
+| **v4** | LLRD가 uniform LR보다 나은가? | OOD 성능 향상 기대 |
 
 **핵심 발견**:
 - LP 실패 → pretrained features가 sex/age에 대해 linearly separable하지 않음
 - Scratch 성공 (LR=1e-4) → fine-tuning이 필수
 - LP-FT v1 실패 → Stage 2 LR이 1e-5로 너무 낮았음 (Scratch의 1/10)
-- v2 vs v3 결과 대기 중 → warmup/cosine이 도움되는지 확인 예정
+- v2 vs v3 vs v4 결과 대기 중
 
 *Updated: 2026-01-10*
 
@@ -434,6 +509,13 @@ ValueError: n_components=50 must be between 0 and min(n_samples, n_features)=39
 ### LP-FT 원논문
 - [Kumar et al. 2022 (ICLR)](https://arxiv.org/abs/2202.10054) - LP-FT 원논문 "Fine-Tuning can Distort Pretrained Features"
 - [NeurIPS 2024](https://arxiv.org/abs/2405.16747) - LP-FT NTK 이론적 분석
+
+### LLRD (Layer-wise Learning Rate Decay)
+- [Revisiting Few-sample BERT Fine-tuning (arXiv 2006.05987)](https://arxiv.org/abs/2006.05987) - LLRD 원논문 (ASAPP Research)
+- [ASAPP GitHub](https://github.com/asappresearch/revisit-bert-finetuning) - 공식 구현 코드
+- [PyTorch LLRD Gist](https://gist.github.com/gautierdag/3bd64f33470cb11f4323ce7fa86524a9) - 간단한 PyTorch 구현
+- [NVIDIA BERT LLRD Blog](https://developer.nvidia.com/blog/pretraining-bert-with-layer-wise-adaptive-learning-rates/) - NVIDIA 기술 블로그
+- [On the Stability of Fine-Tuning BERT](https://openreview.net/pdf?id=nzpLWnVAyah) - Fine-tuning 안정성 분석
 
 ### Fine-tuning Hyperparameters
 - [How to Fine-Tune Vision Models with SGD](https://arxiv.org/pdf/2211.09359) - LR, Weight Decay 권장값

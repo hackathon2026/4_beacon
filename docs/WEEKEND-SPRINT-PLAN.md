@@ -202,21 +202,38 @@ Stage 2: Fine-tuning (10-20 epochs)
 | NeuroMamba | LP-FT (v1) | 0.50 | 0.007 | 8.9 GB | ❌ 실패 (LR too low) |
 | NeuroMamba | LP-FT (v2) | - | - | - | 🔄 Job 71303, 71304 |
 | NeuroMamba | LP-FT (v3) | - | - | - | 🔄 Job 71305, 71306 |
+| NeuroMamba | LP-FT (v4) | - | - | - | 🔄 Job 71308, 71309 |
 
 ### LP-FT 버전 비교
 
-| Version | Stage2 LR | Weight Decay | Warmup | LR Schedule | Grad Clip |
-|---------|-----------|--------------|--------|-------------|-----------|
+| Version | Stage2 LR | Weight Decay | Warmup | LR Schedule | LLRD |
+|---------|-----------|--------------|--------|-------------|------|
 | **v1** | 1e-5 ❌ | 0 | ❌ | Fixed | ❌ |
 | **v2** | 1e-4 ✅ | 0 | ❌ | Fixed | ❌ |
-| **v3** | 1e-4 ✅ | 0.01 ✅ | 10% ✅ | Cosine ✅ | 1.0 ✅ |
+| **v3** | 1e-4 ✅ | 0.01 ✅ | 10% ✅ | Cosine ✅ | ❌ |
+| **v4** | layer별 | 0.01 ✅ | 10% ✅ | Cosine ✅ | **decay=0.9** ✅ |
+
+### v4 LLRD 설정
+
+```
+embedder:       LR = 4.30e-05  (lowest - general features)
+mamba_layer_0:  LR = 4.78e-05
+mamba_layer_1:  LR = 5.31e-05
+mamba_layer_2:  LR = 5.90e-05
+mamba_layer_3:  LR = 6.56e-05
+mamba_layer_4:  LR = 7.29e-05
+mamba_layer_5:  LR = 8.10e-05
+mamba_layer_6:  LR = 9.00e-05
+mamba_layer_7:  LR = 1.00e-04  (highest encoder layer)
+head:           LR = 1.00e-03  (10x base)
+```
 
 **핵심 발견:**
 1. **Scratch >> LP** → Fine-tuning 필수 (Sex: +0.22, Age: +0.22)
 2. **Scratch > PCA Ridge** → Foundation model이 baseline 능가 (Sex: +0.14, Age: +0.20)
 3. **LP 실패** → Pretrained features가 linearly separable하지 않음
 4. **LP-FT v1 실패** → Stage 2 LR=1e-5가 너무 낮음 (Scratch는 1e-4 사용)
-5. **v2 vs v3** → LR만 수정 vs best practices 적용 비교 실험 중
+5. **v2 vs v3 vs v4** → 3가지 전략 비교 실험 중
 
 ### 완료된 작업
 
@@ -231,6 +248,8 @@ Stage 2: Fine-tuning (10-20 epochs)
 | 2026-01-10 | LP-FT v2 제출 | 🔄 실행중 | Job 71303, 71304 (LR only) |
 | 2026-01-10 | LP-FT v3 스크립트 작성 | ✅ 완료 | +warmup, cosine, weight_decay, grad_clip |
 | 2026-01-10 | LP-FT v3 제출 | 🔄 실행중 | Job 71305, 71306 (best practices) |
+| 2026-01-10 | LP-FT v4 스크립트 작성 | ✅ 완료 | +LLRD (Layer-wise LR Decay) |
+| 2026-01-10 | LP-FT v4 제출 | 🔄 실행중 | Job 71308, 71309 (LLRD decay=0.9) |
 
 ### 현재 실행 중인 Job (2026-01-10)
 
@@ -240,12 +259,14 @@ Stage 2: Fine-tuning (10-20 epochs)
 | 71304 | lpft_v2_age | node3 | ~2시간 | LR=1e-4 only |
 | 71305 | lpft_v3_sex | node1 | ~2시간 | +warmup+cosine+wd+clip |
 | 71306 | lpft_v3_age | node3 | ~2시간 | +warmup+cosine+wd+clip |
+| 71308 | lpft_v4_sex | node1 | ~2시간 | +LLRD (decay=0.9) |
+| 71309 | lpft_v4_age | node3 | ~2시간 | +LLRD (decay=0.9) |
 
 ### 남은 작업
 
 | 우선순위 | 작업 | 상태 | 예상 시간 |
 |----------|------|------|----------|
-| P0 | LP-FT v2 vs v3 결과 비교 | ⏳ 대기 | Job 완료 후 (~2시간) |
+| P0 | LP-FT v2 vs v3 vs v4 결과 비교 | ⏳ 대기 | Job 완료 후 (~2시간) |
 | P1 | Cross-Attention Decoder 구현 | 📝 TODO | 1시간 |
 | P1 | f0 task 실험 | 📝 TODO | 제출 후 1시간 |
 | P2 | 다른 데이터셋 확장 | 📝 TODO | 데이터셋당 1시간 |
@@ -255,23 +276,27 @@ Stage 2: Fine-tuning (10-20 epochs)
 
 **오늘 구현 완료:**
 - ✅ `scripts/test_lp_ft.py` - LP-FT v2 (LR fix only)
-- ✅ `scripts/test_lp_ft_v3.py` - LP-FT v3 (best practices) **NEW**
+- ✅ `scripts/test_lp_ft_v3.py` - LP-FT v3 (best practices)
+- ✅ `scripts/test_lp_ft_v4.py` - LP-FT v4 (LLRD) **NEW**
 - ✅ `beacon/datasets/lazy_voxel_dataset.py` - OOM-free lazy loading
 - ✅ `beacon/preprocessing/frames.py` - Frame 캐시 생성
-- ✅ `docs/FINETUNING-IMPLEMENTATION-GUIDE.md` - 구현 가이드
+- ✅ `docs/FINETUNING-IMPLEMENTATION-GUIDE.md` - 구현 가이드 (v1-v4 비교, LLRD 설명)
 
 **현재 구조:**
 ```
 scripts/
 ├── test_lazy_neuromamba.py  ← LP, Scratch 실험
 ├── test_lp_ft.py            ← LP-FT v2 (LR=1e-4 only)
-├── test_lp_ft_v3.py         ← LP-FT v3 (+warmup+cosine+wd+clip) NEW
+├── test_lp_ft_v3.py         ← LP-FT v3 (+warmup+cosine+wd+clip)
+├── test_lp_ft_v4.py         ← LP-FT v4 (+LLRD decay=0.9) NEW
 ├── test_pca_ridge.py        ← PCA Ridge baseline
 └── jobs/
     ├── lp_ft_sex.sh         ← LP-FT v2 job
     ├── lp_ft_age.sh         ← LP-FT v2 job
-    ├── lp_ft_v3_sex.sh      ← LP-FT v3 job NEW
-    └── lp_ft_v3_age.sh      ← LP-FT v3 job NEW
+    ├── lp_ft_v3_sex.sh      ← LP-FT v3 job
+    ├── lp_ft_v3_age.sh      ← LP-FT v3 job
+    ├── lp_ft_v4_sex.sh      ← LP-FT v4 job NEW
+    └── lp_ft_v4_age.sh      ← LP-FT v4 job NEW
 ```
 
 ---

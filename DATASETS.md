@@ -113,7 +113,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 /storage/connectome/kimbo/ds004592/derivatives/    # SONG
 /storage/connectome/kimbo/ds005345/derivatives/    # LPP Multi-talker 7T (fMRIPrep 20.2.0)
 /storage/connectome/kimbo/ds003020/derivative/     # UT Austin NL (Huth Lab custom preprocessing)
-/storage/connectome/kimbo/ds004192/derivatives/    # THINGS-fMRI (fMRIPrep 20.2.0 + GLMsingle, 다운로드 필요)
+/storage/connectome/kimbo/ds004192/derivatives/    # THINGS-fMRI (fMRIPrep 20.2.0 + GLMsingle)
 
 # Raw/Blocked
 /storage/connectome/kimbo/ds000113/                # Forrest Gump 7T (✅ 완료, ⏸️ 7T Partial brain coverage)
