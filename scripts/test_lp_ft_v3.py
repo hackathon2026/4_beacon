@@ -97,18 +97,30 @@ def build_model(
 
     # Load pretrained weights
     checkpoint = torch.load(checkpoint_path, map_location=device)
-    if "state_dict" in checkpoint:
+
+    # Handle different checkpoint formats
+    if isinstance(checkpoint, dict) and "state_dict" in checkpoint:
         state_dict = checkpoint["state_dict"]
-        encoder_state = {}
-        for k, v in state_dict.items():
-            if k.startswith("model."):
-                encoder_state[k[6:]] = v
-        if encoder_state:
-            encoder.load_state_dict(encoder_state, strict=False)
-            print(f"Loaded pretrained weights from {checkpoint_path}")
     else:
-        encoder.load_state_dict(checkpoint, strict=False)
-        print(f"Loaded pretrained weights from {checkpoint_path}")
+        state_dict = checkpoint
+
+    # Remove prefix from keys (handle DDP _forward_module.model. prefix)
+    encoder_state = {}
+    for k, v in state_dict.items():
+        if k.startswith("_forward_module.model."):
+            encoder_state[k[22:]] = v  # len("_forward_module.model.") = 22
+        elif k.startswith("model."):
+            encoder_state[k[6:]] = v
+        else:
+            encoder_state[k] = v
+
+    # Load weights
+    missing, unexpected = encoder.load_state_dict(encoder_state, strict=False)
+    print(f"Loaded pretrained weights from {checkpoint_path}")
+    if missing:
+        print(f"  Missing keys: {len(missing)}")
+    if unexpected:
+        print(f"  Unexpected keys: {len(unexpected)}")
 
     # Create classification head
     head = nn.Sequential(

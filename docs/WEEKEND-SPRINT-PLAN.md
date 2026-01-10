@@ -197,12 +197,13 @@ Stage 2: Fine-tuning (10-20 epochs)
 | Model | Strategy | Sex (Bal.Acc) | Age (Corr) | GPU Mem | 상태 |
 |-------|----------|---------------|------------|---------|------|
 | PCA Ridge | Baseline | 0.58 | 0.04 | - | ✅ 완료 |
-| NeuroMamba | LP (frozen) | 0.50 | 0.02 | 3.5 GB | ✅ 완료 (chance) |
+| NeuroMamba | LP (frozen) | ~~0.50~~ | ~~0.02~~ | 3.5 GB | 🐛 **버그! 재실행 필요** |
 | NeuroMamba | **Scratch** | **0.72** | **0.24** | 17.8 GB | ✅ **Best** |
-| NeuroMamba | LP-FT (v1) | 0.50 | 0.007 | 8.9 GB | ❌ 실패 (LR too low) |
-| NeuroMamba | LP-FT (v2) | - | - | - | 🔄 Job 71303, 71304 |
-| NeuroMamba | LP-FT (v3) | - | - | - | 🔄 Job 71305, 71306 |
-| NeuroMamba | LP-FT (v4) | - | - | - | 🔄 Job 71308, 71309 |
+| NeuroMamba | LP-FT (v1) | ~~0.50~~ | ~~0.007~~ | 8.9 GB | 🐛 버그 (pretrained 미로드) |
+| NeuroMamba | LP-FT (v2) | **0.72** | 0.008 | 8.9 GB | ✅ 완료 (sex만 성공) |
+| NeuroMamba | LP-FT (v3) | 0.69 | -0.05 | 8.9 GB | ✅ 완료 |
+| NeuroMamba | LP-FT (v4) | 0.68 | -0.09 | 8.9 GB | ✅ 완료 |
+| NeuroMamba | LP (fixed) | - | - | - | 🔄 재실행 예정 |
 
 ### LP-FT 버전 비교
 
@@ -231,9 +232,58 @@ head:           LR = 1.00e-03  (10x base)
 **핵심 발견:**
 1. **Scratch >> LP** → Fine-tuning 필수 (Sex: +0.22, Age: +0.22)
 2. **Scratch > PCA Ridge** → Foundation model이 baseline 능가 (Sex: +0.14, Age: +0.20)
-3. **LP 실패** → Pretrained features가 linearly separable하지 않음
+3. ~~**LP 실패** → Pretrained features가 linearly separable하지 않음~~ **⚠️ 버그로 인한 잘못된 결론!**
 4. **LP-FT v1 실패** → Stage 2 LR=1e-5가 너무 낮음 (Scratch는 1e-4 사용)
 5. **v2 vs v3 vs v4** → 3가지 전략 비교 실험 중
+
+### 🐛 Critical Bug 발견 (2026-01-10)
+
+**문제**: LP 실험에서 Pretrained weights가 로드되지 않았음!
+
+**원인**: Checkpoint 키 prefix 불일치
+```
+Checkpoint 키: _forward_module.model.embedder.pos
+Model 기대 키: embedder.pos
+```
+
+**버그 코드** (`test_lazy_neuromamba.py:104-117`):
+```python
+if "state_dict" in checkpoint:  # ← FALSE! checkpoint 자체가 state_dict
+    ...
+    if k.startswith("model."):   # ← "model."만 체크
+        encoder_state[k[6:]] = v
+else:
+    encoder.load_state_dict(checkpoint, strict=False)  # ← 키 불일치로 로드 실패
+    print("Loaded pretrained weights...")  # ← 거짓 성공 메시지!
+```
+
+**증거** (debug 로그):
+```
+⚠️  Missing keys (123): ['embedder.projection', 'embedder.pos', ...]
+⚠️  Unexpected keys (113): ['_forward_module.model.embedder.pos', ...]
+```
+
+**영향**:
+- LP 실험: Random weights가 frozen됨 → Chance level (0.5)
+- LP-FT 실험: Stage 1에서 random weights → Stage 2에서 scratch처럼 학습
+
+**수정** (2026-01-10):
+```python
+# Handle DDP _forward_module.model. prefix
+if k.startswith("_forward_module.model."):
+    encoder_state[k[22:]] = v
+elif k.startswith("model."):
+    encoder_state[k[6:]] = v
+```
+
+**수정된 파일**:
+- `scripts/test_lazy_neuromamba.py`
+- `scripts/test_lp_ft.py`
+- `scripts/test_lp_ft_v3.py`
+- `scripts/test_lp_ft_v4.py`
+- `scripts/test_timeseries_f0.py`
+
+**다음 단계**: LP 실험 재실행하여 실제 pretrained features 성능 확인
 
 ### 완료된 작업
 
@@ -241,15 +291,15 @@ head:           LR = 1.00e-03  (10x base)
 |------|------|------|------|
 | 2026-01-10 | Frame 캐시 생성 (49명) | ✅ 완료 | 24.6분 소요, 73 frames/subject |
 | 2026-01-10 | LazyVoxelDataset 구현 | ✅ 완료 | OOM 문제 해결 (6.3GB → 1.8GB) |
-| 2026-01-10 | Phase 1 실험 (LP, PCA) | ✅ 완료 | LP 실패, baseline 확보 |
+| 2026-01-10 | Phase 1 실험 (LP, PCA) | 🐛 버그 | Pretrained weights 미로드 |
 | 2026-01-10 | NeuroMamba Scratch | ✅ 완료 | sex=0.72, age=0.24 |
-| 2026-01-10 | LP-FT v1 실험 | ❌ 실패 | Stage 2 LR=1e-5 too low |
-| 2026-01-10 | LP-FT LR 문제 분석 | ✅ 완료 | LR 1e-5→1e-4 |
-| 2026-01-10 | LP-FT v2 제출 | 🔄 실행중 | Job 71303, 71304 (LR only) |
-| 2026-01-10 | LP-FT v3 스크립트 작성 | ✅ 완료 | +warmup, cosine, weight_decay, grad_clip |
-| 2026-01-10 | LP-FT v3 제출 | 🔄 실행중 | Job 71305, 71306 (best practices) |
-| 2026-01-10 | LP-FT v4 스크립트 작성 | ✅ 완료 | +LLRD (Layer-wise LR Decay) |
-| 2026-01-10 | LP-FT v4 제출 | 🔄 실행중 | Job 71308, 71309 (LLRD decay=0.9) |
+| 2026-01-10 | LP-FT v1 실험 | 🐛 버그 | Pretrained weights 미로드 |
+| 2026-01-10 | LP-FT v2 완료 | ✅ 완료 | sex=0.72, age=0.008 (버그 상태) |
+| 2026-01-10 | LP-FT v3 완료 | ✅ 완료 | sex=0.69, age=-0.05 (버그 상태) |
+| 2026-01-10 | LP-FT v4 완료 | ✅ 완료 | sex=0.68, age=-0.09 (버그 상태) |
+| 2026-01-10 | **🐛 버그 발견** | ✅ 수정 | `_forward_module.model.` prefix 처리 |
+| 2026-01-10 | 모든 스크립트 수정 | ✅ 완료 | 5개 파일 수정 |
+| 2026-01-10 | LP (fixed) 제출 | 🔄 실행중 | 올바른 pretrained weights로 재실행 |
 
 ### 현재 실행 중인 Job (2026-01-10)
 

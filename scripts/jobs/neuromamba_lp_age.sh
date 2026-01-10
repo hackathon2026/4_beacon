@@ -1,7 +1,7 @@
 #!/bin/bash
-#SBATCH --job-name=nm_lp_age
-#SBATCH --output=/scratch/connectome/kimbo/beacon-benchmark/logs/nm_lp_age_%j.out
-#SBATCH --error=/scratch/connectome/kimbo/beacon-benchmark/logs/nm_lp_age_%j.err
+#SBATCH --job-name=lp_fixed_age
+#SBATCH --output=/scratch/connectome/kimbo/beacon-benchmark/logs/lp_fixed_age_%j.out
+#SBATCH --error=/scratch/connectome/kimbo/beacon-benchmark/logs/lp_fixed_age_%j.err
 #SBATCH --nodelist=node3
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8

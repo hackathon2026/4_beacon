@@ -101,19 +101,29 @@ class FramePreprocessor:
             target_time_len=None,  # Keep all timepoints
         )
 
-    def get_subject_dir(self, subject_id: str) -> Path:
-        """Get output directory for a subject."""
+    def get_subject_dir(self, subject_id: str, run_id: Optional[str] = None) -> Path:
+        """Get output directory for a subject (optionally with run).
+
+        Args:
+            subject_id: Subject identifier
+            run_id: Optional run identifier (e.g., "run-15")
+
+        Returns:
+            Path to output directory
+        """
+        if run_id:
+            return self.output_dir / subject_id / run_id
         return self.output_dir / subject_id
 
-    def is_preprocessed(self, subject_id: str) -> bool:
-        """Check if subject is already preprocessed."""
-        subject_dir = self.get_subject_dir(subject_id)
+    def is_preprocessed(self, subject_id: str, run_id: Optional[str] = None) -> bool:
+        """Check if subject (and optionally run) is already preprocessed."""
+        subject_dir = self.get_subject_dir(subject_id, run_id)
         stats_file = subject_dir / "global_stats.pt"
         return stats_file.exists() and not self.overwrite
 
-    def get_num_frames(self, subject_id: str) -> Optional[int]:
-        """Get number of frames for a preprocessed subject."""
-        subject_dir = self.get_subject_dir(subject_id)
+    def get_num_frames(self, subject_id: str, run_id: Optional[str] = None) -> Optional[int]:
+        """Get number of frames for a preprocessed subject/run."""
+        subject_dir = self.get_subject_dir(subject_id, run_id)
         stats_file = subject_dir / "global_stats.pt"
         if stats_file.exists():
             stats = torch.load(stats_file)
@@ -124,6 +134,7 @@ class FramePreprocessor:
         self,
         nifti_path: Union[str, Path],
         subject_id: str,
+        run_id: Optional[str] = None,
         affine: Optional[np.ndarray] = None,
     ) -> Dict[str, any]:
         """Preprocess a single subject's fMRI to frame_*.pt files.
@@ -131,25 +142,33 @@ class FramePreprocessor:
         Args:
             nifti_path: Path to NIfTI file (.nii or .nii.gz).
             subject_id: Subject identifier (used for output directory).
+            run_id: Optional run identifier (e.g., "run-15") for multi-run datasets.
             affine: Optional affine matrix. If None, read from NIfTI.
 
         Returns:
             Dict with preprocessing info:
             - subject_id: str
+            - run_id: str (if provided)
             - num_frames: int
             - output_dir: Path
             - global_stats: Dict
         """
+        # Display name for logging
+        display_name = f"{subject_id}/{run_id}" if run_id else subject_id
+
         # Check if already preprocessed
-        if self.is_preprocessed(subject_id):
-            num_frames = self.get_num_frames(subject_id)
-            print(f"  {subject_id}: Already preprocessed ({num_frames} frames)")
-            return {
+        if self.is_preprocessed(subject_id, run_id):
+            num_frames = self.get_num_frames(subject_id, run_id)
+            print(f"  {display_name}: Already preprocessed ({num_frames} frames)")
+            result = {
                 "subject_id": subject_id,
                 "num_frames": num_frames,
-                "output_dir": self.get_subject_dir(subject_id),
+                "output_dir": self.get_subject_dir(subject_id, run_id),
                 "skipped": True,
             }
+            if run_id:
+                result["run_id"] = run_id
+            return result
 
         # Load NIfTI
         nifti_path = Path(nifti_path)
@@ -159,13 +178,17 @@ class FramePreprocessor:
             affine = img.affine
 
         # Ensure (X, Y, Z, T) format
+        # NiBabel's get_fdata() returns data in the order specified by the NIfTI header.
+        # For standard fMRI data, this is (X, Y, Z, T).
+        # We trust nibabel's ordering and don't apply heuristic transposes,
+        # as dimension size comparisons can be misleading (e.g., X=73, T=282).
         if data.ndim == 3:
             data = data[..., np.newaxis]
-        elif data.ndim == 4 and data.shape[0] < data.shape[-1]:
-            # Likely (T, X, Y, Z) - transpose
-            data = np.transpose(data, (1, 2, 3, 0))
+        # Note: Removed faulty heuristic that transposed when shape[0] < shape[-1]
+        # This caused bugs with data like (73, 90, 74, 282) where X < T.
 
         T = data.shape[-1]
+        print(f"    Input shape: {data.shape}, T={T} timepoints")
 
         # Use VoxelResampler for preprocessing (returns (1, 96, 96, 96, T))
         processed = self._resampler.transform(data, affine=affine)
@@ -186,7 +209,7 @@ class FramePreprocessor:
         }
 
         # Create output directory
-        subject_dir = self.get_subject_dir(subject_id)
+        subject_dir = self.get_subject_dir(subject_id, run_id)
         subject_dir.mkdir(parents=True, exist_ok=True)
 
         # Save each frame as separate .pt file
@@ -200,46 +223,63 @@ class FramePreprocessor:
         stats_path = subject_dir / "global_stats.pt"
         torch.save(global_stats, stats_path)
 
-        print(f"  {subject_id}: Saved {T} frames to {subject_dir}")
+        print(f"  {display_name}: Saved {T} frames to {subject_dir}")
 
-        return {
+        result = {
             "subject_id": subject_id,
             "num_frames": T,
             "output_dir": subject_dir,
             "global_stats": global_stats,
             "skipped": False,
         }
+        if run_id:
+            result["run_id"] = run_id
+        return result
 
     def preprocess_dataset(
         self,
-        nifti_paths: List[Tuple[str, Union[str, Path]]],
+        nifti_paths: List[Tuple],
         verbose: bool = True,
     ) -> List[Dict]:
-        """Preprocess multiple subjects.
+        """Preprocess multiple subjects/runs.
 
         Args:
-            nifti_paths: List of (subject_id, nifti_path) tuples.
+            nifti_paths: List of tuples, either:
+                - (subject_id, nifti_path) for single-run datasets
+                - (subject_id, run_id, nifti_path) for multi-run datasets
             verbose: Print progress.
 
         Returns:
-            List of preprocessing results (one per subject).
+            List of preprocessing results (one per subject/run).
         """
         results = []
         total = len(nifti_paths)
 
-        for i, (subject_id, nifti_path) in enumerate(nifti_paths):
+        for i, item in enumerate(nifti_paths):
+            # Handle both 2-tuple and 3-tuple formats
+            if len(item) == 2:
+                subject_id, nifti_path = item
+                run_id = None
+            else:
+                subject_id, run_id, nifti_path = item
+
+            display_name = f"{subject_id}/{run_id}" if run_id else subject_id
+
             if verbose:
-                print(f"[{i+1}/{total}] Processing {subject_id}...")
+                print(f"[{i+1}/{total}] Processing {display_name}...")
 
             try:
-                result = self.preprocess_subject(nifti_path, subject_id)
+                result = self.preprocess_subject(nifti_path, subject_id, run_id=run_id)
                 results.append(result)
             except Exception as e:
-                print(f"  ERROR: {subject_id} failed: {e}")
-                results.append({
+                print(f"  ERROR: {display_name} failed: {e}")
+                error_result = {
                     "subject_id": subject_id,
                     "error": str(e),
-                })
+                }
+                if run_id:
+                    error_result["run_id"] = run_id
+                results.append(error_result)
 
         # Summary
         if verbose:
@@ -255,6 +295,7 @@ def preprocess_beacon_dataset(
     output_base_dir: Optional[str] = None,
     overwrite: bool = False,
     runs: Optional[List[str]] = None,
+    multi_run: bool = False,
 ) -> List[Dict]:
     """Convenience function to preprocess a BEACON dataset.
 
@@ -263,29 +304,36 @@ def preprocess_beacon_dataset(
         output_base_dir: Base directory for frame output.
             Default: {data_dir}/derivatives/.beacon_cache/frames
         overwrite: Overwrite existing preprocessed files.
-        runs: For multi-run datasets (e.g., SONG), which runs to include.
+        runs: For multi-run datasets, which runs to include (e.g., ["run-15", "run-16"]).
+        multi_run: If True, process each run separately with run-specific directories.
+            Output structure: {subject_id}/{run_id}/frame_*.pt
 
     Returns:
         List of preprocessing results.
     """
-    from beacon.core.registry import Registry
+    import re
 
     # Dataset configs
     DATASET_CONFIGS = {
         "lepetitprince": {
             "data_dir": "/storage/connectome/kimbo/ds003643",
+            "multi_run_default": True,  # LePetitPrince has 9 runs per subject
         },
         "song": {
             "data_dir": "/storage/connectome/kimbo/ds004592",
+            "multi_run_default": False,
         },
         "narratives": {
             "data_dir": "/storage/connectome/kimbo/ds002345",
+            "multi_run_default": True,  # Narratives has multiple stories
         },
         "mrbean": {
             "data_dir": "/storage/connectome/kimbo/Mr_Bean",
+            "multi_run_default": False,
         },
         "sherlock": {
             "data_dir": "/storage/connectome/kimbo/Sherlock",
+            "multi_run_default": False,
         },
     }
 
@@ -296,42 +344,60 @@ def preprocess_beacon_dataset(
     config = DATASET_CONFIGS[dataset_name]
     data_dir = Path(config["data_dir"])
 
+    # Use default multi_run setting if not specified
+    if multi_run is False and config.get("multi_run_default", False):
+        print(f"Note: {dataset_name} is a multi-run dataset. Use multi_run=True for run-specific processing.")
+
     # Set output directory
     if output_base_dir is None:
         output_base_dir = data_dir / "derivatives" / ".beacon_cache" / "frames"
     else:
         output_base_dir = Path(output_base_dir)
 
-    # Load dataset to get subject list and paths
-    dataset_cls = Registry.get_dataset(dataset_name)
+    # Scan filesystem for subject directories (faster than loading dataset)
+    derivatives_dir = data_dir / "derivatives"
+    subject_dirs = sorted([d for d in derivatives_dir.iterdir()
+                           if d.is_dir() and d.name.startswith("sub-")])
+    subject_ids = [d.name for d in subject_dirs]
 
-    # Handle runs parameter for multi-run datasets
-    kwargs = {}
-    if dataset_name == "song" and runs is not None:
-        kwargs["runs"] = runs
-
-    ds = dataset_cls(data_dir=str(data_dir), **kwargs)
+    if not subject_ids:
+        raise ValueError(f"No subject directories found in {derivatives_dir}")
 
     # Collect NIfTI paths
     nifti_paths = []
-    for i in range(len(ds)):
-        _, meta = ds[i]
-        subject_id = meta["subject_id"]
-
+    for subject_id in subject_ids:
         # Get NIfTI path based on dataset structure
         if dataset_name == "song":
-            # SONG has session structure
             func_dir = data_dir / "derivatives" / subject_id / "ses-01" / "func"
         else:
             func_dir = data_dir / "derivatives" / subject_id / "func"
 
-        nii_files = list(func_dir.glob("*_desc-preproc_bold.nii.gz"))
+        nii_files = sorted(func_dir.glob("*_desc-preproc_bold.nii.gz"))
         if not nii_files:
-            nii_files = list(func_dir.glob("*_bold.nii.gz"))
+            nii_files = sorted(func_dir.glob("*_bold.nii.gz"))
 
-        if nii_files:
-            # For multi-run, we need to handle differently
-            # For now, just use the first file (single-run case)
+        if not nii_files:
+            print(f"Warning: No NIfTI files found for {subject_id} in {func_dir}")
+            continue
+
+        if multi_run:
+            # Process each run separately
+            for nii_file in nii_files:
+                # Extract run ID from filename (e.g., "run-15" from "sub-EN057_task-lppEN_run-15_...")
+                match = re.search(r'(run-\d+)', nii_file.name)
+                if match:
+                    run_id = match.group(1)
+                else:
+                    # If no run ID found, use file index
+                    run_id = f"run-{nii_files.index(nii_file):02d}"
+
+                # Filter by runs if specified
+                if runs is not None and run_id not in runs:
+                    continue
+
+                nifti_paths.append((subject_id, run_id, nii_file))
+        else:
+            # Single-run mode: use first file only
             nifti_paths.append((subject_id, nii_files[0]))
 
     # Create preprocessor and run
@@ -340,7 +406,10 @@ def preprocess_beacon_dataset(
         overwrite=overwrite,
     )
 
-    print(f"Preprocessing {dataset_name} ({len(nifti_paths)} subjects)")
+    n_subjects = len(subject_ids)
+    n_files = len(nifti_paths)
+    mode_str = "multi-run" if multi_run else "single-run"
+    print(f"Preprocessing {dataset_name} ({n_subjects} subjects, {n_files} files, {mode_str})")
     print(f"Output: {output_base_dir / dataset_name}")
 
     return preprocessor.preprocess_dataset(nifti_paths)

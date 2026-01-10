@@ -439,10 +439,10 @@ class VoxelResampler(BasePreprocessor):
                     "Pass the affine from the original NIfTI file."
                 )
             raw_data = data
-            # Ensure (X, Y, Z, T) format
-            if data.ndim == 4:
-                if data.shape[0] < data.shape[-1]:
-                    raw_data = np.transpose(data, (1, 2, 3, 0))
+            # NIfTI standard: nibabel returns data in (X, Y, Z, T) format.
+            # We trust this ordering and don't apply heuristic transposes.
+            # Note: Removed faulty heuristic that transposed when shape[0] < shape[-1]
+            # This caused bugs with data like (73, 90, 74, 282) where X < T.
             nii_img = nib.Nifti1Image(raw_data.astype(np.float32), affine)
 
         # Check if we can use center-padding (same voxel size, fits in target)

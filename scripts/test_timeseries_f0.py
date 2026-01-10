@@ -158,8 +158,13 @@ class TimeseriesF0Dataset(Dataset):
                 continue
 
             for section, run_num in SECTION_TO_RUN.items():
-                # Check if frames exist for this run
-                run_frames = sorted(subject_frames_dir.glob(f"*run-{run_num}*.npy"))
+                # New structure: {subject_id}/run-{run_num}/frame_*.pt
+                run_dir = subject_frames_dir / f"run-{run_num}"
+                if not run_dir.exists():
+                    continue
+
+                # Count frames
+                run_frames = sorted(run_dir.glob("frame_*.pt"))
                 n_frames = len(run_frames)
 
                 if n_frames > 0 and section in self.section_prosody:
@@ -177,14 +182,15 @@ class TimeseriesF0Dataset(Dataset):
         n_trs = min(n_frames, self.max_trs)
 
         # Load frames for this run
-        subject_frames_dir = self.frames_dir / subject_id
-        run_frames = sorted(subject_frames_dir.glob(f"*run-{run_num}*.npy"))[:n_trs]
+        # New structure: {subject_id}/run-{run_num}/frame_*.pt
+        run_dir = self.frames_dir / subject_id / f"run-{run_num}"
+        run_frames = sorted(run_dir.glob("frame_*.pt"))[:n_trs]
 
-        # Stack frames: (T, 96, 96, 96) -> (96, 96, 96, T)
+        # Stack frames: (T, 1, 96, 96, 96) -> (96, 96, 96, T)
         frames = []
         for frame_path in run_frames:
-            frame = np.load(frame_path)
-            frames.append(frame)
+            frame = torch.load(frame_path).numpy()  # (1, 96, 96, 96)
+            frames.append(frame.squeeze(0))  # (96, 96, 96)
 
         fmri = np.stack(frames, axis=-1)  # (96, 96, 96, T)
 
@@ -277,18 +283,30 @@ def build_encoder(
 
     # Load pretrained weights
     checkpoint = torch.load(checkpoint_path, map_location=device)
-    if "state_dict" in checkpoint:
+
+    # Handle different checkpoint formats
+    if isinstance(checkpoint, dict) and "state_dict" in checkpoint:
         state_dict = checkpoint["state_dict"]
-        encoder_state = {}
-        for k, v in state_dict.items():
-            if k.startswith("model."):
-                encoder_state[k[6:]] = v
-        if encoder_state:
-            encoder.load_state_dict(encoder_state, strict=False)
-            print(f"Loaded pretrained weights from {checkpoint_path}")
     else:
-        encoder.load_state_dict(checkpoint, strict=False)
-        print(f"Loaded pretrained weights from {checkpoint_path}")
+        state_dict = checkpoint
+
+    # Remove prefix from keys (handle DDP _forward_module.model. prefix)
+    encoder_state = {}
+    for k, v in state_dict.items():
+        if k.startswith("_forward_module.model."):
+            encoder_state[k[22:]] = v  # len("_forward_module.model.") = 22
+        elif k.startswith("model."):
+            encoder_state[k[6:]] = v
+        else:
+            encoder_state[k] = v
+
+    # Load weights
+    missing, unexpected = encoder.load_state_dict(encoder_state, strict=False)
+    print(f"Loaded pretrained weights from {checkpoint_path}")
+    if missing:
+        print(f"  Missing keys: {len(missing)}")
+    if unexpected:
+        print(f"  Unexpected keys: {len(unexpected)}")
 
     return encoder, embed_dim
 
@@ -566,8 +584,17 @@ def main():
 
     # Paths
     data_dir = "/storage/connectome/kimbo/ds003643"
+    # Use multirun frame cache (subject/run-XX/frame_*.pt structure)
     frames_dir = f"{data_dir}/derivatives/.beacon_cache/frames/lepetitprince"
     prosody_path = f"{data_dir}/annotation/{args.language}/lpp{args.language}_prosody.csv"
+
+    # Check for multirun structure, fall back to legacy if needed
+    test_subject = "sub-EN057"
+    test_run_dir = Path(frames_dir) / test_subject / "run-15"
+    if not test_run_dir.exists():
+        print(f"WARNING: Multirun cache not found at {test_run_dir}")
+        print("Run: python scripts/preprocess_lepetitprince_multirun.py")
+        print("Or: sbatch scripts/jobs/preprocess_lpp_multirun.sh")
 
     # Check paths
     if not Path(frames_dir).exists():
