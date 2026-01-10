@@ -2,6 +2,19 @@
 
 This file provides guidance to Claude Code when working with this repository.
 
+## Environment Prerequisites
+
+**상위 폴더 설정 확인**: `/scratch/connectome/kimbo/CLAUDE.md` 참조
+
+```bash
+# TMPDIR 확인 (공유 서버 필수)
+echo $TMPDIR
+# 예상 출력: /scratch/connectome/kimbo/tmp
+
+# 설정 안 되어 있으면
+source ~/.bashrc
+```
+
 ## Session Start Checklist (IMPORTANT)
 
 **벤치마크 실험 관련 작업 시작 전 반드시 확인:**
@@ -144,6 +157,28 @@ class PCARidgeBaseline(BaseModel): ...
 | `brain_jepa` | (batch, 450, T) | `ROIExtractor` | Yes |
 | `swift` | (batch, 96, 96, 96, T) | `VoxelResampler` | Yes |
 | `neuromamba` | (batch, 96, 96, 96, T) | `VoxelResampler` | Yes |
+
+### Pretrained Checkpoints
+
+Foundation model의 pretrained weights 위치:
+
+| Model | Variant | Path | Params |
+|-------|---------|------|--------|
+| **NeuroMamba** | 1M_E128 | `/storage/connectome/jubin/neuromamba/1M_E128.pt` | 1M |
+| | 3M_E192 | `/storage/connectome/jubin/neuromamba/3M_E192.pt` | 3M |
+| | **5M_E256** (default) | `/storage/connectome/jubin/neuromamba/5M_E256.pt` | 5M |
+| **Brain-JEPA** | jepa-ep300 | `/scratch/connectome/kimbo/Brain-JEPA/checkpoints/BrainJEPA-Checkpoints/Pretraining/jepa-ep300.pth.tar` | - |
+| | downstream | `/scratch/connectome/kimbo/Brain-JEPA/checkpoints/BrainJEPA-Checkpoints/Downstream/checkpoint.pth` | - |
+| **SwiFT** | contrastive | `/scratch/connectome/kimbo/SwiFT_test/SwiFT/pretrained_models/contrastive_pretrained.ckpt` | - |
+
+**사용 예시:**
+```bash
+# NeuroMamba with pretrained (5M_E256)
+python scripts/run_benchmark.py --model neuromamba --task sex --pretrained
+
+# NeuroMamba with specific variant
+python scripts/run_benchmark.py --model neuromamba --task sex --pretrained --checkpoint 3M_E192
+```
 
 ### Seq2Seq Wrappers (for Timeseries Tasks)
 

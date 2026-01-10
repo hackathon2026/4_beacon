@@ -21,3 +21,10 @@ try:
     __all__.append("VoxelResampler")
 except ImportError:
     pass
+
+# FramePreprocessor requires torch and nibabel (optional dependency)
+try:
+    from beacon.preprocessing.frames import FramePreprocessor, preprocess_beacon_dataset
+    __all__.extend(["FramePreprocessor", "preprocess_beacon_dataset"])
+except ImportError:
+    pass

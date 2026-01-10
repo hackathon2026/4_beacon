@@ -15,3 +15,14 @@ __all__ = [
     "SherlockDataset",
     "SONGDataset",
 ]
+
+# LazyVoxelDataset requires torch (optional dependency)
+try:
+    from beacon.datasets.lazy_voxel_dataset import (
+        LazyVoxelDataset,
+        collate_fn,
+        create_lazy_dataloaders,
+    )
+    __all__.extend(["LazyVoxelDataset", "collate_fn", "create_lazy_dataloaders"])
+except ImportError:
+    pass

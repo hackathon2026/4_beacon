@@ -2,7 +2,7 @@
 
 BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 
-> **Last Updated**: 2026-01-07
+> **Last Updated**: 2026-01-10
 
 ---
 
@@ -11,6 +11,7 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 | Category | Description | Examples |
 |----------|-------------|----------|
 | **Demographic** | 피험자 특성 예측 | Sex, Age |
+| **Psychological** | 심리 특성 예측 | Paranoia trait |
 | **Perceptual** | 저수준 자극 특성 | Prosody (f0, intensity) |
 | **Linguistic** | 언어 처리 | Word frequency, Syntax |
 | **Semantic** | 의미 표상 | BERT/GloVe embeddings |
@@ -18,6 +19,7 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 | **Cognitive** | 인지 기능 | Attention (RTV), Working Memory |
 | **Neural Dynamics** | 뇌 상태 변화 | HMM States |
 | **Context** | 인지 맥락 | Movie vs Task vs Rest, Temporal Structure |
+| **Vision** | 시각 객체 표상 | Object classification, Animacy, Size, RSA |
 
 ---
 
@@ -43,6 +45,8 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 - Le Petit Prince (112 subjects)
 - SONG (27 subjects, F:15, M:12)
 - GBU Temporal Learning (30 subjects, F:18, M:12)
+- Grand Budapest Hotel (25 subjects, F:13, M:12)
+- **ParanoiaStory (22 subjects, F:11, M:11)** — 완벽한 1:1 균형
 - Narratives, Sherlock, Mr. Bean
 
 #### References
@@ -73,6 +77,82 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 #### References
 - Cole & Franke (2017) Trends in Neurosciences - Brain age prediction
 - Kaufmann et al. (2019) Nature Neuroscience - Brain aging in 40,000 subjects
+
+---
+
+## Psychological Tasks
+
+### BM-PARANOIA: Paranoia Trait Regression ⭐
+
+#### What
+- **Input**: fMRI temporal mean or timeseries features
+- **Output**: Continuous GPTS-A score (16-40)
+
+#### Why
+- **뇌과학적 의미**: Trait-level paranoia가 뇌 활동 패턴에 반영되는지 검증
+- **관련 영역**: TPJ, mPFC, precuneus (Theory of Mind 네트워크)
+- **임상적 가치**: Psychosis spectrum 연구, 정신분열증 prodrome 탐지
+- **핵심 발견**: 높은 paranoia 성향 → 모호한 사회적 상황에서 mentalizing 영역 활동 증가 (Finn et al. 2018)
+
+#### How
+- **Metric**: Pearson Correlation, MAE, MSE
+- **Score Range**: 16-40 (GPTS-A subscale)
+- **Expected r**: 0.2-0.4 (exploratory)
+
+#### Datasets
+- **ParanoiaStory (ds001338)** ⭐ — 유일한 데이터셋 (22 subjects, GPTS-A score)
+
+#### Implementation
+```python
+from beacon.tasks import ParanoiaRegressionTask
+
+task = ParanoiaRegressionTask(dataset)
+X_train, y_train, X_test, y_test = task.prepare_data()
+# y: GPTS-A score (continuous, 16-40)
+
+model.fit(X_train, y_train)
+predictions = model.predict(X_test)
+r = pearson_correlation(predictions, y_test)
+```
+
+#### Scientific Background
+
+**GPTS-A (Green Paranoid Thoughts Scale - Subscale A)**:
+- 16문항으로 "타인이 나를 주목/관찰한다는 믿음" 측정
+- 일반 인구에서 연속체로 분포 (임상적 paranoia ↔ 정상 범위)
+- 본 데이터셋 범위: 16-40 (건강한 성인)
+
+**연구 설계의 독창성**:
+- 의도적으로 모호한 사회적 narrative 사용
+- 동일 자극에 대해 개인마다 다른 해석 (신뢰 vs 의심)
+- ISC 분석으로 paranoia 성향에 따른 뇌 동기화 차이 발견
+
+#### References
+- Finn et al. (2018) Nature Communications - Trait paranoia shapes ISC
+- Green et al. (2008) Psychological Medicine - GPTS scale development
+
+---
+
+### BM-PARANOIA-CLASS: Paranoia Binary Classification
+
+#### What
+- **Input**: fMRI temporal mean
+- **Output**: Binary (Low ≤18 vs High ≥19)
+
+#### Why
+- 원 논문(Finn et al. 2018)의 분석 방식 재현
+- Continuous score → binary split으로 해석 용이
+
+#### How
+- **Metric**: Balanced Accuracy, AUC
+- **Chance**: 50%
+- **Expected**: 60-75%
+
+#### Datasets
+- **ParanoiaStory (ds001338)** — 완벽한 균형 (Low: 11, High: 11)
+
+#### References
+- Finn et al. (2018) Nature Communications
 
 ---
 
@@ -339,6 +419,101 @@ BEACON Benchmark Task의 과학적 의미와 평가 방법입니다.
 #### References
 - Rosenberg et al. (2016) Nature Neuroscience - Sustained attention prediction
 - Esterman et al. (2013) NeuroImage - gradCPT paradigm
+
+---
+
+### BM-SPEECH-EFFECTIVENESS: Speech Effectiveness Classification ⭐
+
+#### What
+- **Input**: fMRI temporal mean (per run)
+- **Output**: Binary classification (High vs Low effectiveness speech)
+
+#### Why
+- **뇌과학적 의미**: 연설의 전달력이 청중 뇌 활동에 차별적 패턴을 만드는지 검증
+- **Neural synchrony 연구**: 효과적 연설이 청중 간 더 높은 ISC를 유발하는지
+- **관련 영역**: Language network, attention network, social cognition areas
+- **응용**: 교육, 커뮤니케이션, 프레젠테이션 효과성 연구
+
+#### How
+- **Metric**: Balanced Accuracy, AUC
+- **Chance**: 50%
+- **Expected**: 60-75%
+
+#### Classes
+1. `HSS` - High-Scoring Speech (높은 전달력)
+2. `LSS` - Low-Scoring Speech (낮은 전달력)
+
+#### Datasets
+- **Public Speaking (ds005920)** ⭐ — 유일한 해당 task 데이터셋
+
+#### Implementation
+```python
+# participants.tsv에서 조건 추출
+def get_effectiveness_label(subject_id, run):
+    # run1, run2 컬럼에서 HSS/LSS 확인
+    condition = participants.loc[subject_id, f'run{run}']
+    return 1 if condition == 'HSS' else 0
+
+# N = 60 samples (29 complete × 2 + 2 partial)
+```
+
+#### References
+- Wang et al. (2025) Scientific Data - Public speaking dataset
+
+---
+
+### BM-ENGAGE-18D: Multi-dimensional Engagement Prediction ⭐
+
+#### What
+- **Input**: fMRI temporal mean (per run)
+- **Output**: 18-dimensional engagement rating vector
+
+#### Why
+- **뇌과학적 의미**: 세분화된 engagement 차원이 각각 다른 뇌 영역/네트워크와 연관되는지
+- **기존 연구 확장**: 단일 engagement (SONG) vs 18차원 (Public Speaking)
+- **Factor analysis**: 잠재 engagement 구조와 neural basis 추출
+- **관련 영역**: DMN, attention network, reward circuit, language areas
+
+#### How
+- **Metric**: Mean Pearson Correlation across 18 dimensions
+- **Alternative Metric**: Multi-target R², individual dimension correlations
+- **Expected r**: 0.1-0.3 (average across dimensions)
+
+#### Dimensions (예상)
+1. Attention
+2. Comprehension
+3. Interest
+4. Enjoyment
+5. Emotional engagement
+6. Narrative transport
+7. Presence
+8. Speaker credibility
+9. Persuasion
+10. Informativeness
+11. Clarity
+12. Delivery quality
+13. Vocal variety
+14. Body language
+15. Eye contact
+16. Audience connection
+17. Overall effectiveness
+18. Memorability
+
+#### Datasets
+- **Public Speaking (ds005920)** ⭐ — 유일한 해당 task 데이터셋
+
+#### Special Notes
+- ⚠️ External annotation 필요: [Figshare Collection](https://doi.org/10.6084/m9.figshare.c.7734407.v1)
+- Post-hoc rating (timeseries 아님, run-level scalar)
+- Multi-target regression task
+
+#### Variants
+- BM-ENGAGE-SPEAKER: Speaker-related dimensions (credibility, delivery, etc.)
+- BM-ENGAGE-CONTENT: Content-related dimensions (informativeness, clarity, etc.)
+- BM-ENGAGE-AUDIENCE: Audience response dimensions (connection, persuasion, etc.)
+
+#### References
+- Wang et al. (2025) Scientific Data - Public speaking dataset
 
 ---
 
@@ -627,6 +802,261 @@ def get_condition_label(trial_type):
 
 ---
 
+## Vision Tasks
+
+### BM-OBJECT-720: 720-way Object Classification
+
+#### What
+- **Input**: Single-trial fMRI beta (from GLMsingle)
+- **Output**: 720-class object concept prediction
+
+#### Why
+- **뇌과학적 의미**: 시각 피질이 720개 객체 카테고리를 분별 가능한 수준으로 인코딩하는지 검증
+- **Visual Object Recognition**: 인간 시각 시스템의 객체 표상 분별력 측정
+- **관련 영역**: Inferior temporal cortex (IT), Lateral occipital complex (LOC), Fusiform gyrus
+- **Foundation Model 평가**: 시각 모델의 brain alignment 평가 핵심 task
+
+#### How
+- **Metric**: Top-1 Accuracy, Top-5 Accuracy, F1-macro
+- **Chance**: 0.14% (1/720)
+- **Expected Top-1**: 5-15%, Top-5: 15-35%
+- **Model**: Logistic regression (multinomial), SVM, Ridge classifier
+
+#### Datasets
+- **THINGS-fMRI (ds004192)** ⭐ — 유일한 해당 task 데이터셋
+
+#### Implementation
+```python
+from sklearn.linear_model import LogisticRegression
+import numpy as np
+
+# Load GLMsingle betas: (n_trials, n_voxels)
+# Labels: concept_id (0-719)
+
+clf = LogisticRegression(
+    multi_class='multinomial',
+    solver='lbfgs',
+    max_iter=1000,
+    C=1.0
+)
+clf.fit(X_train, y_train)
+
+# Top-1 Accuracy
+top1_acc = clf.score(X_test, y_test)
+
+# Top-5 Accuracy
+proba = clf.predict_proba(X_test)
+top5 = np.argsort(proba, axis=1)[:, -5:]
+top5_acc = np.mean([y_test[i] in top5[i] for i in range(len(y_test))])
+```
+
+#### Special Notes
+- ⚠️ **Dense sampling**: 3명 × 8,740 images → subject-specific model
+- Cross-validation: Leave-session-out (12 sessions) or Leave-image-out
+- Noise ceiling 제공됨 → 최대 예측 가능성 평가 가능
+- Visual cortex ROI mask 사용 권장 (whole-brain보다 효율적)
+
+#### References
+- Hebart et al. (2023) eLife - THINGS-data
+- Kriegeskorte et al. (2008) Neuron - Representational similarity analysis
+
+---
+
+### BM-ANIMACY: Animate vs Inanimate Classification
+
+#### What
+- **Input**: Single-trial fMRI beta
+- **Output**: Binary classification (Animate/Inanimate)
+
+#### Why
+- **뇌과학적 의미**: Animacy가 시각 객체 표상의 핵심 차원인지 검증
+- **검증된 조직화**: IT cortex에서 animate/inanimate 축이 잘 확립됨
+- **관련 영역**: Ventral temporal cortex, Superior temporal sulcus (STS)
+- **이론적 배경**: Animate 객체는 agency, biological motion 처리와 연결
+
+#### How
+- **Metric**: Balanced Accuracy, AUC-ROC
+- **Chance**: 50%
+- **Expected**: 70-85% (linear model)
+
+#### Classes
+1. `Animate` - 동물, 사람, 곤충 등 살아있는 존재
+2. `Inanimate` - 도구, 차량, 가구 등 무생물
+
+#### Datasets
+- **THINGS-fMRI (ds004192)** ⭐
+
+#### Implementation
+```python
+# Animacy labels from THINGS database
+# 720 concepts → binary animacy coding
+
+from sklearn.svm import SVC
+
+clf = SVC(kernel='linear', C=1.0)
+clf.fit(X_train, y_animacy_train)
+balanced_acc = balanced_accuracy_score(y_animacy_test, clf.predict(X_test))
+```
+
+#### Special Notes
+- THINGS database에 animacy coding 포함
+- 상대적으로 쉬운 baseline task
+- IT cortex ROI에서 높은 성능 기대
+
+#### References
+- Konkle & Caramazza (2013) Journal of Neuroscience - Animate/Inanimate organization
+- Hebart et al. (2023) eLife - THINGS-data
+
+---
+
+### BM-SIZE: Real-world Size Regression
+
+#### What
+- **Input**: Single-trial fMRI beta
+- **Output**: Log real-world object size (continuous)
+
+#### Why
+- **뇌과학적 의미**: 객체의 실제 크기(real-world size)가 시각 피질에 인코딩되는지
+- **핵심 발견**: Size는 animacy와 직교하는 IT cortex의 두 번째 주요 축
+- **관련 영역**: Occipitotemporal cortex (medial-lateral gradient)
+- **이론적 의미**: Retinal size와 무관하게 canonical size 인코딩
+
+#### How
+- **Metric**: Pearson Correlation, R², MAE
+- **Expected r**: 0.2-0.4
+
+#### Datasets
+- **THINGS-fMRI (ds004192)** ⭐
+
+#### Implementation
+```python
+from sklearn.linear_model import Ridge
+from scipy.stats import pearsonr
+
+# Log real-world size (cm → log scale)
+reg = Ridge(alpha=1.0)
+reg.fit(X_train, y_size_train)
+predictions = reg.predict(X_test)
+r, p = pearsonr(predictions, y_size_test)
+```
+
+#### Special Notes
+- Size annotation: THINGS database 또는 외부 norms (Konkle & Oliva, 2012)
+- Log 변환 권장 (spanning multiple orders of magnitude)
+- Medial-lateral gradient in occipitotemporal cortex
+
+#### References
+- Konkle & Oliva (2012) Neuron - Real-world size organization
+- Hebart et al. (2023) eLife - THINGS-data
+
+---
+
+### BM-RSA-SIMILARITY: Representational Similarity Analysis
+
+#### What
+- **Input**: Neural RDM (from GLMsingle betas)
+- **Output**: Correlation with behavioral similarity matrix
+- **Direction**: Neural → Behavioral
+
+#### Why
+- **뇌과학적 의미**: 시각 피질의 표상 구조가 인간 지각적 유사성과 일치하는지
+- **RSA 패러다임**: Representational geometry 비교의 표준 방법
+- **Behavioral ground-truth**: 4.7M 유사성 판단 (THINGS-behavior)
+- **핵심 질문**: 어떤 뇌 영역이 행동과 가장 잘 정렬되는가?
+
+#### How
+- **Metric**: Spearman r (neural RDM vs behavioral RDM)
+- **Noise ceiling**: Upper/lower bound 계산
+- **Expected r**: 0.3-0.5 (IT cortex)
+
+#### Implementation
+```python
+from scipy.spatial.distance import pdist, squareform
+from scipy.stats import spearmanr
+
+# Neural RDM (1 - correlation distance)
+neural_rdm = 1 - squareform(pdist(betas, metric='correlation'))
+
+# Behavioral RDM (from THINGS-behavior)
+behavioral_rdm = load_things_similarity_matrix()
+
+# RSA: Spearman correlation between RDMs
+# Only upper triangular (excluding diagonal)
+mask = np.triu_indices(n_concepts, k=1)
+r, p = spearmanr(neural_rdm[mask], behavioral_rdm[mask])
+```
+
+#### Datasets
+- **THINGS-fMRI (ds004192)** ⭐ — 유일한 대규모 RSA 데이터셋
+
+#### Special Notes
+- ⚠️ **External data 필요**: THINGS-behavior similarity matrix
+- 720×720 RDM → 259,560 unique pairs
+- ROI-level 또는 searchlight RSA 가능
+- Noise ceiling으로 explainable variance 평가
+
+#### References
+- Hebart et al. (2023) eLife - THINGS-data
+- Kriegeskorte et al. (2008) Frontiers - RSA tutorial
+- Hebart et al. (2020) PNAS - THINGS similarity judgments
+
+---
+
+### BM-DNN-ENCODING: DNN Visual Encoding Model
+
+#### What
+- **Input**: DNN features (e.g., ResNet, CLIP, DINO, ViT)
+- **Output**: Predicted fMRI response (voxelwise)
+- **Direction**: DNN → Brain
+
+#### Why
+- **뇌과학적 의미**: 어떤 시각 모델이 뇌와 가장 잘 정렬되는가?
+- **Foundation Model 평가**: Visual foundation models의 brain alignment
+- **핵심 질문**: CLIP vs DINO vs ViT vs ConvNet 비교
+- **Layer-wise 분석**: Early layers → low-level areas, Late layers → high-level areas
+
+#### How
+- **Metric**: Noise-normalized R² (fraction of explainable variance)
+- **Model**: Ridge regression (DNN features → fMRI)
+- **Noise ceiling**: Split-half reliability
+- **Expected R²**: 0.1-0.3 (visual cortex)
+
+#### Implementation
+```python
+from sklearn.linear_model import RidgeCV
+import torch
+
+# Extract DNN features
+model = torch.hub.load('facebookresearch/dinov2', 'dinov2_vitb14')
+features = model(images)  # (n_images, feature_dim)
+
+# Encoding model
+alphas = np.logspace(-3, 3, 10)
+reg = RidgeCV(alphas=alphas)
+reg.fit(features_train, fmri_train)
+
+# Noise-normalized R²
+predictions = reg.predict(features_test)
+r2 = 1 - np.sum((fmri_test - predictions)**2) / np.sum((fmri_test - fmri_test.mean())**2)
+r2_normalized = r2 / noise_ceiling  # fraction of explainable variance
+```
+
+#### Datasets
+- **THINGS-fMRI (ds004192)** ⭐
+
+#### Special Notes
+- ⚠️ **Hard Task**: 많은 이미지 feature 추출 필요
+- DNN feature 추출: 8,740 images × 여러 모델
+- Layer-wise 분석: 각 layer별로 encoding 성능 비교
+- Cortical hierarchy mapping: Early visual → V1-V4, High-level → IT
+
+#### References
+- Hebart et al. (2023) eLife - THINGS-data
+- Conwell et al. (2023) PNAS - Comparing vision models
+- Guclu & van Gerven (2015) Journal of Neuroscience - Deep learning and visual cortex
+
+---
+
 ## Cognitive Tasks
 
 ### BM-WM: Working Memory Capacity
@@ -658,22 +1088,25 @@ def get_condition_label(trial_type):
 
 | Difficulty | Tasks |
 |------------|-------|
-| **Easy** | BM-SEX, BM-CONTEXT-3, BM-SITCOM-EP, BM-WORDRATE |
-| **Medium** | BM-AGE, BM-CONTEXT-7, BM-TEMPORAL-CONDITION, BM-WM, BM-AROUSAL, BM-EVENT-BOUNDARY, BM-SEMANTIC-ENCODE |
-| **Hard** | BM-PROSODY, BM-ENGAGE-TS, BM-RTV, BM-STATE-TS, BM-VALENCE |
+| **Easy** | BM-SEX, BM-CONTEXT-3, BM-SITCOM-EP, BM-WORDRATE, BM-PARANOIA-CLASS ⭐, BM-ANIMACY ⭐ |
+| **Medium** | BM-AGE, BM-CONTEXT-7, BM-TEMPORAL-CONDITION, BM-WM, BM-AROUSAL, BM-EVENT-BOUNDARY, BM-SEMANTIC-ENCODE, BM-SPEECH-EFFECTIVENESS ⭐, BM-PARANOIA ⭐, BM-SIZE ⭐, BM-RSA-SIMILARITY ⭐ |
+| **Hard** | BM-PROSODY, BM-ENGAGE-TS, BM-RTV, BM-STATE-TS, BM-VALENCE, BM-ENGAGE-18D ⭐, BM-OBJECT-720 ⭐, BM-DNN-ENCODING ⭐ |
 | **Very Hard** | BM-SEMANTIC-BERT, BM-SYNTAX, BM-SCENE, BM-RECALL, BM-SEMANTIC-DECODE |
 
 ### By Output Type
 
 | Type | Tasks |
 |------|-------|
-| **Scalar Classification** | SEX, CONTEXT-7, CONTEXT-3, SITCOM-EP, SCENE |
-| **Scalar Regression** | AGE, WM, ENGAGE-TRAIT, RECALL |
+| **Scalar Classification** | SEX, CONTEXT-7, CONTEXT-3, SITCOM-EP, SCENE, SPEECH-EFFECTIVENESS ⭐, PARANOIA-CLASS ⭐, ANIMACY ⭐ |
+| **Scalar Regression** | AGE, WM, ENGAGE-TRAIT, RECALL, PARANOIA ⭐, SIZE ⭐ |
+| **Multi-class Classification** | OBJECT-720 ⭐ |
+| **RSA (Representational Similarity)** | RSA-SIMILARITY ⭐ |
+| **Multi-target Regression** | ENGAGE-18D ⭐ |
 | **Timeseries Regression** | PROSODY, LOGFREQ, SYNTAX, ENGAGE-TS, RTV, AROUSAL, VALENCE, WORDRATE |
 | **Timeseries Classification** | STATE-TS |
 | **Event Detection** | EVENT-BOUNDARY |
 | **Multivariate Timeseries** | SEMANTIC-BERT, SEMANTIC-GLOVE, STATE-PROB |
-| **Encoding (Stim → Brain)** | SEMANTIC-ENCODE |
+| **Encoding (Stim → Brain)** | SEMANTIC-ENCODE, DNN-ENCODING ⭐ |
 | **Decoding (Brain → Stim)** | SEMANTIC-DECODE |
 
 ### By Dataset
@@ -687,5 +1120,8 @@ def get_condition_label(trial_type):
 | **Mr. Bean** | EVENT-BOUNDARY, CONTENT, ORDERING |
 | **UT Austin NL** | SEMANTIC-ENCODE ⭐, SEMANTIC-DECODE ⭐, WORDRATE |
 | **Grand Budapest Hotel** | SEX ✅, AGE ⚠️, FACE-ONSET*, SCENE-BOUNDARY* |
+| **ParanoiaStory** | SEX ✅, AGE ⚠️, PARANOIA ⭐, PARANOIA-CLASS ⭐ |
+| **Public Speaking** | SEX ✅, AGE ⚠️, SPEECH-EFFECTIVENESS ⭐, ENGAGE-18D ⭐* |
+| **THINGS-fMRI** | OBJECT-720 ⭐, ANIMACY ⭐, SIZE ⭐, RSA-SIMILARITY ⭐, DNN-ENCODING ⭐ |
 
-*: 외부 annotation 필요
+*: 외부 annotation 필요 (Figshare, THINGS-behavior)

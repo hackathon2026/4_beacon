@@ -1,0 +1,163 @@
+# BEACON Benchmark - External Model Version Registry
+#
+# This file records version info of external Brain Foundation Models used in the benchmark.
+# All experiment results should be saved with this version info for reproducibility.
+#
+# See: docs/EXTERNAL_MODEL_DEPENDENCIES.md
+#
+# Note: pinned_commit means "official benchmark version".
+#       If local source differs, a warning is logged in result YAML.
+#
+# Last verified: 2026-01-09
+# ---
+
+schema_version: "1.0"
+
+# Server environment
+server:
+  name: "Transconnectome Lab Server"
+  gpu: "RTX A5000 24GB x 8"
+  cuda: "12.1"
+
+models:
+  swift:
+    display_name: "SwiFT"
+    description: "Swin Transformer for 4D fMRI"
+    paper: "https://arxiv.org/abs/2307.05916"
+
+    # Source code location
+    source_path: "/scratch/connectome/kimbo/SwiFT/project"
+    git_repo: "https://github.com/Transconnectome/SwiFT"  # official repo
+    local_remote: "https://github.com/BogyeomKim/SwiFT"   # current local remote
+
+    # Pinned version (official benchmark version)
+    pinned_commit: "6885c43532619fd9b977d0a4d1f18c661ba1341a"
+    pinned_date: "2023-11-03"
+
+    # Pretrained checkpoint
+    checkpoint:
+      path: null  # TODO: add checkpoint path
+      md5: null   # TODO: compute with md5sum
+      source: null  # download URL if available
+
+    # License
+    license: "Apache-2.0"
+    license_verified: true
+
+    # Environment requirements
+    environment:
+      python: "3.10"
+      torch: "2.3.0"
+      key_packages:
+        - "monai>=1.3.0"
+        - "einops"
+      conda_env: "/home/connectome/kimbo/.conda/envs/swiftio"
+
+    # Status
+    status:
+      verified: true
+      last_tested: "2026-01-09"
+      notes: "Using BogyeomKim fork - consider switching to Transconnectome official repo"
+
+  neuromamba:
+    display_name: "NeuroMamba"
+    description: "Mamba-based model for fMRI (fMamba)"
+    paper: null  # TODO: add paper link
+
+    # Source code location
+    source_path: "/scratch/connectome/kimbo/SwiFT_v2/project"
+    git_repo: "https://github.com/Transconnectome/SwiFT_v2"
+    git_branch: "kimbo_lab_v1"  # Lab-specific branch with Aurora fixes
+
+    # Pinned version
+    pinned_commit: "c5fbc3742be276f5b7b55165ce98294bd1054702"
+    pinned_date: "2026-01-09"
+
+    # Pretrained checkpoint
+    checkpoint:
+      path: null  # TODO
+      md5: null
+      source: null
+
+    # License
+    license: null  # TODO: needs verification
+    license_verified: false
+
+    # Environment requirements
+    environment:
+      python: "3.10"
+      torch: "2.3.0+cu121"
+      key_packages:
+        - "mamba-ssm==2.0.4"
+        - "causal-conv1d==1.4.0"
+      conda_env: "/scratch/connectome/kimbo/env/neuromamba"
+
+    # Status
+    status:
+      verified: true
+      last_tested: "2026-01-09"
+      notes: "Using kimbo_lab_v1 branch with Intel Aurora import fix"
+
+  brain_jepa:
+    display_name: "Brain-JEPA"
+    description: "Joint-Embedding Predictive Architecture for Brain"
+    paper: null  # TODO: add paper link
+
+    # Source code location
+    source_path: "/scratch/connectome/kimbo/Brain-JEPA"
+    git_repo: "https://github.com/Eric-LRL/Brain-JEPA"
+
+    # Pinned version
+    pinned_commit: "b1dfa93eb331d1e70476446b06fc8a1ac3c92345"
+    pinned_date: "2025-10-27"
+
+    # Pretrained checkpoint
+    checkpoint:
+      path: null  # TODO
+      md5: null
+      source: null
+
+    # License
+    license: null  # TODO: needs verification
+    license_verified: false
+
+    # Environment requirements
+    environment:
+      python: "3.10"
+      torch: "2.3.0"
+      key_packages: []
+      conda_env: "/scratch/connectome/kimbo/conda_envs/brainjepa"
+
+    # Status
+    status:
+      verified: true
+      last_tested: "2026-01-09"
+      notes: "Clean state (no uncommitted changes)"
+
+# Data preprocessing versions
+preprocessing:
+  fmriprep:
+    version: "23.2.1"
+    singularity_image: "/scratch/connectome/kimbo/singularity_images/fmriprep-23.2.1.sif"
+    output_space: "MNI152NLin2009cAsym:res-2"
+
+  templateflow:
+    version: "23.0.0"
+    path: "/scratch/connectome/kimbo/templateflow"
+
+  beacon_preprocessing:
+    commit: null  # auto-extracted from beacon-benchmark git commit
+
+# Update policy
+update_policy:
+  # Checklist for updating external models
+  checklist:
+    - "Review changes in new commit"
+    - "Check API compatibility with existing wrapper"
+    - "Run regression tests (compare with previous results)"
+    - "Update pinned_commit"
+    - "Update last_tested date"
+    - "Record changes in CHANGELOG"
+
+  # No auto-update - always review manually before updating
+  auto_update: false

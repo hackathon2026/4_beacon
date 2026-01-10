@@ -2,7 +2,7 @@
 
 Curated fMRI datasets for brain foundation model benchmarking.
 
-> **Last Updated**: 2026-01-07
+> **Last Updated**: 2026-01-10
 
 ---
 
@@ -16,24 +16,24 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Mr. Bean** | Visual | ❌ | Memory > Narrative | Temporal sequencing, Hippocampus | ds005215 | 53 | 1.0s | 3T | 192G | 131G | ✅ |
 | **SONG** | AV+Lang | ✅ | Engagement > Emotion | Attention, State dynamics | ds004592 | 27 | 1.0s | 3T | 565G | ~500G | ✅ |
 | **LPP Multi-talker 7T** | Audio+Lang | ❌ | Language > Attention | Cocktail party, Speech segregation | ds005345 | 26 | 1.0s | **7T** Siemens | 406G | 236G | ✅ |
-| **UT Austin NL** | Audio+Lang | ❌ | Language | Semantic encoding/decoding | ds003020 | 9 | 2.0s | 3T Siemens | 389G | 123G | ✅ |
+| **UT Austin NL** | Audio+Lang | ❌ | Language | Semantic encoding/decoding | ds003020 | 8 | 2.0s | 3T Siemens | 389G | ~150G | ✅ |
 | Forrest Gump 7T | Audio+Lang | ❌ | Language > Narrative | Auditory cognition, Music | ds000113 | 20 | 2.0s | **7T** | 422G | - | ⏸️ |
 | Love Playlist | AV+Lang | ❌ | Memory > Social | Memorability, Social novelty | ds005468 | 24 | 1.0s | 3T | 21G | - | ⏸️ |
 | Stanford Emotional | AV+Lang | ❌ | Emotion > Social | Empathy, Intent/Inference | ds006111 | 100 | 2.0s | 3T | 25G | - | ⏸️ |
-| Public Speaking | AV+Lang | ❌ | Engagement > Language | Neural synchrony, Engagement | ds005920 | 31 | 2.0s | 3T | 60G | - | 📦 |
+| **Public Speaking** | AV+Lang | ❌ | Engagement > Language | Neural synchrony, Engagement | ds005920 | 31 | 1.0s | 3T Prisma | 60G | ~40G | 🔄 |
 | Natural Dialogue | Audio+Lang | ❌ | Language > Social | Speech production, Temporal | ds004669 | ? | ? | 3T | 438G | - | 📦 |
 | NNDb | AV+Lang | ✅ | Engagement > Vision | Passive viewing, NIH Toolbox | ds002837 | 86 | ? | 3T | 1.2T | ~1T | 📦 |
 | FilmFestival | AV+Lang | ❌ | Memory > Emotion | Recall, Arousal | ds004042 | ? | ? | 3T | 2M | - | 📦 |
 | Emo-FiLM | AV+Lang | ❌ | Emotion | Valence, Arousal | ds004872/92 | ? | ? | 3T | - | - | 📦 |
 | REELMO | AV+Lang | ❌ | Emotion | Affective processing | - | ? | - | - | - | - | 📦 |
 | Game of Thrones | AV+Lang | ❌ | Social > Vision | Face perception, Person ID | ds004848 | ? | ? | 3T | - | - | 📦 |
-| ParanoiaStory | Audio+Lang | ❌ | Emotion > Social | Social interpretation, ISC | ds001338 | ? | ? | 3T | - | - | 📦 |
-| Grand Budapest Hotel | AV+Lang | ❌ | Social > Narrative | Face processing, Event structure | ds003017 | 25 | 1.0s | 3T Prisma | 27G | 🔄 | 🔄 22/25 |
-| GBU Temporal Learning | AV+Lang | ❌ | Memory > Narrative | Temporal structure, Learning | ds001545 | 30 | 1.5s | 3T Prisma | 20G | 🔄 | 🔄 8/30 |
+| ParanoiaStory | Audio+Lang | ❌ | Emotion > Social | Paranoia trait, Social interpretation, ISC | ds001338 | 22 | 1.0s | 3T Siemens | 6.8G | - | 📦 |
+| **Grand Budapest Hotel** | AV+Lang | ❌ | Social > Narrative | Face processing, Event structure | ds003017 | 25 | 1.0s | 3T Prisma | 27G | ~50G | ✅ |
+| **GBU Temporal Learning** | AV+Lang | ❌ | Memory > Narrative | Temporal structure, Learning | ds001545 | 30 | 1.5s | 3T Prisma | 20G | ~15G | ✅ |
 | Pippi on the Run | AV+Lang | ❌ | Narrative | Multimodal, Language mapping | ds003688 | 30 | ? | 3T | - | - | 📦 |
 | HCP 7T Movie | AV+Lang | ✅ | Vision > Narrative | Visual hierarchy, Motion | - | 184 | 1.0s | **7T** | - | - | 📦 |
 | NSD | Visual | ❌ | Vision | Object/Scene recognition | - | 8 | 1.6s | **7T** | - | - | 📦 |
-| THINGS-fMRI | Visual | ❌ | Vision | Object recognition | ds006192 | ? | ? | 3T | - | - | 📦 |
+| **THINGS-fMRI** | Visual | ❌ | Vision | Object recognition, RSA | ds004192 | 3 | 1.5s | 3T Siemens | ~150G | ✅ | ✅ |
 | BOLD Moments | Visual | ❌ | Vision | Short event, Action | ds005165 | 10 | ? | 3T | - | - | 📦 |
 
 **Status Legend**: ✅ Ready | 🔄 fMRIPrep 진행중 | ⏸️ Blocked | 📦 Raw/Need preprocessing
@@ -86,14 +86,15 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | Forrest Gump 7T | [Hanke 2014](https://doi.org/10.1038/sdata.2014.3) | Audio description transcripts, scene boundaries (198 scenes) | Behavioral questionnaire (music, language, familiarity) |
 | Love Playlist | [Kwon 2025](https://doi.org/10.1038/s41467-025-55833-x) | ❌ 미공개 (저자 연락 필요) | Event boundaries, memorability scores (미공개) |
 | Stanford Emotional | [Reddan 2025](https://doi.org/10.1038/s41467-025-59931-8) | 24 emotional videos (AV/A/V conditions) | Intent/inference ratings, empathic accuracy |
-| Public Speaking | [Wang 2025](https://doi.org/10.1038/s41597-025-05017-5) | Speech effectiveness labels | 18-dimension engagement ratings |
+| **Public Speaking** | [Wang 2025](https://doi.org/10.1038/s41597-025-05017-5) | YiXi talks (High/Low effectiveness) | Demographics (sex, age), 18-dimension engagement ratings (Figshare) |
 | Natural Dialogue | [Yamashita 2025](https://doi.org/10.1038/s41562-025-02231-4) | Conversation transcripts | Turn-taking timing |
 | NNDb | [Aliko 2020](https://doi.org/10.1038/s41597-020-00680-2) | 10 full-length films | NIH Toolbox scores (cognitive/emotional), demographics |
 | FilmFestival | [Park 2025](https://doi.org/10.1038/s41562-025-02315-1) | Short film segments | Recall ratings (GitHub) |
 | Grand Budapest Hotel | [Visconti di Oleggio Castello 2020](https://doi.org/10.1038/s41597-020-00735-4) | Movie onset/duration only (minimal) | Demographics (sex, age) |
 | GBU Temporal Learning | [Aly 2018](https://doi.org/10.1162/jocn_a_01308) | Condition labels (Intact/Scrambled-Fixed/Scrambled-Random) | Demographics, repetition number |
-| ParanoiaStory | [Finn 2018](https://doi.org/10.1038/s41467-018-04387-2) | Ambiguous narrative | Paranoia trait scores |
+| ParanoiaStory | [Finn 2018](https://doi.org/10.1038/s41467-018-04387-2) | Ambiguous social narrative (audio + text), 3 parts | GPTS-A paranoia trait score (16-40), demographics (sex, age) |
 | REELMO | [Sampaolo 2025](https://doi.org/10.1038/s41597-025-05159-6) | Film segments | 1060h affective reports (behavioral only) |
+| **THINGS-fMRI** | [Hebart 2023](https://doi.org/10.7554/eLife.82580) | Image-concept mapping (720 concepts, 8,740 images), GLMsingle betas | Noise ceiling, behavioral similarity (THINGS-behavior, 4.7M judgments) |
 
 **Note**: "Individual Annotations"는 참가자별로 수집된 개인 응답/특성 (demographics, behavioral, recall 등)
 
@@ -110,6 +111,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 /storage/connectome/kimbo/ds004592/derivatives/    # SONG
 /storage/connectome/kimbo/ds005345/derivatives/    # LPP Multi-talker 7T (fMRIPrep 20.2.0)
 /storage/connectome/kimbo/ds003020/derivative/     # UT Austin NL (Huth Lab custom preprocessing)
+/storage/connectome/kimbo/ds004192/derivatives/    # THINGS-fMRI (fMRIPrep 20.2.0 + GLMsingle, 다운로드 필요)
 
 # Raw/Blocked
 /storage/connectome/kimbo/ds000113/                # Forrest Gump 7T (downloading)
@@ -120,6 +122,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 /storage/connectome/kimbo/ds005468/                # Love Playlist
 /storage/connectome/kimbo/ds002837/                # NNDb
 /storage/connectome/kimbo/ds004042/                # FilmFestival
+/storage/connectome/kimbo/ds001338/                # ParanoiaStory (fMRIPrep 필요)
 /storage/connectome/kimbo/arousal_integration/     # Emotion ratings (Sherlock, FNL, etc.)
 /storage/connectome/kimbo/beh_ratings/             # Behavioral ratings
 ```
@@ -257,7 +260,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | Item | Value |
 |------|-------|
 | **Description** | Extensive per-subject fMRI for semantic encoding/decoding research (Huth Lab) |
-| **N** | 9 subjects (3F, 6M), ages 21-34 |
+| **N** | 8 subjects (3F, 5M), ages 21-34 ⚠️ UTS09 제외 |
 | **Paradigm** | Passive listening to podcast stories (The Moth Radio Hour) |
 | **Stimuli** | 84 unique stories (Standard: 27, Extended: +57 for 3 subjects) |
 | **Duration** | ~6h (standard) / ~9.5h (extended for UTS01-03) per subject |
@@ -269,8 +272,8 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Scanner** | 3T Siemens Skyra, 64-channel head coil |
 | **Domains** | Language |
 | **Functions** | Semantic encoding, Semantic decoding, Language reconstruction |
-| **Status** | ✅ Ready (custom preprocessing) |
-| **Path** | `/storage/connectome/kimbo/ds003020/derivative/` |
+| **Status** | ✅ Ready (fMRIPrep 23.2.1) |
+| **Path** | `/storage/connectome/kimbo/ds003020/derivatives/fmriprep/` |
 
 **Key Papers**:
 - [LeBel et al. (2023) *Sci Data*](https://doi.org/10.1038/s41597-023-02437-z) — Dataset paper
@@ -301,8 +304,9 @@ Curated fMRI datasets for brain foundation model benchmarking.
 **Comprehensive Report**: `/scratch/connectome/kimbo/beacon-notes/03-Literature/utaustin-nl-ds003020-comprehensive-report.md`
 
 **⚠️ Notes**:
-- N이 매우 작음 (9명) → Sex/Age prediction 부적합
-- Custom preprocessing → MNI 공간 호환성 확인 필요
+- N이 매우 작음 (8명) → Sex/Age prediction 부적합
+- **UTS09 제외**: JSON sidecar 파일 누락으로 PhaseEncodingDirection 정보 없음 → SDC 불가, preprocessing consistency를 위해 제외
+- fMRIPrep 23.2.1로 재전처리 완료 (2026-01-10), 기존 Huth Lab custom preprocessing도 `/storage/connectome/kimbo/ds003020/derivative/`에 보존
 
 ---
 
@@ -474,7 +478,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Scanner** | 3T Siemens Prisma, 32-channel head coil |
 | **Domains** | Social > Narrative |
 | **Functions** | Face processing, Social cognition, Event structure |
-| **Status** | 🔄 fMRIPrep 진행중 (22/25 완료) |
+| **Status** | ✅ Ready (fMRIPrep 23.2.1) |
 | **Path** | `/storage/connectome/kimbo/ds003017/derivatives/` |
 
 **Key Papers**:
@@ -486,7 +490,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 - 저작권 문제로 영화 자체 공유 불가
 
 **Preprocessing**:
-- 🔄 fMRIPrep 23.2.1 진행중 (node2, node4)
+- ✅ fMRIPrep 23.2.1 완료 (2026-01-07, 25/25 subjects, ~1.3h/subject)
 - Quality (원 논문): tSNR 74.42±3.91, median FD 0.09mm, motion outliers 2.72%
 
 **Unique**:
@@ -522,13 +526,13 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Scanner** | 3T Siemens Prisma, 64-channel head coil |
 | **Domains** | Memory > Narrative |
 | **Functions** | Temporal structure learning, Posterior Medial Network, Event segmentation |
-| **Status** | 🔄 fMRIPrep 진행중 (8/30 완료) |
+| **Status** | ✅ Ready (fMRIPrep 23.2.1) |
 | **Path** | `/storage/connectome/kimbo/ds001545/derivatives/` |
 
 **Key Papers**:
 - [Aly et al. (2018) *J Cogn Neurosci*](https://doi.org/10.1162/jocn_a_01308) — Temporal structure learning
 
-**Preprocessing**: 🔄 fMRIPrep 23.2.1 진행중 (node2)
+**Preprocessing**: ✅ fMRIPrep 23.2.1 완료 (2026-01-08, 30/30 subjects, ~0.6h/subject)
 
 **Unique Features**:
 - **Scrambling paradigm**: Same content, different temporal order
@@ -620,16 +624,39 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Item | Value |
 |------|-------|
-| **Description** | Ambiguous social narrative for paranoia study |
-| **N** | ? |
-| **Paradigm** | Listening to ambiguous story |
-| **Stimuli** | Social narrative with ambiguous interpretation |
+| **Description** | Ambiguous social narrative designed to elicit individual variation in paranoia |
+| **N** | 22 (11F, 11M) — perfect sex balance |
+| **Age** | 19-35세 (mean: 27.0 ± 4.4) |
+| **Paradigm** | Passive listening to ambiguous audio story |
+| **Stimuli** | "The Amazon Clinic" — original fiction with social trust/suspicion themes (21:50 min) |
+| **Duration** | ~22 min (3 runs: 8:46 + 7:32 + 5:32) |
+| **TR** | 1.0s |
+| **TE** | 30ms |
+| **Voxel Size** | 2.0mm isotropic |
+| **Multiband** | Factor 4 |
+| **Scanner** | 3T Siemens TimTrio |
 | **Domains** | Emotion > Social > Narrative |
-| **Functions** | Social interpretation, Paranoid ideation, ISC |
-| **Status** | 📦 Raw |
+| **Functions** | Social interpretation, Paranoia trait prediction, Theory of Mind, ISC |
+| **Status** | 📦 Raw (fMRIPrep 필요) |
+| **Path** | `/storage/connectome/kimbo/ds001338/` |
 
 **Key Papers**:
-- [Finn et al. (2018) *Nat Commun*](https://doi.org/10.1038/s41467-018-04387-2)
+- [Finn et al. (2018) *Nat Commun*](https://doi.org/10.1038/s41467-018-04387-2) — Trait paranoia shapes ISC
+
+**Annotations**:
+- `participants.tsv`: GPTS-A paranoia score (16-40), sex, age
+- `stimuli/`: Audio files (3 parts) + full text transcript
+- Story designed with intentional social ambiguity (trust vs. suspicion)
+
+**Unique**:
+- **GPTS-A Score**: 유일하게 paranoia trait 측정 포함 (BEACON 내 unique)
+- **Perfect Sex Balance**: 11F:11M = 1:1 비율
+- **Designed Ambiguity**: 동일 자극에 대한 다른 해석 연구
+- **Fast TR (1.0s)**: Multiband 4로 높은 시간 해상도
+
+**BEACON Tasks**: BM-PARANOIA ⭐ (신규), BM-SEX ✅, BM-AGE ⚠️
+
+**Comprehensive Report**: `/scratch/connectome/kimbo/beacon-benchmark/docs/datasets/paranoia-story/paranoia-story-ds001338-comprehensive-report.md`
 
 ---
 
@@ -678,6 +705,55 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 ---
 
+### Public Speaking (ds005920)
+
+| Item | Value |
+|------|-------|
+| **Description** | fMRI during viewing of public speeches with varying effectiveness |
+| **N** | 31 (14F, 17M; 22 valid after exclusions) |
+| **Age** | 19-31세 (mean: 22.29 ± 2.84) |
+| **Paradigm** | Passive viewing of informative speeches |
+| **Stimuli** | YiXi talks (Chinese TED-like), High vs Low effectiveness |
+| **Duration** | ~24 min × 2 runs (~48 min total) |
+| **TR** | 1.0s |
+| **TE** | 34ms |
+| **Voxel Size** | 2.5mm isotropic |
+| **Slices** | 52 (full brain) |
+| **Multiband** | Factor 4 |
+| **Scanner** | 3T Siemens Prisma |
+| **Domains** | Engagement > Language |
+| **Functions** | Neural synchrony, Audience engagement, Speech effectiveness |
+| **Status** | 🔄 fMRIPrep 진행중 |
+| **Path** | `/storage/connectome/kimbo/ds005920/` |
+
+**Key Papers**:
+- [Wang et al. (2025) *Sci Data*](https://doi.org/10.1038/s41597-025-05017-5) — Dataset paper
+
+**Annotations**:
+- `participants.tsv`: Demographics (sex, age), condition assignment (HSS/LSS per run)
+- External (Figshare): 18-dimension engagement ratings from independent raters
+
+**Unique Features**:
+- **Controlled comparison**: Same topic, different delivery effectiveness
+- **Multi-dimensional engagement**: 18 dimensions (vs 1-2 in other datasets)
+- **Chinese naturalistic**: Only Chinese video stimulus in BEACON
+- **Fast TR**: 1.0s with multiband 4
+
+**BEACON Tasks**:
+- BM-SEX ✅ (balanced 45:55)
+- BM-AGE ⚠️ (narrow range, hard)
+- BM-SPEECH-EFFECTIVENESS ⭐ (High vs Low classification)
+- BM-ENGAGE-18D ⭐ (18-dimension engagement prediction)
+
+**⚠️ Notes**:
+- 2 subjects (sub-014, sub-028) have only 1 run
+- 9 subjects excluded in original paper (QC needed)
+- External annotation requires Figshare download
+
+**Comprehensive Report**: `docs/datasets/public-speaking-ds005920-comprehensive-report.md`
+
+---
+
 ## Vision Domain
 
 ### HCP 7T Movie
@@ -712,6 +788,60 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 **Key Papers**:
 - [Allen et al. (2022) *Nat Neurosci*](https://doi.org/10.1038/s41593-021-00962-x)
+
+---
+
+### THINGS-fMRI (ds004192)
+
+| Item | Value |
+|------|-------|
+| **Description** | Large-scale fMRI during object image viewing (720 categories, 8,740 images) |
+| **N** | 3 (dense sampling: ~14h/subject, 12 sessions each) |
+| **Age** | ~25세 (mean: 25.33) |
+| **Paradigm** | Object image viewing + oddball detection |
+| **Stimuli** | 8,740 unique object images from 720 concepts (THINGS database) |
+| **Duration** | ~70 min/session × 12 sessions = ~14h/subject |
+| **TR** | 1.5s |
+| **Voxel Size** | 2mm isotropic |
+| **Slices** | 60 axial (whole-brain) |
+| **Scanner** | 3T Siemens Prisma, 32-channel head coil |
+| **Domains** | Vision |
+| **Functions** | Object recognition, Representational similarity, Encoding models |
+| **Status** | ✅ Ready (fMRIPrep 20.2.0 + GLMsingle derivatives on OpenNeuro) |
+| **Path** | `/storage/connectome/kimbo/ds004192/` (다운로드 필요) |
+
+**Key Papers**:
+- [Hebart et al. (2023) *eLife*](https://doi.org/10.7554/eLife.82580) — Dataset paper
+- [Hebart et al. (2019) *PLOS ONE*](https://doi.org/10.1371/journal.pone.0223792) — THINGS database
+
+**Annotations**:
+- Image-concept mapping (720 concepts, 12 exemplars each)
+- Behavioral similarity (4.7M triplet judgments, external THINGS-behavior)
+- Single-trial betas (GLMsingle derivatives)
+
+**Preprocessing**:
+- ✅ fMRIPrep 20.2.0 derivatives included on OpenNeuro
+- ✅ GLMsingle single-trial betas available
+- ✅ Noise ceiling estimates available
+
+**Unique Features**:
+- **Dense per-subject sampling**: ~65,000 TRs/subject vs ~500-2000 in typical studies
+- **Comprehensive object coverage**: 720 categories (BEACON 최대)
+- **Multi-modal companion**: THINGS-MEG (4 subjects, 22,448 images)
+- **Behavioral ground-truth**: 4.7M similarity judgments (THINGS-behavior)
+
+**BEACON Tasks**:
+- BM-OBJECT-720 ⭐ (720-way object classification)
+- BM-ANIMACY ✅ (animate vs inanimate)
+- BM-SIZE ✅ (real-world size regression)
+- BM-RSA-SIMILARITY ⭐ (neural-behavioral RDM correlation)
+
+**⚠️ Notes**:
+- N=3이므로 BM-SEX, BM-AGE 부적합
+- 이미 전처리 완료 → fMRIPrep 재실행 불필요
+- THINGS-behavior 데이터 별도 다운로드 필요 (https://things-initiative.org/)
+
+**Comprehensive Report**: `docs/datasets/things-fmri/things-fmri-ds004192-comprehensive-report.md`
 
 ---
 
@@ -776,13 +906,21 @@ singularity run fmriprep-23.2.1.sif \
 | Mr. Bean | `--use-syn-sdc` | PhaseEncodingDirection available |
 | SONG | `--use-syn-sdc` | PhaseEncodingDirection available |
 | LPP Multi-talker 7T | N/A | Already preprocessed (fMRIPrep 20.2.0, 7T 최적화) |
-| UT Austin NL | N/A | Custom Huth Lab preprocessing (HDF5 format) |
+| UT Austin NL | `--use-syn-sdc` | UTS09 제외 (JSON 누락), 8/9 subjects |
+| Grand Budapest Hotel | Dual-echo GRE | Fieldmaps 사용, 25/25 subjects |
 | GBU Temporal Learning | `--use-syn-sdc` | Fieldmaps available, discard first 3 volumes |
+| Public Speaking | `--use-syn-sdc` | PhaseEncodingDirection 있음 (A>>P), 31 subjects, 2명 run-2 누락 |
 
 ---
 
 ## Changelog
 
+- **2026-01-10**: THINGS-fMRI (ds004192) ✅ Ready - 종합 보고서 작성 완료, ID 수정 (ds006192→ds004192), 3명 피험자, 720 object categories, 8,740 images, fMRIPrep 20.2.0 + GLMsingle derivatives (OpenNeuro 포함), BM-OBJECT-720/BM-ANIMACY/BM-SIZE/BM-RSA-SIMILARITY task 제안
+- **2026-01-10**: ParanoiaStory (ds001338) 📦 종합 보고서 작성 완료 - 22명 (11F:11M 완벽 균형), 1.0s TR, GPTS-A paranoia score, BM-PARANOIA task 제안
+- **2026-01-10**: Public Speaking (ds005920) 🔄 fMRIPrep 시작 - 31명, 1.0s TR, High/Low speech effectiveness, 종합 보고서 작성 완료
+- **2026-01-10**: Grand Budapest Hotel (ds003017) ✅ Ready - fMRIPrep 23.2.1 완료 (25/25, ~1.3h/subject)
+- **2026-01-10**: GBU Temporal Learning (ds001545) ✅ Ready - fMRIPrep 23.2.1 완료 (30/30, ~0.6h/subject)
+- **2026-01-10**: UT Austin NL (ds003020) fMRIPrep 23.2.1 완료 (8/9, UTS09 제외 - JSON sidecar 누락)
 - **2026-01-07**: GBU Temporal Learning (ds001545) 추가 - 30명, 1.5s TR, Intact/Scrambled 조건, BM-TEMPORAL-CONDITION task
 - **2026-01-07**: Grand Budapest Hotel (ds003017) 상세 정보 업데이트 - 종합 보고서 작성 완료 (25명, 1.0s TR, 사회적 영화)
 - **2026-01-09**: Mr. Bean fMRIPrep 최종 결과 - 53/65 성공 (81.5%), 12명 실패 피험자 목록 추가
