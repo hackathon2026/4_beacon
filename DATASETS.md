@@ -20,21 +20,21 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | Forrest Gump 7T | Audio+Lang | ❌ | Language > Narrative | Auditory cognition, Music | ds000113 | 20 | 2.0s | **7T** | 422G | - | ⏸️ |
 | Love Playlist | AV+Lang | ❌ | Memory > Social | Memorability, Social novelty | ds005468 | 24 | 1.0s | 3T | 21G | - | ⏸️ |
 | Stanford Emotional | AV+Lang | ❌ | Emotion > Social | Empathy, Intent/Inference | ds006111 | 100 | 2.0s | 3T | 25G | - | ⏸️ |
-| **Public Speaking** | AV+Lang | ❌ | Engagement > Language | Neural synchrony, Engagement | ds005920 | 31 | 1.0s | 3T Prisma | 60G | ~40G | 🔄 |
+| **Public Speaking** | AV+Lang | ❌ | Engagement > Language | Neural synchrony, Engagement | ds005920 | 31 | 1.0s | 3T Prisma | 129G | ~40G | 🔄 |
 | Natural Dialogue | Audio+Lang | ❌ | Language > Social | Speech production, Temporal | ds004669 | ? | ? | 3T | 438G | - | 📦 |
 | NNDb | AV+Lang | ✅ | Engagement > Vision | Passive viewing, NIH Toolbox | ds002837 | 86 | ? | 3T | 1.2T | ~1T | 📦 |
 | FilmFestival | AV+Lang | ❌ | Memory > Emotion | Recall, Arousal | ds004042 | ? | ? | 3T | 2M | - | 📦 |
 | Emo-FiLM | AV+Lang | ❌ | Emotion | Valence, Arousal | ds004872/92 | ? | ? | 3T | - | - | 📦 |
-| REELMO | AV+Lang | ❌ | Emotion | Affective processing | - | ? | - | - | - | - | 📦 |
-| Game of Thrones | AV+Lang | ❌ | Social > Vision | Face perception, Person ID | ds004848 | ? | ? | 3T | - | - | 📦 |
-| ParanoiaStory | Audio+Lang | ❌ | Emotion > Social | Paranoia trait, Social interpretation, ISC | ds001338 | 22 | 1.0s | 3T Siemens | 6.8G | - | 📦 |
+| REELMO | AV+Lang | ❌ | Emotion | Affective processing | - | ? | - | - | 51G | - | 📦 |
+| Game of Thrones | AV+Lang | ❌ | Social > Vision | Face perception, Person ID | ds004848 | ? | ? | 3T | 20G | - | 📦 |
+| ParanoiaStory | Audio+Lang | ❌ | Emotion > Social | Paranoia trait, Social interpretation, ISC | ds001338 | 22 | 1.0s | 3T Siemens | 24G | - | 📦 |
 | **Grand Budapest Hotel** | AV+Lang | ❌ | Social > Narrative | Face processing, Event structure | ds003017 | 25 | 1.0s | 3T Prisma | 27G | ~50G | ✅ |
 | **GBU Temporal Learning** | AV+Lang | ❌ | Memory > Narrative | Temporal structure, Learning | ds001545 | 30 | 1.5s | 3T Prisma | 20G | ~15G | ✅ |
-| Pippi on the Run | AV+Lang | ❌ | Narrative | Multimodal, Language mapping | ds003688 | 30 | ? | 3T | - | - | 📦 |
+| Pippi on the Run | AV+Lang | ❌ | Narrative | Multimodal, Language mapping | ds003688 | 30 | ? | 3T | 16G | - | 📦 |
 | HCP 7T Movie | AV+Lang | ✅ | Vision > Narrative | Visual hierarchy, Motion | - | 184 | 1.0s | **7T** | - | - | 📦 |
 | NSD | Visual | ❌ | Vision | Object/Scene recognition | - | 8 | 1.6s | **7T** | - | - | 📦 |
-| **THINGS-fMRI** | Visual | ❌ | Vision | Object recognition, RSA | ds004192 | 3 | 1.5s | 3T Siemens | ~150G | ✅ | ✅ |
-| BOLD Moments | Visual | ❌ | Vision | Short event, Action | ds005165 | 10 | ? | 3T | - | - | 📦 |
+| **THINGS-fMRI** | Visual | ❌ | Vision | Object recognition, RSA | ds004192 | 3 | 1.5s | 3T Siemens | 146G | ✅ | ✅ |
+| BOLD Moments | Visual | ❌ | Vision | Short event, Action | ds005165 | 10 | ? | 3T | 896G | - | 📦 |
 
 **Status Legend**: ✅ Ready | 🔄 fMRIPrep 진행중 | ⏸️ Blocked | 📦 Raw/Need preprocessing
 
@@ -88,8 +88,8 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | Stanford Emotional | [Reddan 2025](https://doi.org/10.1038/s41467-025-59931-8) | 24 emotional videos (AV/A/V conditions) | Intent/inference ratings, empathic accuracy |
 | **Public Speaking** | [Wang 2025](https://doi.org/10.1038/s41597-025-05017-5) | YiXi talks (High/Low effectiveness) | Demographics (sex, age), 18-dimension engagement ratings (Figshare) |
 | Natural Dialogue | [Yamashita 2025](https://doi.org/10.1038/s41562-025-02231-4) | Conversation transcripts | Turn-taking timing |
-| NNDb | [Aliko 2020](https://doi.org/10.1038/s41597-020-00680-2) | 10 full-length films | NIH Toolbox scores (cognitive/emotional), demographics |
-| FilmFestival | [Park 2025](https://doi.org/10.1038/s41562-025-02315-1) | Short film segments | Recall ratings (GitHub) |
+| **NNDb** | [Aliko 2020](https://doi.org/10.1038/s41597-020-00680-2) | 10 full-length films (피험자당 1개), Face annotation (얼굴 출현 시점, AFNI 1D) | NIH Toolbox scores (Fluid Cognition Composite T-score 1-99, Negative Affect T-score 40-100, Picture Vocabulary, List Sorting, Pattern Comparison, Picture Sequence Memory, Flanker), demographics (age 18-58세, sex 42F:44M), Resting-state fMRI 포함 |
+| FilmFestival | [Lee 2022](https://doi.org/10.1016/j.dib.2022.108788) (data), [Lee & Chen 2022a](https://doi.org/10.1038/s41467-022-31951-8) (network), [Lee & Chen 2022b](https://doi.org/10.7554/eLife.73693) (boundaries), [Park 2025](https://doi.org/10.1038/s41562-025-02315-1) (arousal) | 10 short films (~5분 each), Movie onset timestamps (annotation/*.xlsx) | **Recall transcript** (자유 회상 전사, events.tsv, BEACON 내 유일), Recall ratings, Arousal ratings (GitHub: arousal_integration) |
 | Grand Budapest Hotel | [Visconti di Oleggio Castello 2020](https://doi.org/10.1038/s41597-020-00735-4) | Movie onset/duration only (minimal) | Demographics (sex, age) |
 | GBU Temporal Learning | [Aly 2018](https://doi.org/10.1162/jocn_a_01308) | Condition labels (Intact/Scrambled-Fixed/Scrambled-Random) | Demographics, repetition number |
 | ParanoiaStory | [Finn 2018](https://doi.org/10.1038/s41467-018-04387-2) | Ambiguous social narrative (audio + text), 3 parts | GPTS-A paranoia trait score (16-40), demographics (sex, age) |
@@ -114,15 +114,20 @@ Curated fMRI datasets for brain foundation model benchmarking.
 /storage/connectome/kimbo/ds004192/derivatives/    # THINGS-fMRI (fMRIPrep 20.2.0 + GLMsingle, 다운로드 필요)
 
 # Raw/Blocked
-/storage/connectome/kimbo/ds000113/                # Forrest Gump 7T (downloading)
-/storage/connectome/kimbo/ds001545/                # GBU Temporal Learning (downloading)
-/storage/connectome/kimbo/ds003017/                # Grand Budapest Hotel (fMRIPrep 필요)
-/storage/connectome/kimbo/ds005920/                # Public Speaking
-/storage/connectome/kimbo/ds004669/                # Natural Dialogue (downloading)
-/storage/connectome/kimbo/ds005468/                # Love Playlist
-/storage/connectome/kimbo/ds002837/                # NNDb
-/storage/connectome/kimbo/ds004042/                # FilmFestival
-/storage/connectome/kimbo/ds001338/                # ParanoiaStory (fMRIPrep 필요)
+/storage/connectome/kimbo/ds000113/                # Forrest Gump 7T (✅ 완료, ⏸️ 7T Partial brain coverage)
+/storage/connectome/kimbo/ds001545/                # GBU Temporal Learning (✅ 완료)
+/storage/connectome/kimbo/ds003017/                # Grand Budapest Hotel (✅ 완료)
+/storage/connectome/kimbo/ds005920/                # Public Speaking (✅ 완료 129G, derivatives 포함 가능, 🔄 fMRIPrep 진행중)
+/storage/connectome/kimbo/ds004669/                # Natural Dialogue (✅ 완료 438G)
+/storage/connectome/kimbo/ds005468/                # Love Playlist (✅ 완료 21G, ⏸️ annotation 미공개)
+/storage/connectome/kimbo/ds002837/                # NNDb (✅ 완료 1.2T, derivatives 포함)
+/storage/connectome/kimbo/ds004042/                # FilmFestival (❌ 미완료 2.0M, OpenNeuro 확인 필요)
+/storage/connectome/kimbo/ds001338/                # ParanoiaStory (✅ 완료 24G, derivatives 포함 가능)
+/storage/connectome/kimbo/ds004848/                # Game of Thrones (🔄 거의 완료 20G, 1개 파일 남음)
+/storage/connectome/kimbo/ds003688/                # Pippi on the Run (🔄 다운로드 중 16G, 8개 파일 남음)
+/storage/connectome/kimbo/ds004192/                # THINGS-fMRI (✅ 거의 완료 146G, 1개 파일 남음, derivatives 포함)
+/storage/connectome/kimbo/ds005165/                # BOLD Moments (✅ 완료 896G, OpenNeuro 크기 확인 필요)
+/storage/connectome/kimbo/REELMO/                  # REELMO (✅ 완료 51G)
 /storage/connectome/kimbo/arousal_integration/     # Emotion ratings (Sherlock, FNL, etc.)
 /storage/connectome/kimbo/beh_ratings/             # Behavioral ratings
 ```
@@ -214,7 +219,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | Item | Value |
 |------|-------|
 | **Description** | High-resolution 7T fMRI during audio-only movie listening (studyforrest.org) |
-| **N** | 20 subjects (현재 6명 다운로드) |
+| **N** | 20 subjects |
 | **Paradigm** | Passive listening to German audio description movie (for blind audience) |
 | **Stimuli** | "Forrest Gump" German dubbed + audio description (시각 장애인용) |
 | **Duration** | ~2h (8 runs × ~15min) |
@@ -225,7 +230,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Domains** | Language > Narrative > Emotion |
 | **Functions** | Auditory cognition, Music perception, Social perception, Mental imagery |
 | **Status** | ⏸️ Blocked (Partial brain coverage) |
-| **Path** | `/storage/connectome/kimbo/ds000113/` |
+| **Path** | `/storage/connectome/kimbo/ds000113/` (✅ OpenNeuro 다운로드 완료 422G) |
 
 **Key Papers**:
 - [Hanke et al. (2014) *Sci Data*](https://doi.org/10.1038/sdata.2014.3) — Dataset paper (pioneering naturalistic 7T)
@@ -319,12 +324,12 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Paradigm** | Passive viewing of informative speeches |
 | **Stimuli** | YiXi talks (TED-like, Chinese), high vs low effectiveness |
 | **Duration** | ~24 min × 2 runs |
-| **TR** | 2.0s |
-| **Scanner** | 3T |
+| **TR** | 1.0s |
+| **Scanner** | 3T Prisma |
 | **Domains** | Engagement > Language |
 | **Functions** | Neural synchrony, Audience engagement |
-| **Status** | 📦 Raw |
-| **Path** | `/storage/connectome/kimbo/ds005920/` |
+| **Status** | 🔄 fMRIPrep 진행중 |
+| **Path** | `/storage/connectome/kimbo/ds005920/` (✅ 완료 129G, derivatives 포함 가능) |
 
 **Key Papers**:
 - [Wang et al. (2025) *Sci Data*](https://doi.org/10.1038/s41597-025-05017-5) — Dataset paper
@@ -348,7 +353,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Scanner** | 3T |
 | **Domains** | Language > Social |
 | **Functions** | Speech production, Temporal integration (1-32s timescales) |
-| **Status** | 📦 Downloading |
+| **Status** | 📦 Raw (✅ OpenNeuro 다운로드 완료 438G) |
 | **Path** | `/storage/connectome/kimbo/ds004669/` |
 
 **Key Papers**:
@@ -413,22 +418,55 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Item | Value |
 |------|-------|
-| **Description** | Short films for emotional arousal and memory study |
-| **N** | ? |
-| **Paradigm** | Movie watching |
-| **Stimuli** | Short films |
-| **Duration** | ? |
-| **TR** | ? |
-| **Scanner** | 3T |
+| **Description** | Short films (10개, ~5분 each) + Free spoken recall for memory and network structure study |
+| **N** | 20명 (15 valid after exclusions: sub-3, 4, 5, 6, 15 excluded due to excessive motion) |
+| **Age** | 20-33세 (mean: 26.2 ± 3.9) |
+| **Sex** | Female 11명 (55%), Male 9명 (45%) |
+| **Paradigm** | Movie watching (2 runs, ~50분) + **Free spoken recall** (1-2 runs, ~10-30분) |
+| **Stimuli** | 10 short cinematic films (~5분 each, ~50분 total) |
+| **Duration** | ~50분 (movies) + ~10-30분 (recall, variable) |
+| **TR** | Unknown (추정: 2.0-2.5s, 확인 필요) |
+| **Scanner** | 3T Siemens Skyra |
 | **Domains** | Memory > Emotion |
-| **Functions** | Recall, Emotional arousal, Network integration |
-| **Status** | 📦 Raw |
-| **Path** | `/storage/connectome/kimbo/ds004042/` |
+| **Functions** | Memory encoding/retrieval, Event network structure, Mental context boundaries, Arousal-memory link |
+| **Status** | 📦 Raw (fMRIPrep 필요) |
+| **Path** | `/storage/connectome/kimbo/ds004042/` (❌ 미완료 2.0M, OpenNeuro 확인 필요) |
 
 **Key Papers**:
+- [Lee et al. (2022) *Data in Brief*](https://doi.org/10.1016/j.dib.2022.108788) — Dataset paper
+- [Lee & Chen (2022a) *Nat Commun*](https://doi.org/10.1038/s41467-022-31951-8) — Memory from network structure (핵심 발견)
+- [Lee & Chen (2022b) *eLife*](https://doi.org/10.7554/eLife.73693) — Mental context boundaries (핵심 발견)
 - [Park et al. (2025) *Nat Hum Behav*](https://doi.org/10.1038/s41562-025-02315-1) — Arousal enhances memory
 
-**Annotations**: Recall ratings (GitHub: arousal_integration)
+**Annotations**:
+- `sub-*_task-recall_run-*_events.tsv`: **Recall transcript** (자유 회상 전사, BEACON 내 유일) — onset, duration, recall_transcript
+- `annotation/*.xlsx`: Movie onset timestamps (human annotation, event boundaries)
+- External (GitHub: arousal_integration): Recall ratings, Arousal ratings (Park 2025)
+
+**Unique Features**:
+- **Movie + Recall Paradigm**: BEACON 내 유일하게 영화 시청과 자유 회상이 함께 포함
+- **Recall Transcript**: 회상 전사 포함 (BEACON 내 유일) — NLP 분석 가능
+- **Short Films**: 10개 짧은 영화 (~5분 each, BEACON 내 유일)
+- **Event Network Structure**: 이벤트 네트워크 구조 연구 (Lee & Chen 2022a) — network centrality로 기억 예측
+- **Mental Context Boundaries**: 회상 중 정신적 맥락 경계 연구 (Lee & Chen 2022b) — generalized cortical pattern
+- **Arousal-Memory Link**: 정서적 각성과 기억의 관계 (Park 2025)
+
+**BEACON Tasks (제안)**:
+- **BM-RECALL-SUCCESS ⭐** (Recall success classification, Lee & Chen 2022a 핵심)
+- **BM-RECALL-BOUNDARIES ⭐** (Mental context boundaries detection, Lee & Chen 2022b 핵심)
+- **BM-NETWORK-CENTRALITY ⭐** (Network centrality prediction, event network structure)
+- BM-AROUSAL-RECALL (Arousal-recall link, Park 2025, annotation 필요)
+- BM-EVENT-RECALL (Event recall classification)
+- BM-SEX ⚠️ (N=15, 제한적)
+
+**⚠️ Notes**:
+- Valid N=15 (5명 excluded: sub-3, 4, 5, 6, 15 - excessive motion)
+- 촬영 파라미터 확인 필요 (TR, voxel size, multiband 등)
+- 5명(sub-8, 10, 15, 16, 18)은 recall run이 2개 (휴식 필요 또는 스캐너 제한 시간 초과)
+- Movie video files는 저작권 문제로 공개되지 않음 (annotation 파일만 제공)
+- Movie onset timestamps는 human annotator의 주관적 인식에 의존 (일부 전환이 명확하지 않음)
+
+**Comprehensive Report**: `/scratch/connectome/kimbo/beacon-benchmark/docs/datasets/filmfestival/filmfestival-ds004042-comprehensive-report.md`
 
 ---
 
@@ -557,7 +595,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Scanner** | 3T |
 | **Domains** | Narrative |
 | **Functions** | Multimodal integration, Language mapping |
-| **Status** | 📦 Raw |
+| **Status** | 📦 Raw (🔄 다운로드 중 16G, 8개 파일 남음) |
 | **Path** | `/storage/connectome/kimbo/ds003688/` |
 
 **Key Papers**:
@@ -592,7 +630,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Stimuli** | Multiple films including "Jojo Rabbit" |
 | **Domains** | Emotion |
 | **Functions** | Affective processing |
-| **Status** | 📦 Raw |
+| **Status** | 📦 Raw (✅ 완료 51G) |
 | **Path** | `/storage/connectome/kimbo/REELMO/` |
 
 **Key Papers**:
@@ -638,7 +676,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Domains** | Emotion > Social > Narrative |
 | **Functions** | Social interpretation, Paranoia trait prediction, Theory of Mind, ISC |
 | **Status** | 📦 Raw (fMRIPrep 필요) |
-| **Path** | `/storage/connectome/kimbo/ds001338/` |
+| **Path** | `/storage/connectome/kimbo/ds001338/` (✅ OpenNeuro 다운로드 완료 24G, derivatives 포함 가능, 예상 6.8G보다 큼) |
 
 **Key Papers**:
 - [Finn et al. (2018) *Nat Commun*](https://doi.org/10.1038/s41467-018-04387-2) — Trait paranoia shapes ISC
@@ -689,19 +727,68 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Item | Value |
 |------|-------|
-| **Description** | Naturalistic Neuroimaging Database - 10 full-length movies |
-| **N** | 86 |
-| **Paradigm** | Passive movie watching |
-| **Stimuli** | 10 full-length films (91-148 min each) |
+| **Description** | Naturalistic Neuroimaging Database - 10 full-length movies with NIH Toolbox individual differences |
+| **N** | 86 (42F, 44M) |
+| **Age** | 18-58세 (mean: 26.7 ± 10.1, 40년 span) |
+| **Paradigm** | Passive movie watching + resting-state |
+| **Stimuli** | 10 full-length feature films (91-148 min each, diverse genres) |
+| **Duration** | ~91-148 min per movie (3-4 runs) |
+| **TR** | Unknown (추정: 2.0-2.5s, 확인 필요) |
+| **Scanner** | 3T Siemens |
 | **Domains** | Engagement > Vision |
-| **Functions** | Passive viewing, Individual differences (NIH Toolbox) |
-| **Status** | 📦 Raw |
-| **Path** | `/storage/connectome/kimbo/ds002837/` |
+| **Functions** | Passive viewing, Individual differences (NIH Toolbox), Resting-state comparison |
+| **Status** | 📦 Raw (fMRIPrep 필요) |
+| **Path** | `/storage/connectome/kimbo/ds002837/` (✅ OpenNeuro 다운로드 완료 1.2T, derivatives 포함) |
 
 **Key Papers**:
-- [Aliko et al. (2020) *Sci Data*](https://doi.org/10.1038/s41597-020-00680-2)
+- [Aliko et al. (2020) *Sci Data*](https://doi.org/10.1038/s41597-020-00680-2) — Dataset paper
 
-**Annotations**: NIH Toolbox cognitive/emotional scores, demographics
+**Annotations**:
+- `nih_toolbox_demographics.csv`: Demographics + NIH Toolbox 요약 (Fluid Cognition, Negative Affect)
+- `nih_toolbox_scores.csv`: NIH Toolbox 세부 점수 (인지 능력, 정서 상태)
+- `nih_toolbox_data.csv`: NIH Toolbox 원시 데이터 (47,949 rows)
+- `stimuli/*_face-annotation.1D`: 얼굴 출현 시점 annotation (AFNI 1D format)
+- `participants.tsv`: BIDS 표준 참가자 정보 (age, sex, task=movie name)
+
+**Movies (10개, 각 피험자는 1개만 시청)**:
+- **500 Days of Summer** (20명): 로맨틱 코미디, 95분
+- **Citizenfour** (18명): 다큐멘터리, 114분
+- **The Usual Suspects** (6명): 크라임 스릴러, 106분
+- **Pulp Fiction** (6명): 범죄/드라마, 154분
+- **The Shawshank Redemption** (6명): 드라마, 142분
+- **The Prestige** (6명): 미스터리/스릴러, 130분
+- **Back to the Future** (6명): SF/코미디, 116분
+- **Split** (6명): 스릴러/호러, 117분
+- **Little Miss Sunshine** (6명): 코미디/드라마, 101분
+- **12 Years a Slave** (6명): 드라마/역사, 134분
+
+**Unique Features**:
+- **10개 영화**: BEACON 내 유일하게 서로 다른 영화를 포함 (피험자당 1개만 시청)
+- **NIH Toolbox**: BEACON 내 유일하게 NIH Toolbox 포함 (인지/정서 종합 측정)
+  - Fluid Cognition Composite (T-score 1-99)
+  - Negative Affect Summary (T-score 40-100)
+  - Picture Vocabulary, List Sorting, Pattern Comparison, Picture Sequence Memory, Flanker 등
+- **Resting-state 포함**: BEACON 내 드뭄 (영화 전후 resting-state fMRI)
+- **넓은 연령 범위**: 18-58세 (40년 span, BEACON 내 최대 범위 중 하나)
+- **Face annotation**: 얼굴 출현 시점 annotation 제공 (10개 영화 모두)
+- **거의 완벽한 성별 균형**: 42F:44M (48.8% vs 51.2%)
+
+**BEACON Tasks (제안)**:
+- BM-SEX ✅ (거의 완벽한 균형, N=86)
+- BM-AGE ✅ (넓은 범위 40년, N=86)
+- **BM-COGNITION ⭐** (Fluid Cognition T-score regression, BEACON 내 unique)
+- **BM-EMOTION ⭐** (Negative Affect T-score regression, BEACON 내 unique)
+- BM-VOCABULARY (Picture Vocabulary T-score regression)
+- BM-FACE-DETECTION (Face presence prediction per TR, face annotation 활용)
+- BM-MOVIE-CLASS (10-way movie classification, ⚠️ class imbalance 주의)
+
+**⚠️ Notes**:
+- Missing data: Fluid Cognition에 4명 missing (sub-2, sub-23, sub-32, sub-44) → BM-COGNITION task 시 N=82로 감소
+- 일부 영화(6명 그룹)에서 성별 불균형 존재 (특히 The Prestige: 0F:6M)
+- 촬영 파라미터 확인 필요 (TR, voxel size, multiband 등)
+- Face annotation은 AFNI 1D 형식이므로 Python으로 변환 필요
+
+**Comprehensive Report**: `/scratch/connectome/kimbo/beacon-benchmark/docs/datasets/nndb/nndb-ds002837-comprehensive-report.md`
 
 ---
 
@@ -808,7 +895,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Domains** | Vision |
 | **Functions** | Object recognition, Representational similarity, Encoding models |
 | **Status** | ✅ Ready (fMRIPrep 20.2.0 + GLMsingle derivatives on OpenNeuro) |
-| **Path** | `/storage/connectome/kimbo/ds004192/` (다운로드 필요) |
+| **Path** | `/storage/connectome/kimbo/ds004192/` (✅ 거의 완료 146G, 1개 파일 남음, derivatives 포함) |
 
 **Key Papers**:
 - [Hebart et al. (2023) *eLife*](https://doi.org/10.7554/eLife.82580) — Dataset paper
@@ -855,7 +942,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Stimuli** | 1,102 videos (3s each) from Moments in Time |
 | **Domains** | Vision |
 | **Functions** | Short event processing, Action recognition |
-| **Status** | 📦 Raw |
+| **Status** | 📦 Raw (✅ 완료 896G, OpenNeuro 크기 확인 필요) |
 | **Path** | `/storage/connectome/kimbo/ds005165/` |
 
 **Key Papers**:
@@ -875,7 +962,8 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Stimuli** | Game of Thrones |
 | **Domains** | Social > Vision |
 | **Functions** | Face perception, Person recognition |
-| **Status** | 📦 Raw |
+| **Status** | 📦 Raw (🔄 거의 완료 20G, 1개 파일 남음) |
+| **Path** | `/storage/connectome/kimbo/ds004848/` |
 
 **Key Papers**:
 - [Epihova et al. (2024) *Cereb Cortex*](https://doi.org/10.1093/cercor/bhae435)
