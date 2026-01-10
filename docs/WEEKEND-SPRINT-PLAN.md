@@ -52,31 +52,93 @@ Optional (시간 되면):
 
 ## 2. 실험 매트릭스
 
+> **🔄 업데이트 (2026-01-10)**: NeuroMamba checkpoint 호환성 문제로 **Brain-JEPA**로 전환
+> - NeuroMamba pretrained: ❌ BLOCKED (mamba-ssm 버전 + 코드 불일치)
+> - NeuroMamba scratch: ✅ 완료 (sex=0.72, age=0.24)
+> - Brain-JEPA: 🟢 진행 중
+
 ### Phase 1: Scalar Tasks (sex, age)
 
-| Model | Strategy | Task | Node | Priority |
-|-------|----------|------|------|----------|
-| NeuroMamba | Scratch | sex | node1 | P0 |
-| NeuroMamba | Scratch | age | node1 | P0 |
-| NeuroMamba | LP (frozen) | sex | node3 | P0 |
-| NeuroMamba | LP (frozen) | age | node3 | P0 |
-| PCA Ridge | - | sex | node2 | P0 |
-| PCA Ridge | - | age | node4 | P0 |
+| Model | Strategy | Task | Node | Priority | Status |
+|-------|----------|------|------|----------|--------|
+| NeuroMamba | Scratch | sex | node1 | P0 | ✅ 0.72 |
+| NeuroMamba | Scratch | age | node1 | P0 | ✅ 0.24 |
+| NeuroMamba | LP (frozen) | sex | node3 | P0 | ❌ BLOCKED |
+| NeuroMamba | LP (frozen) | age | node3 | P0 | ❌ BLOCKED |
+| **Brain-JEPA** | **Scratch** | **sex** | **node1** | **P0** | 🔜 |
+| **Brain-JEPA** | **Scratch** | **age** | **node1** | **P0** | 🔜 |
+| **Brain-JEPA** | **LP (frozen)** | **sex** | **node1** | **P0** | 🔜 |
+| **Brain-JEPA** | **LP (frozen)** | **age** | **node1** | **P0** | 🔜 |
+| PCA Ridge | - | sex | node2 | P0 | ✅ 0.58 |
+| PCA Ridge | - | age | node4 | P0 | ✅ 0.04 |
 
 ### Phase 2: LP-FT (Pretrained)
 
-| Model | Strategy | Task | Node | Priority |
-|-------|----------|------|------|----------|
-| NeuroMamba | LP-FT | sex | node1 | P1 |
-| NeuroMamba | LP-FT | age | node1 | P1 |
+| Model | Strategy | Task | Node | Priority | Status |
+|-------|----------|------|------|----------|--------|
+| NeuroMamba | LP-FT | sex | node1 | P1 | ❌ BLOCKED |
+| NeuroMamba | LP-FT | age | node1 | P1 | ❌ BLOCKED |
+| **Brain-JEPA** | **LP-FT** | **sex** | **node1** | **P1** | 🔜 |
+| **Brain-JEPA** | **LP-FT** | **age** | **node1** | **P1** | 🔜 |
 
 ### Phase 3: Timeseries (f0)
 
-| Model | Decoder | Strategy | Node | Priority |
-|-------|---------|----------|------|----------|
-| NeuroMamba | Cross-Attention | Scratch | node1 | P1 |
-| NeuroMamba | Cross-Attention | LP-FT | node1 | P2 |
-| PCA Ridge | Linear | - | node2 | P1 |
+| Model | Decoder | Strategy | Node | Priority | Status |
+|-------|---------|----------|------|----------|--------|
+| NeuroMamba | Cross-Attention | Scratch | node1 | P1 | ❌ BLOCKED |
+| NeuroMamba | Cross-Attention | LP-FT | node1 | P2 | ❌ BLOCKED |
+| **Brain-JEPA** | **Cross-Attention** | **Scratch** | **node1** | **P1** | 🔜 |
+| **Brain-JEPA** | **Cross-Attention** | **LP-FT** | **node1** | **P2** | 🔜 |
+| PCA Ridge | Linear | - | node2 | P1 | 🔜 |
+
+---
+
+## 2.1 Brain-JEPA 실험 설정
+
+### 모델 정보
+
+| 항목 | 값 |
+|------|-----|
+| **Checkpoint** | `/scratch/connectome/kimbo/Brain-JEPA/checkpoints/BrainJEPA-Checkpoints/Pretraining/jepa-ep300.pth.tar` |
+| **환경** | `/scratch/connectome/kimbo/conda_envs/brainjepa/bin/python` (Python 3.9) |
+| **Input** | ROI (450 = Schaefer400 + Tian50), shape: (N, 1, 450, T) |
+| **Architecture** | ViT-Base (embed_dim=768, depth=12, heads=12) |
+| **Gradient Mapping** | `/scratch/connectome/kimbo/Brain-JEPA/data/gradient_mapping_450.csv` |
+
+### 실험 체크리스트
+
+```
+Phase 1: Scalar Tasks
+[ ] Brain-JEPA Scratch sex
+[ ] Brain-JEPA Scratch age
+[ ] Brain-JEPA LP sex (freeze_encoder=True)
+[ ] Brain-JEPA LP age (freeze_encoder=True)
+
+Phase 2: LP-FT
+[ ] Brain-JEPA LP-FT sex (Stage1: LP 20ep → Stage2: FT 30ep)
+[ ] Brain-JEPA LP-FT age
+
+Phase 3: Timeseries
+[ ] Brain-JEPA + CrossAttention Scratch f0
+[ ] Brain-JEPA + CrossAttention LP-FT f0
+[ ] PCA Ridge f0 (baseline)
+```
+
+### 중요 리마인더
+
+1. **ROI 캐시 확인**: Brain-JEPA는 Voxel이 아닌 ROI 사용
+   ```bash
+   ls /storage/connectome/kimbo/ds003643/derivatives/.beacon_cache/roi_cache/ | wc -l
+   ```
+
+2. **Gradient Mapping 필수**: Brain-JEPA positional embedding에 필요
+   ```bash
+   ls /scratch/connectome/kimbo/Brain-JEPA/data/gradient_mapping_450.csv
+   ```
+
+3. **GPU 노드 사용**: node1 또는 node3 (RTX A5000)
+
+4. **1 epoch 테스트 먼저**: 시간 측정 후 full run
 
 ---
 
@@ -283,7 +345,115 @@ elif k.startswith("model."):
 - `scripts/test_lp_ft_v4.py`
 - `scripts/test_timeseries_f0.py`
 
-**다음 단계**: LP 실험 재실행하여 실제 pretrained features 성능 확인
+**다음 단계**: ~~LP 실험 재실행하여 실제 pretrained features 성능 확인~~ → 🚨 더 큰 문제 발견!
+
+---
+
+### 🚨 BLOCKER: NeuroMamba Checkpoint 호환성 문제 (2026-01-10)
+
+> **Status: 🔴 BLOCKED**
+> NeuroMamba pretrained weights를 사용한 모든 실험이 현재 불가능함.
+> jubin 선생님의 학습 코드 확인 필요.
+
+#### 문제 요약
+
+prefix 버그를 수정했더니, **더 근본적인 문제** 발견: Checkpoint과 모델 아키텍처가 호환되지 않음.
+
+```
+5M_E256.pt (jubin 선생님 학습)
+         ↓ 로드 시도
+FMamba (NeuroMamba GitHub 코드)
+         ↓
+❌ Shape mismatch + 키 이름 불일치
+```
+
+#### 불일치 상세 내역
+
+**1. 환경 (mamba-ssm 버전)**
+
+| | 우리 환경 | jubin 환경 | Checkpoint 학습 시 |
+|---|---|---|---|
+| 경로 | `/scratch/.../env/neuromamba` | `/storage/.../neuromamba_env` | ??? |
+| mamba-ssm | 2.0.4 | 2.2.5 | ??? |
+| Mamba 구조 | Mamba1 스타일 | Mamba2 스타일 | Mamba2 (확실) |
+
+**2. Mamba2 레이어 (키 이름 + Shape)**
+
+| 파라미터 | Checkpoint | Model (2.0.4) | Model (2.2.5) | 비고 |
+|---|---|---|---|---|
+| A_log | [2] | [512, 64] | [8] | nheads 차이 |
+| D | [2] | [512] | [8] | nheads 차이 |
+| in_proj | [1154, 256] | [1024, 256] | [1160, 256] | 구조 차이 |
+| conv 이름 | `conv_xBC` | `conv1d` | `conv1d` | API 변경 |
+
+**3. FMamba 설정**
+
+| 설정 | 현재 코드 | Checkpoint (역산) |
+|---|---|---|
+| num_layers | 8 | **12** ❌ |
+| headdim | 64 (기본값) | **256** ❌ |
+| embed_dim | 256 | 256 ✅ |
+
+**4. Embedder**
+
+| | Checkpoint | Model |
+|---|---|---|
+| projection shape | [432, 256] | [84, 256] ❌ |
+| pos embedding | 있음 | 구조 다름 |
+
+#### 근본 원인
+
+1. **Checkpoint에 config가 저장되지 않음** - 학습 설정을 알 수 없음
+2. **GitHub 코드가 학습 시점과 다름** - headdim, embedder 설정 등
+3. **mamba-ssm 버전 간 API 변경** - conv_xBC vs conv1d
+
+#### 시도한 해결책들
+
+| 시도 | 결과 |
+|---|---|
+| prefix 버그 수정 (`_forward_module.model.` 제거) | Shape mismatch 에러 발생 |
+| jubin 환경 사용 (mamba-ssm 2.2.5) | 여전히 불일치 |
+| headdim=256 추가 | Mamba2 layer는 OK, Embedder 불일치 |
+| num_layers=12 수정 | Embedder 여전히 불일치 |
+| conv_xBC → conv1d 매핑 | 부분적 성공 |
+
+#### 영향 범위
+
+**🔴 BLOCKED (pretrained 필요):**
+- LP (Linear Probing) - pretrained encoder 필수
+- LP-FT (Linear Probe then Fine-tune) - pretrained encoder 필수
+- 모든 fine-tuning 전략 비교 실험
+
+**🟢 WORKING (pretrained 불필요):**
+- Scratch training - random init으로 학습 (이미 완료: sex=0.72, age=0.24)
+- PCA Ridge baseline - pretrained 불필요 (이미 완료: sex=0.58, age=0.04)
+
+#### 다음 단계
+
+**jubin 선생님께 요청:**
+
+```
+5M_E256.pt checkpoint 학습할 때 사용한 정확한 코드 공유 부탁드려요.
+GitHub NeuroMamba 코드로 로드 시 여러 불일치가 있습니다:
+
+1. Mamba2 설정: headdim=256? (A_log=[2]로 보아 nheads=2)
+2. FMamba 설정: num_layers=12?
+3. Embedder: projection [432,256] - multires 설정?
+4. mamba-ssm 버전: 2.2.5? (conv_xBC 사용)
+
+학습 스크립트나 당시 fmamba.py, config 파일 공유 가능하신가요?
+```
+
+#### 대안 계획
+
+| 우선순위 | 대안 | 설명 |
+|---|---|---|
+| 1 | jubin 코드 받기 | 가장 확실한 해결책 |
+| 2 | Scratch 결과로 진행 | pretrained 없이 결과 정리 (이미 완료) |
+| 3 | 다른 Foundation Model | SwiFT, Brain-JEPA 시도 |
+| 4 | Checkpoint 역변환 | 키 매핑 + shape 변환 (복잡) |
+
+---
 
 ### 완료된 작업
 

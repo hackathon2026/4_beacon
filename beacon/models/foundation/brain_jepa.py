@@ -103,6 +103,8 @@ class BrainJEPAModel(BaseModel):
         auto_preprocess: bool = False,
         cache_dir: Optional[str] = None,
         data_dir: Optional[str] = None,
+        # Gradient mapping for positional embedding
+        gradient_mapping_path: Optional[str] = None,
         **kwargs,
     ):
         """Initialize Brain-JEPA model.
@@ -166,6 +168,11 @@ class BrainJEPAModel(BaseModel):
         if brain_jepa_path is None:
             brain_jepa_path = "/scratch/connectome/kimbo/Brain-JEPA"
         self.brain_jepa_path = Path(brain_jepa_path)
+
+        # Gradient mapping path for positional embedding
+        if gradient_mapping_path is None:
+            gradient_mapping_path = str(self.brain_jepa_path / "data/gradient_mapping_450.csv")
+        self.gradient_mapping_path = gradient_mapping_path
 
         # Model components (initialized lazily)
         self._encoder = None
@@ -382,24 +389,17 @@ class BrainJEPAModel(BaseModel):
             import pandas as pd
 
             # Load gradient mapping (required for positional embedding)
-            # Try multiple possible paths
-            possible_paths = [
-                self.brain_jepa_path / "data/gradient_mapping_450.csv",
-                self.brain_jepa_path / "dataset/ukbiobank/gradient_mapping_450.csv",
-                self.brain_jepa_path / "dataset/gradient_mapping_450.csv",
-            ]
-            gradient_csv_path = None
-            for path in possible_paths:
-                if path.exists():
-                    gradient_csv_path = path
-                    break
-            if gradient_csv_path is not None and gradient_csv_path.exists():
+            gradient_csv_path = Path(self.gradient_mapping_path)
+            if gradient_csv_path.exists():
                 df = pd.read_csv(gradient_csv_path, header=None)
                 gradient = torch.tensor(df.values, dtype=torch.float32)
                 gradient = gradient.unsqueeze(0).to(self.device)
+                print(f"Loaded gradient mapping from {gradient_csv_path}")
             else:
-                gradient = None
-                print(f"Warning: gradient mapping not found at {gradient_csv_path}")
+                raise FileNotFoundError(
+                    f"Gradient mapping not found at {gradient_csv_path}. "
+                    f"Please provide valid gradient_mapping_path parameter."
+                )
 
             # Create args-like object for init_model
             class Args:
@@ -437,18 +437,28 @@ class BrainJEPAModel(BaseModel):
         if self.checkpoint_path is not None:
             # Always load to CPU first to avoid GPU memory issues during deserialization
             checkpoint = torch.load(self.checkpoint_path, map_location='cpu')
-            if "encoder" in checkpoint:
+
+            # Brain-JEPA pretraining saves 'target_encoder' for downstream use
+            # Reference: main_linprobe.py line 98, main_finetune.py line 92
+            if "target_encoder" in checkpoint:
+                state_dict = checkpoint["target_encoder"]
+                print("Using 'target_encoder' from checkpoint (recommended for downstream)")
+            elif "encoder" in checkpoint:
                 state_dict = checkpoint["encoder"]
+                print("Using 'encoder' from checkpoint (fallback)")
             else:
                 state_dict = checkpoint
 
-            # Remove 'module.' prefix if saved with DDP/DataParallel
+            # Remove 'module.' prefix from DDP/DataParallel training
+            # Note: Original Brain-JEPA downstream uses VisionTransformer wrapper which
+            # adds 'encoder.' prefix, but we load directly into encoder from init_model
             new_state_dict = {}
             for k, v in state_dict.items():
-                if k.startswith("module."):
-                    new_state_dict[k[7:]] = v  # Remove 'module.' prefix
+                if k.startswith('module.'):
+                    new_key = k[7:]  # Remove 'module.' prefix (7 chars)
                 else:
-                    new_state_dict[k] = v
+                    new_key = k
+                new_state_dict[new_key] = v
 
             # Filter out positional embedding keys that may have size mismatch
             # (due to different input sizes between pretraining and finetuning)
@@ -514,6 +524,17 @@ class BrainJEPAModel(BaseModel):
                 nn.Linear(embed_dim, 1),
             )
             self._head.to(self.device)
+
+        # Add BatchNorm for Linear Probing (as in original Brain-JEPA)
+        # Reference: main_linprobe.py line 124
+        # This helps stabilize training when encoder is frozen
+        if self.freeze_encoder and self.task_type != "timeseries":
+            self._head = nn.Sequential(
+                nn.BatchNorm1d(embed_dim, affine=False, eps=1e-6),
+                self._head
+            )
+            self._head.to(self.device)
+            print("Added BatchNorm1d before head for linear probing")
 
         # Create combined model
         n_rois = self.n_rois
