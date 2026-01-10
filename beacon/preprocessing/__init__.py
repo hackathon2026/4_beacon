@@ -28,3 +28,10 @@ try:
     __all__.extend(["FramePreprocessor", "preprocess_beacon_dataset"])
 except ImportError:
     pass
+
+# ProsodyPreprocessor for timeseries tasks
+try:
+    from beacon.preprocessing.prosody import ProsodyPreprocessor, load_prosody_for_section
+    __all__.extend(["ProsodyPreprocessor", "load_prosody_for_section"])
+except ImportError:
+    pass
