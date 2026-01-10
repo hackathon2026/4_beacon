@@ -6,6 +6,21 @@
 
 ---
 
+## Table of Contents
+
+1. [Executive Summary](#1-executive-summary)
+2. [실험 매트릭스](#2-실험-매트릭스)
+3. [기술 결정 근거](#3-기술-결정-근거)
+4. [실행 계획](#4-실행-계획)
+5. [Pretrained Checkpoints](#5-pretrained-checkpoints)
+6. [성공 기준](#6-성공-기준)
+7. [References](#7-references)
+8. [Progress Tracking](#8-progress-tracking) ⭐ **실험 결과**
+9. [Learning Notes](#9-learning-notes)
+10. [일일 로그](#10-일일-로그)
+
+---
+
 ## 1. Executive Summary
 
 ### 핵심 결정사항
@@ -125,10 +140,11 @@ Stage 2: Fine-tuning (10-20 epochs)
 ## 4. 실행 계획
 
 ### Day 1-2 (오늘~내일)
-- [x] Frame 캐시 생성 완료
-- [ ] NeuroMamba scratch: sex, age
-- [ ] NeuroMamba LP: sex, age
-- [ ] PCA Ridge: sex, age
+- [x] Frame 캐시 생성 완료 (49명, 24.6분)
+- [x] NeuroMamba LP: sex=0.50, age=0.02 (chance level - 실패)
+- [x] PCA Ridge: sex=0.58, age=0.04 (baseline)
+- [ ] NeuroMamba scratch: sex, age (실행중)
+- [ ] NeuroMamba LP-FT: sex, age (실행중)
 
 ### Day 3-4
 - [ ] 결과 분석
@@ -171,6 +187,201 @@ Stage 2: Fine-tuning (10-20 epochs)
 - seq2seq-wrapper-analysis.md: Seq2Seq decoder 선택 근거
 - FINETUNING-STRATEGIES.md: Fine-tuning 전략 근거
 - Kumar et al. (2022). "Fine-Tuning can Distort Pretrained Features." ICLR.
+
+---
+
+## 8. Progress Tracking
+
+### 실험 결과 (2026-01-10 기준)
+
+| Model | Strategy | Sex (Bal.Acc) | Age (Corr) | GPU Mem | 상태 |
+|-------|----------|---------------|------------|---------|------|
+| PCA Ridge | Baseline | 0.58 | 0.04 | - | ✅ 완료 |
+| NeuroMamba | LP (frozen) | 0.50 | 0.02 | 3.5 GB | ✅ 완료 (chance) |
+| NeuroMamba | **Scratch** | **0.72** | **0.24** | 17.8 GB | ✅ **Best** |
+| NeuroMamba | LP-FT (v1) | 0.50 | 0.007 | 8.9 GB | ❌ 실패 (LR too low) |
+| NeuroMamba | LP-FT (v2) | - | - | - | 🔄 Job 71303, 71304 |
+| NeuroMamba | LP-FT (v3) | - | - | - | 🔄 Job 71305, 71306 |
+
+### LP-FT 버전 비교
+
+| Version | Stage2 LR | Weight Decay | Warmup | LR Schedule | Grad Clip |
+|---------|-----------|--------------|--------|-------------|-----------|
+| **v1** | 1e-5 ❌ | 0 | ❌ | Fixed | ❌ |
+| **v2** | 1e-4 ✅ | 0 | ❌ | Fixed | ❌ |
+| **v3** | 1e-4 ✅ | 0.01 ✅ | 10% ✅ | Cosine ✅ | 1.0 ✅ |
+
+**핵심 발견:**
+1. **Scratch >> LP** → Fine-tuning 필수 (Sex: +0.22, Age: +0.22)
+2. **Scratch > PCA Ridge** → Foundation model이 baseline 능가 (Sex: +0.14, Age: +0.20)
+3. **LP 실패** → Pretrained features가 linearly separable하지 않음
+4. **LP-FT v1 실패** → Stage 2 LR=1e-5가 너무 낮음 (Scratch는 1e-4 사용)
+5. **v2 vs v3** → LR만 수정 vs best practices 적용 비교 실험 중
+
+### 완료된 작업
+
+| 날짜 | 작업 | 상태 | 비고 |
+|------|------|------|------|
+| 2026-01-10 | Frame 캐시 생성 (49명) | ✅ 완료 | 24.6분 소요, 73 frames/subject |
+| 2026-01-10 | LazyVoxelDataset 구현 | ✅ 완료 | OOM 문제 해결 (6.3GB → 1.8GB) |
+| 2026-01-10 | Phase 1 실험 (LP, PCA) | ✅ 완료 | LP 실패, baseline 확보 |
+| 2026-01-10 | NeuroMamba Scratch | ✅ 완료 | sex=0.72, age=0.24 |
+| 2026-01-10 | LP-FT v1 실험 | ❌ 실패 | Stage 2 LR=1e-5 too low |
+| 2026-01-10 | LP-FT LR 문제 분석 | ✅ 완료 | LR 1e-5→1e-4 |
+| 2026-01-10 | LP-FT v2 제출 | 🔄 실행중 | Job 71303, 71304 (LR only) |
+| 2026-01-10 | LP-FT v3 스크립트 작성 | ✅ 완료 | +warmup, cosine, weight_decay, grad_clip |
+| 2026-01-10 | LP-FT v3 제출 | 🔄 실행중 | Job 71305, 71306 (best practices) |
+
+### 현재 실행 중인 Job (2026-01-10)
+
+| Job ID | Name | Node | 예상 시간 | 설정 |
+|--------|------|------|----------|------|
+| 71303 | lpft_v2_sex | node1 | ~2시간 | LR=1e-4 only |
+| 71304 | lpft_v2_age | node3 | ~2시간 | LR=1e-4 only |
+| 71305 | lpft_v3_sex | node1 | ~2시간 | +warmup+cosine+wd+clip |
+| 71306 | lpft_v3_age | node3 | ~2시간 | +warmup+cosine+wd+clip |
+
+### 남은 작업
+
+| 우선순위 | 작업 | 상태 | 예상 시간 |
+|----------|------|------|----------|
+| P0 | LP-FT v2 vs v3 결과 비교 | ⏳ 대기 | Job 완료 후 (~2시간) |
+| P1 | Cross-Attention Decoder 구현 | 📝 TODO | 1시간 |
+| P1 | f0 task 실험 | 📝 TODO | 제출 후 1시간 |
+| P2 | 다른 데이터셋 확장 | 📝 TODO | 데이터셋당 1시간 |
+| P2 | Finetuning Strategy 추상화 | 📝 TODO | 2-3시간 (나중에) |
+
+### 코드베이스 현황 (2026-01-10 업데이트)
+
+**오늘 구현 완료:**
+- ✅ `scripts/test_lp_ft.py` - LP-FT v2 (LR fix only)
+- ✅ `scripts/test_lp_ft_v3.py` - LP-FT v3 (best practices) **NEW**
+- ✅ `beacon/datasets/lazy_voxel_dataset.py` - OOM-free lazy loading
+- ✅ `beacon/preprocessing/frames.py` - Frame 캐시 생성
+- ✅ `docs/FINETUNING-IMPLEMENTATION-GUIDE.md` - 구현 가이드
+
+**현재 구조:**
+```
+scripts/
+├── test_lazy_neuromamba.py  ← LP, Scratch 실험
+├── test_lp_ft.py            ← LP-FT v2 (LR=1e-4 only)
+├── test_lp_ft_v3.py         ← LP-FT v3 (+warmup+cosine+wd+clip) NEW
+├── test_pca_ridge.py        ← PCA Ridge baseline
+└── jobs/
+    ├── lp_ft_sex.sh         ← LP-FT v2 job
+    ├── lp_ft_age.sh         ← LP-FT v2 job
+    ├── lp_ft_v3_sex.sh      ← LP-FT v3 job NEW
+    └── lp_ft_v3_age.sh      ← LP-FT v3 job NEW
+```
+
+---
+
+## 9. Learning Notes
+
+### LP vs LP-FT 차이
+
+**LP (Linear Probing)**
+- Pretrained encoder를 **frozen** 상태로 두고 head만 학습
+- 빠르고 안전함 (pretrained features 보존)
+- Pretrained 품질 평가용
+
+```
+[Encoder] 🔒 frozen → [Head] 🔓 학습
+Trainable params: ~257개
+```
+
+**LP-FT (Linear Probe → Fine-Tune)**
+- 2단계 학습:
+  1. Stage 1: LP처럼 head만 학습 (안정화)
+  2. Stage 2: 전체를 낮은 LR로 fine-tune
+
+```
+Stage 1: [Encoder 🔒] + [Head 🔓 lr=1e-3]
+Stage 2: [Encoder 🔓] + [Head 🔓 lr=1e-5]
+```
+
+**왜 2단계?**
+- 처음부터 fine-tune하면 random head의 큰 gradient가 pretrained features를 망침
+- Head를 먼저 안정화한 후 전체 조정 → OOD 성능 +10% (Kumar et al. 2022)
+
+### 비교표
+
+| | Scratch | LP | LP-FT |
+|---|---|---|---|
+| Encoder | 🔓 학습 | 🔒 frozen | 🔒→🔓 2단계 |
+| Trainable | 4.2M | 257 | 4.2M |
+| 속도 | 느림 | 빠름 | 중간 |
+| OOD 성능 | 보통 | 좋음 | **최고** |
+| 용도 | Pretrained 없을 때 | 빠른 평가 | 최종 성능 |
+
+### LLRD (Layer-wise Learning Rate Decay)
+
+**개념**: "깊은 레이어일수록 낮은 learning rate"
+
+```
+Layer 12 (top):     LR = 1e-4          ← 가장 높음 (task-specific)
+Layer 6 (middle):   LR = 1e-4 × 0.9⁶   ← 중간
+Layer 1 (bottom):   LR = 1e-4 × 0.9¹¹  ← 가장 낮음 (general features)
+```
+
+**왜 효과적?**
+- 하위 레이어: General features → 많이 바꾸면 안 됨
+- 상위 레이어: Task-specific → 적극적 adaptation 필요
+
+**LP-FT와 조합 가능**: Stage 2에서 LLRD 적용하면 더 안정적
+
+**구현**: `docs/FINETUNING-IMPLEMENTATION-GUIDE.md` 참조
+
+### PCA n_components 제한
+
+**문제**: `n_components=50` 설정 시 에러 발생
+```
+ValueError: n_components=50 must be between 0 and min(n_samples, n_features)=39
+```
+
+**원인**: PCA는 공분산 행렬의 고유벡터를 찾는데, 이 행렬의 rank가 `min(n_samples, n_features)`로 제한됨.
+- 39개 샘플 → 최대 38차원 부분공간만 span 가능
+- 따라서 38개 이상의 독립적인 component는 존재할 수 없음
+
+**해결**: `n_components = min(50, n_train - 1)`로 자동 조정
+
+### OOM 문제 해결 과정
+
+**문제**: run_benchmark.py가 모든 데이터를 메모리에 로드 → OOM
+
+**해결**: Frame-level lazy loading
+- 기존: 49 subjects × 130MB = 6.3GB 한번에 로드
+- 개선: batch_size=2 × 20 frames × 1.8MB = 72MB만 로드
+
+**구현**:
+1. `FramePreprocessor`: NIfTI → frame_*.pt (96×96×96 per timepoint)
+2. `LazyVoxelDataset`: frame_*.pt를 on-demand로 로드
+
+---
+
+## 10. 일일 로그
+
+### 2026-01-10 (Day 1)
+
+**오전:**
+- PM 분석: REFACTORING_PLAN.md 검토
+- OOM 문제 원인 파악 및 해결책 논의
+- Frame cache 방식 (Option B) 선택
+
+**오후:**
+- Frame 캐시 생성 (49명, 24.6분)
+- LazyVoxelDataset 테스트 성공 (GPU 1.8GB)
+- Phase 1 실험 6개 제출 (모두 running)
+
+**저녁:**
+- LP vs LP-FT 개념 정리
+- Finetuning strategy 코드베이스 분석
+- Option C 결정 (빠른 구현 우선)
+
+**다음 작업:**
+- [ ] Phase 1 결과 확인
+- [ ] LP-FT 스크립트 구현
+- [ ] LP-FT 실험 제출
 
 ---
 

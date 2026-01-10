@@ -441,7 +441,7 @@ class NeuroMambaModel(BaseModel):
         return encoder
 
     def _load_checkpoint(self, encoder):
-        """Load pretrained weights."""
+        """Load pretrained weights with validation."""
         checkpoint = torch.load(self.checkpoint_path, map_location=self.device)
 
         if "state_dict" in checkpoint:
@@ -453,14 +453,34 @@ class NeuroMambaModel(BaseModel):
                     encoder_state[new_key] = v
 
             if encoder_state:
-                encoder.load_state_dict(encoder_state, strict=False)
+                missing_keys, unexpected_keys = encoder.load_state_dict(
+                    encoder_state, strict=False
+                )
                 print(f"Loaded encoder weights from {self.checkpoint_path}")
+                if missing_keys:
+                    print(f"  ⚠️  Missing keys ({len(missing_keys)}): {missing_keys[:5]}..."
+                          f"{' (truncated)' if len(missing_keys) > 5 else ''}")
+                if unexpected_keys:
+                    print(f"  ⚠️  Unexpected keys ({len(unexpected_keys)}): {unexpected_keys[:5]}..."
+                          f"{' (truncated)' if len(unexpected_keys) > 5 else ''}")
+                if not missing_keys and not unexpected_keys:
+                    print(f"  ✅ All {len(encoder_state)} keys matched perfectly")
         else:
             try:
-                encoder.load_state_dict(checkpoint, strict=False)
+                missing_keys, unexpected_keys = encoder.load_state_dict(
+                    checkpoint, strict=False
+                )
                 print(f"Loaded encoder weights from {self.checkpoint_path}")
+                if missing_keys:
+                    print(f"  ⚠️  Missing keys ({len(missing_keys)}): {missing_keys[:5]}..."
+                          f"{' (truncated)' if len(missing_keys) > 5 else ''}")
+                if unexpected_keys:
+                    print(f"  ⚠️  Unexpected keys ({len(unexpected_keys)}): {unexpected_keys[:5]}..."
+                          f"{' (truncated)' if len(unexpected_keys) > 5 else ''}")
+                if not missing_keys and not unexpected_keys:
+                    print(f"  ✅ All {len(checkpoint)} keys matched perfectly")
             except Exception as e:
-                print(f"Warning: Could not load checkpoint: {e}")
+                print(f"  ❌ Warning: Could not load checkpoint: {e}")
 
     def _build_model(self):
         """Build complete model."""
@@ -475,7 +495,10 @@ class NeuroMambaModel(BaseModel):
         if self.freeze_encoder:
             for param in self._encoder.parameters():
                 param.requires_grad = False
-            print("Encoder weights frozen")
+            # Verify freeze
+            frozen_params = sum(1 for p in self._encoder.parameters() if not p.requires_grad)
+            total_params = sum(1 for p in self._encoder.parameters())
+            print(f"Encoder weights frozen ({frozen_params}/{total_params} params)")
 
         # Create task-specific head or wrapper
         if self.task_type == "timeseries":
@@ -642,8 +665,23 @@ class NeuroMambaModel(BaseModel):
                 trainable_params = self._wrapper.parameters()
             else:
                 trainable_params = self._head.parameters()
+            # Verify: encoder should not have gradients
+            encoder_has_grad = any(p.requires_grad for p in self._encoder.parameters())
+            head_has_grad = any(p.requires_grad for p in self._head.parameters())
+            num_trainable = sum(p.numel() for p in trainable_params if p.requires_grad)
+            print(f"\n🔍 Freeze verification:")
+            print(f"  Encoder trainable: {encoder_has_grad} (should be False)")
+            print(f"  Head trainable: {head_has_grad} (should be True)")
+            print(f"  Trainable parameters: {num_trainable:,}")
+            if encoder_has_grad:
+                print(f"  ❌ WARNING: Encoder has trainable parameters despite freeze_encoder=True!")
+            if not head_has_grad:
+                print(f"  ❌ WARNING: Head has no trainable parameters!")
         else:
             trainable_params = model.parameters()
+            num_trainable = sum(p.numel() for p in trainable_params if p.requires_grad)
+            print(f"\n🔍 Training from scratch:")
+            print(f"  Trainable parameters: {num_trainable:,}")
         optimizer = torch.optim.AdamW(trainable_params, lr=self.learning_rate)
 
         # Loss function
@@ -656,8 +694,10 @@ class NeuroMambaModel(BaseModel):
         patience_counter = 0
 
         model.train()
+        initial_loss = None
         for epoch in range(self.num_epochs):
             epoch_loss = 0.0
+            batch_count = 0
             for batch_X, batch_y in loader:
                 batch_X = batch_X.to(self.device)
                 batch_y = batch_y.to(self.device)
@@ -673,8 +713,34 @@ class NeuroMambaModel(BaseModel):
                     loss = criterion(outputs, batch_y)
 
                 loss.backward()
+                
+                # Debug: Check gradients after backward (first batch of first epoch only)
+                if epoch == 0 and batch_count == 0:
+                    if self.freeze_encoder:
+                        # Check encoder gradients (should be None)
+                        encoder_grads = [p.grad for p in self._encoder.parameters() if p.grad is not None]
+                        head_grads = [p.grad for p in self._head.parameters() if p.grad is not None]
+                        print(f"\n🔍 Gradient check (first batch, epoch 1):")
+                        print(f"  Encoder gradients: {len(encoder_grads)}/{sum(1 for _ in self._encoder.parameters())} "
+                              f"(should be 0)")
+                        print(f"  Head gradients: {len(head_grads)}/{sum(1 for _ in self._head.parameters())} "
+                              f"(should be {sum(1 for _ in self._head.parameters())})")
+                        if encoder_grads:
+                            print(f"  ⚠️  WARNING: Encoder has gradients despite freeze_encoder=True!")
+                            print(f"      First encoder grad norm: {encoder_grads[0].norm().item():.6f}")
+                        if head_grads:
+                            print(f"  ✅ Head has gradients (OK)")
+                            print(f"      First head grad norm: {head_grads[0].norm().item():.6f}")
+                        else:
+                            print(f"  ❌ ERROR: Head has no gradients!")
+                
                 optimizer.step()
                 epoch_loss += loss.item()
+                batch_count += 1
+                
+                # Record initial loss
+                if initial_loss is None:
+                    initial_loss = loss.item()
 
             avg_loss = epoch_loss / len(loader)
 
@@ -689,6 +755,16 @@ class NeuroMambaModel(BaseModel):
 
             if (epoch + 1) % 10 == 0:
                 print(f"Epoch {epoch + 1}/{self.num_epochs}, Loss: {avg_loss:.4f}")
+        
+        # Final loss check
+        if initial_loss is not None:
+            loss_change = avg_loss - initial_loss
+            print(f"\n🔍 Training summary:")
+            print(f"  Initial loss: {initial_loss:.4f}")
+            print(f"  Final loss: {avg_loss:.4f}")
+            print(f"  Loss change: {loss_change:+.4f}")
+            if abs(loss_change) < 1e-6 and self.freeze_encoder:
+                print(f"  ⚠️  WARNING: Loss barely changed! Head may not be learning.")
 
         self._is_fitted = True
         return self

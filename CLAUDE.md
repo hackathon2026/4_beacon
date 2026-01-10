@@ -150,6 +150,11 @@ class PCARidgeBaseline(BaseModel): ...
 |-------|-------------|-------|
 | `pca_ridge` | PCA (n=50) + Ridge Regression (default baseline) | Flattened voxels |
 
+**PCA n_components 제한**: 기본값 50이지만, `n_train_samples - 1`보다 클 수 없음.
+- 이유: 공분산 행렬의 rank가 `min(n_samples, n_features)`로 제한
+- 예: Train 39명이면 최대 38 components만 추출 가능
+- 코드에서 자동으로 `min(50, n_train - 1)`로 조정됨
+
 ### Foundation Models
 
 | Model | Input Shape | Preprocessor | auto_preprocess |

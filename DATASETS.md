@@ -93,6 +93,8 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | Grand Budapest Hotel | [Visconti di Oleggio Castello 2020](https://doi.org/10.1038/s41597-020-00735-4) | Movie onset/duration only (minimal) | Demographics (sex, age) |
 | GBU Temporal Learning | [Aly 2018](https://doi.org/10.1162/jocn_a_01308) | Condition labels (Intact/Scrambled-Fixed/Scrambled-Random) | Demographics, repetition number |
 | ParanoiaStory | [Finn 2018](https://doi.org/10.1038/s41467-018-04387-2) | Ambiguous social narrative (audio + text), 3 parts | GPTS-A paranoia trait score (16-40), demographics (sex, age) |
+| Game of Thrones | [Noad 2024](https://doi.org/10.1093/cercor/bhae435) | Game of Thrones TV series clips (50-117초, ~13분), Category localiser (face/scene/scrambled, ROI 정의용) | **PI20** (Prosopagnosia Index, DP group 28명), **CFMT** (Cambridge Face Memory Test, 53명), **Game of Thrones Quiz** (73명, Face/Scene/Narrative questions, familiarity 측정), Group (Control 45 vs DP 28, BEACON 내 유일한 patient population), Familiarity (Familiar 36 vs Unfamiliar 37, BEACON 내 드뭄) |
+| Pippi on the Run | [Berezutskaya 2022](https://doi.org/10.1038/s41597-022-01173-0) | "Pippi on the Run" film (6.5분, Swedish), Speech/music alternating blocks (30초씩, speech 7 blocks, music 6 blocks) | **Language dominance** (L 44명, possibly L 7명, R 5명, bilateral/inconclusive 소수, Wada/fMRI/fTCD/ECS 등 다양한 방법, BEACON 내 드뭄), Demographics (age 5-55세 mean 23.7±14.2, BEACON 내 가장 넓은 범위, 어린이 포함, sex F 37 M 26), Handedness (R 49명, L 9명), iEEG hemisphere (L 41명, R 7명, LR 3명), High-density grid (6명), Modality (iEEG 51명, fMRI 30명, Both 18명, BEACON 내 유일한 multimodal) |
 | REELMO | [Sampaolo 2025](https://doi.org/10.1038/s41597-025-05159-6) | Film segments | 1060h affective reports (behavioral only) |
 | **THINGS-fMRI** | [Hebart 2023](https://doi.org/10.7554/eLife.82580) | Image-concept mapping (720 concepts, 8,740 images), GLMsingle betas | Noise ceiling, behavioral similarity (THINGS-behavior, 4.7M judgments) |
 
@@ -587,21 +589,59 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Item | Value |
 |------|-------|
-| **Description** | Multimodal fMRI + iEEG during audiovisual movie |
-| **N** | 30 fMRI, 51 iEEG |
-| **Paradigm** | Movie watching (clinical language mapping) |
-| **Stimuli** | "Pippi on the Run" (6.5 min, speech/music blocks) |
-| **TR** | ? |
-| **Scanner** | 3T |
-| **Domains** | Narrative |
-| **Functions** | Multimodal integration, Language mapping |
-| **Status** | 📦 Raw (🔄 다운로드 중 16G, 8개 파일 남음) |
+| **Description** | Multimodal fMRI + iEEG during audiovisual movie (clinical language mapping) |
+| **N** | 63 (fMRI: 30, iEEG: 51, Both: 18) |
+| **Age** | 5-55세 (mean: 23.7 ± 14.2, BEACON 내 가장 넓은 범위!) |
+| **Sex** | Female 37명 (58.7%), Male 26명 (41.3%) |
+| **Paradigm** | Movie watching + Resting-state (clinical language mapping) |
+| **Stimuli** | "Pippi på de sju haven" / "Pippi on the Run" (6.5분, Swedish, speech/music alternating blocks, 30초씩) |
+| **Duration** | ~6.5분 (film) + rest (선택적) |
+| **TR** | 0.608s (매우 빠름! PRESTO sequence, BEACON 내 가장 빠름) |
+| **TE** | 31.221ms |
+| **Flip Angle** | 10° |
+| **Voxel Size** | 3mm isotropic (추정) |
+| **Sequence** | 3T PRESTO (3D) |
+| **Scanner** | 3T Philips Ingenia CX, MULTI COIL |
+| **Domains** | Narrative > Language |
+| **Functions** | Multimodal integration, Language mapping, Clinical language mapping, Speech vs Music contrast |
+| **Status** | 📦 Raw (fMRIPrep 필요, PRESTO sequence 특수 처리 필요, 🔄 다운로드 중 16G, 8개 파일 남음) |
 | **Path** | `/storage/connectome/kimbo/ds003688/` |
 
 **Key Papers**:
-- [Berezutskaya et al. (2022) *Sci Data*](https://doi.org/10.1038/s41597-022-01173-0)
+- [Berezutskaya et al. (2022) *Sci Data*](https://doi.org/10.1038/s41597-022-01173-0) — Multimodal iEEG-fMRI dataset
 
-**Unique**: Simultaneous fMRI + iEEG
+**Annotations**:
+- `participants.tsv`: Demographics (sex, age 5-55세), **Language dominance** (L/R/possibly L/bilateral/inconclusive, 59명 측정, Wada/fMRI/fTCD/ECS 등 다양한 방법), **Handedness** (R/L, 58명 측정), **iEEG hemisphere** (L/R/LR, 51명), **High-density grid** (yes/no, 6명 HD grid)
+- `sub-*_ses-mri3t_task-film_run-1_events.tsv`: Speech/music blocks (30초씩 alternating, speech 7 blocks, music 6 blocks, 총 ~6.5분)
+- `stimuli/annotations/*`: Movie annotations (확인 필요)
+
+**Unique Features**:
+- **Multimodal Data**: BEACON 내 유일한 fMRI + iEEG 동시 기록 (18명, BEACON 내 유일)
+- **Clinical Population**: Epilepsy patients (언어 맵핑 목적, BEACON 내 드뭄)
+- **Ultra-fast TR**: 0.608s PRESTO sequence (BEACON 내 가장 빠름, temporal resolution 극대화)
+- **Age Diversity**: 5-55세 (50년 span, BEACON 내 가장 넓은 범위, 어린이 포함)
+- **Language Dominance**: 언어 우성 반구 측정 (L 44명, possibly L 7명, R 5명, bilateral/inconclusive 소수, BEACON 내 드뭄)
+- **Speech vs Music Blocks**: 30초씩 alternating (language mapping 핵심 contrast, Speech 7 blocks, Music 6 blocks)
+- **iEEG Hemisphere**: L 41명, R 7명, LR 3명 (반구별 언어 처리 연구)
+- **High-density Grid**: 6명 HD grid 포함 (더 높은 공간적 해상도)
+
+**BEACON Tasks (제안)**:
+- **BM-SPEECH-MUSIC ⭐** (Speech vs Music block classification, Language mapping 핵심, BEACON 내 unique)
+- **BM-AGE ⭐** (Age regression, 5-55세, BEACON 내 가장 넓은 연령 범위, 어린이 포함)
+- **BM-LANGUAGE-DOMINANCE ⭐** (Language dominance classification, L vs R vs bilateral, BEACON 내 드뭄)
+- **BM-SPEECH-MUSIC-TIMESERIES ⭐** (Speech vs Music timeseries prediction, Ultra-fast TR 0.608s 활용, temporal dynamics)
+- BM-SEX (Sex classification, N=30, Female 58.7% vs Male 41.3%)
+
+**⚠️ Notes**:
+- PRESTO sequence는 fMRIPrep에서 완전히 지원되지 않을 수 있음 (특수 처리 필요)
+- 데이터 다운로드 완료 확인 필요 (8개 파일 남음)
+- iEEG 데이터는 MNE-Python 또는 FieldTrip 사용 필요
+- Clinical language mapping 목적이므로 수술 계획 관련 정보 포함
+- Language dominance: L 44명 (대부분), possibly L 7명, R 5명 (소수), bilateral/inconclusive 소수
+- Speech/music blocks: 30초씩 alternating (speech 7 blocks, music 6 blocks, 총 ~6.5분)
+- Events.tsv 파일 확인 완료 (speech/music block timing 정확히 제공됨)
+
+**Comprehensive Report**: `/scratch/connectome/kimbo/beacon-benchmark/docs/datasets/pippi-on-the-run/pippi-on-the-run-ds003688-comprehensive-report.md`
 
 ---
 
@@ -956,19 +996,66 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Item | Value |
 |------|-------|
-| **Description** | Naturalistic viewing in developmental prosopagnosia |
-| **N** | ? (includes DP patients) |
-| **Paradigm** | TV show watching |
-| **Stimuli** | Game of Thrones |
+| **Description** | Naturalistic viewing in developmental prosopagnosia with familiarity condition |
+| **N** | 73 (Control: 45, DP: 28) |
+| **Group** | Control 45명 (61.6%), DP (Developmental Prosopagnosia) 28명 (38.4%) |
+| **Familiarity** | Familiar 36명 (49.3%), Unfamiliar 37명 (50.7%) |
+| **Age** | Unknown (확인 필요) |
+| **Sex** | Unknown (확인 필요) |
+| **Paradigm** | TV show watching + Category localiser |
+| **Stimuli** | Game of Thrones TV series clips (50-117초 clips, ~12분 58초 total) |
+| **Duration** | ~12분 58초 (GoT movie) + ~3분 (localiser) |
+| **TR** | 2.0s |
+| **TE** | 30ms |
+| **Voxel Size** | 3mm isotropic |
+| **Multiband** | Factor 2 |
+| **Scanner** | 3T Siemens Prisma, 64-channel Head/Neck |
 | **Domains** | Social > Vision |
-| **Functions** | Face perception, Person recognition |
-| **Status** | 📦 Raw (🔄 거의 완료 20G, 1개 파일 남음) |
+| **Functions** | Face perception, Person recognition, Familiarity effect, Prosopagnosia |
+| **Status** | 📦 Raw (fMRIPrep 필요, 거의 완료 20G, 1개 파일 남음) |
 | **Path** | `/storage/connectome/kimbo/ds004848/` |
 
 **Key Papers**:
-- [Epihova et al. (2024) *Cereb Cortex*](https://doi.org/10.1093/cercor/bhae435)
+- [Noad et al. (2024) *Cereb Cortex*](https://doi.org/10.1093/cercor/bhae435) — Familiarity enhances functional connectivity (핵심 발견)
 
-**Unique**: Patient population (prosopagnosia)
+**Annotations**:
+- `behavioural_measures.tsv`: **PI20** (Prosopagnosia Index, 28명 DP group만), **CFMT** (Cambridge Face Memory Test, 53명), **Game of Thrones Quiz** (73명, Overall/Face/Scene/Narrative 점수)
+- `participants.tsv`: Group (Control/DP), Familiarity (Familiar/Unfamiliar)
+- `sub-*_task-localiser_events.tsv`: Localiser trial onsets (face/scene/scrambled, ROI 정의용)
+
+**Unique Features**:
+- **Patient Population**: BEACON 내 유일한 안면인식장애 그룹 (Developmental Prosopagnosia, 28명)
+- **Group Comparison**: Control vs DP 비교 연구 가능 (45 vs 28)
+- **Familiarity Condition**: Familiar vs Unfamiliar (36 vs 37, 거의 완벽한 균형, BEACON 내 드뭄)
+- **Quiz-based Familiarity**: 객관적 familiarity 측정 (self-report 아님)
+  - Face Questions: 캐릭터 얼굴 인식
+  - Scene Questions: 장면/장소 인식
+  - Narrative Questions: 서사적 지식
+- **Localiser Included**: Face/Scene localiser 포함 (ROI 정의 가능, BEACON 내 드뭄)
+- **Behavioral Measures**: PI20, CFMT, GoT Quiz (종합 행동 측정)
+- **Fieldmaps**: Magnitude + Phase difference 제공 (정확한 SDC 가능)
+
+**BEACON Tasks (제안)**:
+- **BM-GROUP ⭐** (Control vs DP classification, BEACON 내 unique)
+- **BM-FAMILIARITY ⭐** (Familiar vs Unfamiliar classification, BEACON 내 드뭄)
+- **BM-GROUP×FAMILIARITY ⭐** (4-way interaction, 고유 가치)
+- BM-QUIZ-FACE (Face quiz score regression, N=73)
+- BM-QUIZ-SCENE (Scene quiz score regression, N=73)
+- BM-QUIZ-NARRATIVE (Narrative quiz score regression, N=73)
+- BM-CFMT (CFMT score regression, N=53)
+- BM-PI20 (PI20 score regression, N=28, DP group only)
+- BM-FACE-SELECTIVE (Face-selective ROI activation, localiser 활용)
+
+**⚠️ Notes**:
+- Age, Sex 정보 없음 (participants.tsv에 없음, 확인 필요)
+- sub-DP15는 localiser와 fieldmaps 없음 (시간 제약) → Localiser ROI, SDC 제한적
+- PI20: DP group만 측정 (28명, Control group는 missing)
+- CFMT: 53명만 측정 (28 DP + 25 Control, 20명 missing)
+- GoT Quiz: 모두 측정 (73명, 완전한 데이터)
+- Movie clip onset timestamps 확인 필요 (annotation 파일)
+- Game of Thrones 영상 파일은 저작권 문제로 공개되지 않음 (annotation만 제공)
+
+**Comprehensive Report**: `/scratch/connectome/kimbo/beacon-benchmark/docs/datasets/game-of-thrones/game-of-thrones-ds004848-comprehensive-report.md`
 
 ---
 

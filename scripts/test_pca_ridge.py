@@ -93,12 +93,16 @@ def main():
     print(f"\nTrain: {len(X_train)}, Test: {len(X_test)}")
 
     # PCA
-    print(f"\nFitting PCA ({args.n_components} components)...")
+    # n_components는 min(n_samples-1, n_features)를 초과할 수 없음
+    # 공분산 행렬의 rank가 min(n_samples, n_features)로 제한되기 때문
+    n_components = min(args.n_components, len(X_train) - 1)
+    print(f"\nFitting PCA ({n_components} components, requested {args.n_components})...")
+
     scaler = StandardScaler()
     X_train_scaled = scaler.fit_transform(X_train)
     X_test_scaled = scaler.transform(X_test)
 
-    pca = PCA(n_components=args.n_components, random_state=42)
+    pca = PCA(n_components=n_components, random_state=42)
     X_train_pca = pca.fit_transform(X_train_scaled)
     X_test_pca = pca.transform(X_test_scaled)
 
