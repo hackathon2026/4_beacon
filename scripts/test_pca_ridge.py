@@ -29,15 +29,20 @@ def main():
     parser.add_argument("--task", default="sex", choices=["sex", "age"])
     parser.add_argument("--n-components", type=int, default=50)
     parser.add_argument("--cv", type=int, default=5)
+    parser.add_argument("--expand-runs", action="store_true",
+                        help="Treat each (subject, run) pair as separate sample")
     args = parser.parse_args()
 
     print(f"Task: {args.task}")
     print(f"PCA components: {args.n_components}")
     print(f"CV folds: {args.cv}")
+    print(f"Expand runs: {args.expand_runs}")
 
     # Load dataset
     data_dir = "/storage/connectome/kimbo/ds003643"
-    ds = LePetitPrinceDataset(data_dir=data_dir, language="EN")
+    if args.expand_runs:
+        print("  expand_runs=True: Each (subject, run) pair is a separate sample")
+    ds = LePetitPrinceDataset(data_dir=data_dir, language="EN", expand_runs=args.expand_runs)
 
     print(f"\nLoading {len(ds)} subjects...")
 
@@ -85,12 +90,42 @@ def main():
     print(f"X shape: {X.shape}")
     print(f"y distribution: {np.unique(y, return_counts=True)}")
 
-    # Train/test split
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42
+    # Train/test split at SUBJECT level to prevent data leakage
+    # When expand_runs=True, multiple samples come from the same subject
+    unique_subjects = []
+    subject_labels = []
+    subject_to_indices = {}
+
+    for idx, (subj, label) in enumerate(zip(subject_ids, y)):
+        if subj not in subject_to_indices:
+            subject_to_indices[subj] = []
+            unique_subjects.append(subj)
+            subject_labels.append(label)
+        subject_to_indices[subj].append(idx)
+
+    unique_subjects = np.array(unique_subjects)
+    subject_labels = np.array(subject_labels)
+
+    print(f"\nSplitting at subject level: {len(unique_subjects)} unique subjects")
+
+    # Split at subject level
+    train_subjs, test_subjs = train_test_split(
+        unique_subjects, test_size=0.2, random_state=42
     )
 
-    print(f"\nTrain: {len(X_train)}, Test: {len(X_test)}")
+    # Get all sample indices for each split
+    train_idx = []
+    test_idx = []
+    for subj in train_subjs:
+        train_idx.extend(subject_to_indices[subj])
+    for subj in test_subjs:
+        test_idx.extend(subject_to_indices[subj])
+
+    X_train, X_test = X[train_idx], X[test_idx]
+    y_train, y_test = y[train_idx], y[test_idx]
+
+    print(f"Train: {len(X_train)} samples ({len(train_subjs)} subjects)")
+    print(f"Test: {len(X_test)} samples ({len(test_subjs)} subjects)")
 
     # PCA
     # n_components는 min(n_samples-1, n_features)를 초과할 수 없음

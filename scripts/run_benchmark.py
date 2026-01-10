@@ -187,7 +187,7 @@ MODEL_CONFIGS = {
 # Data Loading
 # ============================================================
 
-def load_dataset(dataset_name: str = "lepetitprince", task: str = "sex"):
+def load_dataset(dataset_name: str = "lepetitprince", task: str = "sex", expand_runs: bool = False):
     """Load dataset with metadata.
 
     Args:
@@ -195,6 +195,8 @@ def load_dataset(dataset_name: str = "lepetitprince", task: str = "sex"):
         task: Task type - affects which data to load
               - 'story': Load all stories for classification
               - 'sex'/'age': Load single story/run for efficiency
+        expand_runs: If True, each (subject, run) pair becomes a separate sample.
+                    Useful for scalar tasks to increase effective sample size.
 
     Returns:
         X_raw: List of fMRI data (T, voxels) per subject
@@ -212,7 +214,9 @@ def load_dataset(dataset_name: str = "lepetitprince", task: str = "sex"):
     if dataset_name == "lepetitprince":
         from beacon.datasets import LePetitPrinceDataset
         print(f"Loading LePetitPrince dataset from {data_dir}...")
-        ds = LePetitPrinceDataset(data_dir=data_dir, language='EN')
+        if expand_runs:
+            print("  expand_runs=True: Each (subject, run) pair is a separate sample")
+        ds = LePetitPrinceDataset(data_dir=data_dir, language='EN', expand_runs=expand_runs)
     elif dataset_name == "song":
         from beacon.datasets import SONGDataset
         print(f"Loading SONG dataset from {data_dir}...")
@@ -697,6 +701,10 @@ def main():
                         help="Path to checkpoint file or variant name (e.g., '5M_E256')")
     parser.add_argument("--freeze-encoder", action="store_true",
                         help="Freeze encoder weights (auto-enabled with --pretrained)")
+    # Multi-run option
+    parser.add_argument("--expand-runs", action="store_true",
+                        help="Treat each (subject, run) pair as separate sample. "
+                             "Increases effective sample size for scalar tasks.")
     args = parser.parse_args()
 
     # Parse tasks: support both --task and --tasks
@@ -774,7 +782,7 @@ def main():
     # Load data ONCE (pass first task to handle story classification properly)
     first_task = task_list[0]
     X_raw_orig, y_sex, y_age, y_story, subject_ids_orig, affine, data_dir = load_dataset(
-        args.dataset, task=first_task
+        args.dataset, task=first_task, expand_runs=args.expand_runs
     )
 
     # Get model config and apply pretrained settings (shared across tasks)

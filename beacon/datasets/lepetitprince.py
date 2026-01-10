@@ -25,6 +25,9 @@ class LePetitPrinceDataset(BaseDataset):
         subjects: Optional list of subject IDs to load (default: all)
         language: Filter by language ('CN', 'EN', 'FR', or None for all)
         run: Which run to load (default: 'first', options: 'first', 'all', or run number)
+        expand_runs: If True, each (subject, run) pair becomes a separate sample.
+                    Useful for scalar tasks to increase effective sample size.
+                    Default: False (one sample per subject)
     """
 
     # Language prefixes in subject IDs
@@ -36,12 +39,14 @@ class LePetitPrinceDataset(BaseDataset):
         subjects: Optional[List[str]] = None,
         language: Optional[str] = None,
         run: Union[str, int] = 'first',
+        expand_runs: bool = False,
         **kwargs,
     ):
         super().__init__(data_dir, subjects, **kwargs)
 
         self.language = language
         self.run_option = run
+        self.expand_runs = expand_runs
 
         # Load participants metadata
         self._load_participants()
@@ -49,12 +54,18 @@ class LePetitPrinceDataset(BaseDataset):
         # Filter subjects
         self._filter_subjects(subjects, language)
 
+        # Build sample index for expand_runs mode
+        self._sample_index = []  # List of (subject_id, run_number)
+        if self.expand_runs:
+            self._build_sample_index()
+
         # Set metadata
         self._metadata = {
             'tr': 2.0,
             'dataset_name': 'Le Petit Prince',
             'openneuro_id': 'ds003643',
             'space': 'MNIColin27',
+            'expand_runs': expand_runs,
         }
 
     def _load_participants(self) -> None:
@@ -96,31 +107,74 @@ class LePetitPrinceDataset(BaseDataset):
         if len(self._subject_list) == 0:
             raise ValueError("No valid subjects found with derivatives")
 
+    def _build_sample_index(self) -> None:
+        """Build index mapping sample_idx -> (subject_id, run_number).
+
+        Called when expand_runs=True to enumerate all (subject, run) pairs.
+        """
+        import re
+        self._sample_index = []
+
+        for subject_id in self._subject_list:
+            func_dir = self.data_dir / 'derivatives' / subject_id / 'func'
+            run_files = sorted(func_dir.glob(f'{subject_id}_task-*_run-*_space-*_desc-preproc_bold.nii.gz'))
+
+            for f in run_files:
+                match = re.search(r'run-(\d+)', f.name)
+                if match:
+                    run_num = int(match.group(1))
+                    self._sample_index.append((subject_id, run_num))
+
+        if len(self._sample_index) == 0:
+            raise ValueError("No valid (subject, run) pairs found")
+
     def __len__(self) -> int:
-        """Return number of subjects."""
+        """Return number of samples.
+
+        If expand_runs=True, returns total (subject, run) pairs.
+        Otherwise, returns number of subjects.
+        """
+        if self.expand_runs:
+            return len(self._sample_index)
         return len(self._subject_list)
 
     def __getitem__(self, idx: int) -> Tuple[np.ndarray, Dict[str, Any]]:
-        """Get single subject's fMRI data and metadata.
+        """Get single sample's fMRI data and metadata.
 
         Args:
-            idx: Subject index
+            idx: Sample index
 
         Returns:
             Tuple of (fmri_data, metadata)
             - fmri_data: numpy array of shape (T, X, Y, Z)
             - metadata: dict with age, sex, subject_id, run/section info, etc.
-        """
-        subject_id = self._subject_list[idx]
 
-        # Load fMRI data and get run info
-        fmri_data, run_info = self._load_fmri(subject_id)
+        Note:
+            If expand_runs=True, each (subject, run) pair is a separate sample.
+            Otherwise, each subject is a sample (using run_option setting).
+        """
+        if self.expand_runs:
+            # expand_runs mode: idx maps to (subject_id, run_number)
+            subject_id, run_number = self._sample_index[idx]
+            # Temporarily override run_option for this specific run
+            original_run_option = self.run_option
+            self.run_option = run_number
+            fmri_data, run_info = self._load_fmri(subject_id)
+            self.run_option = original_run_option
+        else:
+            # Normal mode: idx maps to subject
+            subject_id = self._subject_list[idx]
+            fmri_data, run_info = self._load_fmri(subject_id)
 
         # Get metadata from participants.tsv
         metadata = self._get_subject_metadata(subject_id)
 
         # Add run/section info to metadata (for TimeseriesTask alignment)
         metadata.update(run_info)
+
+        # Add sample_idx for tracking in expand_runs mode
+        if self.expand_runs:
+            metadata['sample_idx'] = idx
 
         return fmri_data, metadata
 
@@ -256,6 +310,28 @@ class LePetitPrinceDataset(BaseDataset):
     def get_subjects(self) -> List[str]:
         """Return list of subject IDs."""
         return self._subject_list.copy()
+
+    def get_sample_index(self) -> List[Tuple[str, int]]:
+        """Return sample index for expand_runs mode.
+
+        Returns:
+            List of (subject_id, run_number) tuples.
+            Empty list if expand_runs=False.
+        """
+        return self._sample_index.copy()
+
+    def get_n_runs_per_subject(self) -> Dict[str, int]:
+        """Return number of runs per subject.
+
+        Useful for understanding data distribution in expand_runs mode.
+        """
+        import re
+        counts = {}
+        for subject_id in self._subject_list:
+            func_dir = self.data_dir / 'derivatives' / subject_id / 'func'
+            run_files = list(func_dir.glob(f'{subject_id}_task-*_run-*_space-*_desc-preproc_bold.nii.gz'))
+            counts[subject_id] = len(run_files)
+        return counts
 
     @property
     def modality(self) -> str:

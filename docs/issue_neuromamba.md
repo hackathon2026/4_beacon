@@ -260,3 +260,98 @@ triton.runtime.errors.OutOfResources: out of resource: shared memory, Required: 
 - **Environment**: `/storage/connectome/jubin/neuromamba_env`
 - **mamba-ssm version**: 2.2.5
 - **PyTorch version**: 2.3.0+cu121
+
+---
+
+## 추가 테스트 결과 (2026-01-10)
+
+주빈 선생님 제안: "체크포인트 불러와서 말고 embed_dim 128로 줄여서 돌려보실 수 있나요?"
+
+### 테스트 1: embed_dim=128 scratch (성공 ✅)
+
+**설정:**
+```python
+embed_dim = 128
+d_state = 64      # 기존 코드 기본값
+headdim = 128     # min(256, embed_dim)
+```
+
+**결과:**
+```
+[Stage1] Epoch 1/2 | Train Loss: 0.6087, Acc: 0.6286
+[Stage1] Epoch 2/2 | Train Loss: 0.0108, Acc: 1.0000
+
+Total time: 8.0 min
+GPU memory: 12.22 GB / 24GB (51%)
+```
+
+**결론:** embed_dim=128, d_state=64 조합은 RTX A5000에서 작동!
+
+### 테스트 2: 1M_E128.pt 체크포인트 분석
+
+**체크포인트 경로:** `/storage/connectome/jubin/neuromamba/1M_E128.pt`
+
+**아키텍처 분석 결과:**
+```python
+# 체크포인트에서 추출한 shape
+mamba_layers.0.1.dt_bias: torch.Size([2])     # nheads=2
+mamba_layers.0.1.in_proj.weight: torch.Size([578, 128])
+mamba_layers.0.1.conv_xBC.weight: torch.Size([320, 1, 4])
+```
+
+**계산:**
+- nheads = 2 (dt_bias shape)
+- d_inner = embed_dim × expand = 128 × 2 = 256
+- headdim = d_inner / nheads = 256 / 2 = 128
+- conv_xBC: 320 = d_inner + 2×d_state = 256 + 64? → **d_state = 32**
+
+| 파라미터 | 1M_E128.pt | scratch 성공 설정 |
+|---------|-----------|-----------------|
+| embed_dim | 128 | 128 |
+| d_state | **32** | **64** |
+| headdim | 128 | 128 |
+| nheads | 2 | 2 |
+
+### 테스트 3: 1M_E128.pt LP (실패 ❌)
+
+**설정 (체크포인트에 맞춤):**
+```python
+embed_dim = 128
+d_state = 32      # 체크포인트에 맞춤
+headdim = 128
+```
+
+**결과:**
+```
+✅ Loaded pretrained weights from 1M_E128.pt
+   Missing keys: 0
+   Unexpected keys: 2
+🔒 Encoder frozen (LP mode)
+
+[4/5] Training...
+shape of patch_x: torch.Size([4, 40960, 432])
+# ... 30분 후 TIME LIMIT으로 종료, 0 epochs 완료
+```
+
+**결론:** d_state=32 설정은 RTX A5000에서 **hang** (에러 없이 멈춤)
+
+### 요약: RTX A5000 호환성
+
+| 설정 | embed_dim | d_state | headdim | 결과 |
+|------|-----------|---------|---------|------|
+| 5M_E256.pt | 256 | 64 | 256 | ❌ Triton shared memory 에러 |
+| scratch (수정) | 128 | 64 | 128 | ✅ 작동 (8분/2epochs) |
+| 1M_E128.pt | 128 | 32 | 128 | ❌ Hang (30분/0epochs) |
+
+### 핵심 발견
+
+1. **embed_dim 줄이기만으로는 부족** - d_state도 영향을 미침
+2. **d_state=64는 작동**, d_state=32는 hang
+3. **기존 체크포인트 호환 불가** - 1M_E128.pt는 d_state=32로 학습됨
+4. **Aurora에서 학습된 모델** - Intel GPU 기준으로 설계되어 NVIDIA RTX A5000과 호환 안 됨
+
+### 다음 단계
+
+1. **Perlmutter (A100) 사용** - 주빈 선생님 제안대로 서버 이전
+2. **scratch 학습** - RTX A5000에서 d_state=64로 새로 학습 (체크포인트 없이)
+3. **주빈 선생님께 확인** - d_state=64인 체크포인트 존재 여부

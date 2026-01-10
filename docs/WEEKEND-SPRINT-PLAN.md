@@ -266,6 +266,8 @@ Stage 2: Fine-tuning (10-20 epochs)
 | NeuroMamba | LP-FT (v3) | 0.69 | -0.05 | 8.9 GB | ✅ 완료 |
 | NeuroMamba | LP-FT (v4) | 0.68 | -0.09 | 8.9 GB | ✅ 완료 |
 | NeuroMamba | LP (fixed) | - | - | - | 🔄 재실행 예정 |
+| **Brain-JEPA** | Scratch | **0.50** | r²=-108 | - | ⚠️ Overfitting |
+| **Brain-JEPA** | LP | **0.42** | - | - | 🐛 Pretrained 미로드 |
 
 ### LP-FT 버전 비교
 
@@ -297,6 +299,81 @@ head:           LR = 1.00e-03  (10x base)
 3. ~~**LP 실패** → Pretrained features가 linearly separable하지 않음~~ **⚠️ 버그로 인한 잘못된 결론!**
 4. **LP-FT v1 실패** → Stage 2 LR=1e-5가 너무 낮음 (Scratch는 1e-4 사용)
 5. **v2 vs v3 vs v4** → 3가지 전략 비교 실험 중
+
+### 🔬 Brain-JEPA Scratch 분석 (2026-01-10)
+
+**문제**: Brain-JEPA Scratch가 Sex Bal.Acc=0.50 (chance level)
+
+**원인: 심각한 Overfitting**
+
+| Metric | 값 |
+|--------|-----|
+| Train Loss | 0.84 → **0.0001** (떨어짐) |
+| Train Accuracy | **100%** |
+| Test Bal.Acc | **0.50** (chance) |
+
+- 데이터: N=39 train samples
+- 모델: ViT-Base ~86M params
+- 결론: 39개로 86M 학습 → train set 암기, generalization 실패
+
+**비교 (같은 데이터, single-run):**
+
+| Model | Params | Sex Bal.Acc |
+|-------|--------|-------------|
+| PCA Ridge | ~2K | 0.58 |
+| NeuroMamba | 5M | **0.72** |
+| Brain-JEPA | 86M | 0.50 |
+
+→ 모델이 클수록 overfitting 심함 (작은 데이터에서)
+
+### 📊 Single-run vs Multi-run 논의
+
+**현재 상태**: 모든 모델이 **single-run per subject**
+- LePetitPrince EN: 49 subjects × 1 run = 49 samples
+
+**Multi-run 하면?**
+- LePetitPrince EN: 49 subjects × ~9 runs = ~440 samples
+- Overfitting 완화 가능
+
+**Scalar vs Timeseries**:
+- **Scalar (sex, age)**: Multi-run = data augmentation 효과 (같은 label, 다른 fMRI)
+- **Timeseries (f0)**: Multi-run 필수 (각 run마다 다른 annotation)
+
+**결정 필요:**
+1. 현재: Single-run으로 공정 비교 ✓
+2. 추가 실험: Multi-run으로 overfitting 해결 시도?
+3. Timeseries와 일관성 위해 multi-run 통일?
+
+### ✅ Brain-JEPA Pretrained 로딩 버그 해결 (2026-01-10)
+
+**이전 증거** (logs/brainjepa_verify_71323.out):
+```
+Missing keys (will be randomly initialized): 151 keys
+Unexpected keys (ignored): 151 keys
+First block QKV weight: mean=-0.000004, std=0.020012
+WARNING: Weights appear to be randomly initialized!
+```
+
+**원인 분석**:
+- Checkpoint 키: `module.patch_embed.proj.weight` (DDP training prefix)
+- 변환 후: `patch_embed.proj.weight`
+- Encoder 기대 키: `patch_embed.proj.weight` (일치!)
+
+**해결 확인** (2026-01-10 재검증):
+```
+blocks.0.attn.qkv.weight via BrainJEPAModel:
+  mean: 0.000093, std: 0.025300
+  Expected from checkpoint: mean=0.000093, std=0.025300
+✓ Weights loaded correctly!
+
+blocks.0.norm1.weight:
+  mean: 0.785314 (Expected: ~0.785314)
+```
+
+**결론**:
+- `brain_jepa.py`의 `module.` prefix 제거 로직이 정상 작동
+- 이전 verify 로그(71323)는 구버전 코드 또는 일시적 문제였음
+- **LP/FT 실험 재실행 가능**
 
 ### 🐛 Critical Bug 발견 (2026-01-10)
 

@@ -78,8 +78,13 @@ def setup_device():
     return device
 
 
-def load_data(task: str, n_subjects: int = None):
+def load_data(task: str, n_subjects: int = None, expand_runs: bool = False):
     """Load LePetitPrince data with ROI extraction.
+
+    Args:
+        task: 'sex' or 'age'
+        n_subjects: Number of subjects to load (default: all)
+        expand_runs: If True, each (subject, run) pair is a separate sample
 
     Returns:
         X: ROI data (N, 1, 450, 160)
@@ -91,7 +96,9 @@ def load_data(task: str, n_subjects: int = None):
     import nibabel as nib
 
     print("\nLoading data...")
-    ds = LePetitPrinceDataset(data_dir=DATA_DIR, language='EN')
+    if expand_runs:
+        print("  expand_runs=True: Each (subject, run) pair is a separate sample")
+    ds = LePetitPrinceDataset(data_dir=DATA_DIR, language='EN', expand_runs=expand_runs)
 
     # Get affine from first subject
     fmri0, meta0 = ds[0]
@@ -155,24 +162,58 @@ def load_data(task: str, n_subjects: int = None):
 
 
 def split_data(X, y, subject_ids, task: str, test_size: float = 0.2):
-    """Split data into train/test."""
+    """Split data into train/test at SUBJECT level to prevent data leakage.
+
+    When expand_runs=True, multiple samples come from the same subject.
+    We must ensure all runs from a subject are in the same split.
+    """
     from sklearn.model_selection import train_test_split
 
+    # Get unique subjects and their labels
+    unique_subjects = []
+    subject_labels = []
+    subject_to_indices = {}
+
+    for idx, (subj, label) in enumerate(zip(subject_ids, y)):
+        if subj not in subject_to_indices:
+            subject_to_indices[subj] = []
+            unique_subjects.append(subj)
+            subject_labels.append(label)
+        subject_to_indices[subj].append(idx)
+
+    unique_subjects = np.array(unique_subjects)
+    subject_labels = np.array(subject_labels)
+
+    print(f"\nSplitting at subject level: {len(unique_subjects)} unique subjects")
+
     if task == 'sex':
-        # Stratified split for classification
-        train_idx, test_idx = train_test_split(
-            np.arange(len(X)), test_size=test_size, random_state=42, stratify=y
+        # Stratified split for classification (at subject level)
+        train_subjs, test_subjs = train_test_split(
+            unique_subjects, test_size=test_size, random_state=42,
+            stratify=subject_labels
         )
     else:
-        # Random split for regression
-        train_idx, test_idx = train_test_split(
-            np.arange(len(X)), test_size=test_size, random_state=42
+        # Random split for regression (at subject level)
+        train_subjs, test_subjs = train_test_split(
+            unique_subjects, test_size=test_size, random_state=42
         )
+
+    # Get all sample indices for each split
+    train_idx = []
+    test_idx = []
+    for subj in train_subjs:
+        train_idx.extend(subject_to_indices[subj])
+    for subj in test_subjs:
+        test_idx.extend(subject_to_indices[subj])
+
+    train_idx = np.array(train_idx)
+    test_idx = np.array(test_idx)
 
     X_train, X_test = X[train_idx], X[test_idx]
     y_train, y_test = y[train_idx], y[test_idx]
 
-    print(f"\nTrain: {len(X_train)}, Test: {len(X_test)}")
+    print(f"Train: {len(X_train)} samples ({len(train_subjs)} subjects)")
+    print(f"Test: {len(X_test)} samples ({len(test_subjs)} subjects)")
     if task == 'sex':
         print(f"Train class dist: {np.bincount(y_train.astype(int))}")
         print(f"Test class dist: {np.bincount(y_test.astype(int))}")
@@ -274,6 +315,7 @@ def save_results(metrics, args, train_time, settings):
         "task": args.task,
         "dataset": "lepetitprince",
         "language": "EN",
+        "expand_runs": args.expand_runs,
         "timestamp": datetime.now().isoformat(),
         "train_time_seconds": train_time,
         "metrics": metrics,
@@ -308,6 +350,8 @@ def main():
                         help="Override learning rate")
     parser.add_argument("--batch-size", type=int, default=None,
                         help="Override batch size")
+    parser.add_argument("--expand-runs", action="store_true",
+                        help="Treat each (subject, run) pair as separate sample")
     args = parser.parse_args()
 
     print("=" * 60)
@@ -327,7 +371,7 @@ def main():
         settings["batch_size"] = args.batch_size
 
     # Load data
-    X, y, subject_ids = load_data(args.task, args.n_subjects)
+    X, y, subject_ids = load_data(args.task, args.n_subjects, expand_runs=args.expand_runs)
 
     # Split
     X_train, X_test, y_train, y_test = split_data(X, y, subject_ids, args.task)

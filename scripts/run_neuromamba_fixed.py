@@ -76,6 +76,8 @@ def build_model(
     load_pretrained: bool = True,
     freeze_encoder: bool = False,
     device: str = "cuda",
+    embed_dim: int = 256,
+    checkpoint_path: str = None,
 ):
     """Build NeuroMamba model with CORRECT architecture for checkpoint.
 
@@ -84,17 +86,31 @@ def build_model(
     - num_layers=12
     - headdim=256 (for nheads=2)
     - embed_dim=256
+
+    For RTX A5000 testing (Triton shared memory issue):
+    - embed_dim=128, headdim=64, d_state=32 (matches 1M_E128.pt)
     """
     from fmamba import FMamba, fmamba_mlp
 
-    # Create encoder with CORRECT settings
+    # Architecture settings based on embed_dim (to match checkpoints)
+    # nheads = d_inner / headdim = (embed_dim * expand) / headdim
+    # 1M_E128.pt: embed_dim=128, d_state=32, nheads=2 → headdim = 256/2 = 128
+    # 5M_E256.pt: embed_dim=256, d_state=64, nheads=2 → headdim = 512/2 = 256
+    if embed_dim == 128:
+        d_state = 32
+        headdim = 128  # d_inner(256) / nheads(2) = 128
+    else:
+        d_state = 64
+        headdim = 256  # d_inner(512) / nheads(2) = 256
+
+    # Create encoder
     encoder = FMamba(
-        embed_dim=EMBED_DIM,
+        embed_dim=embed_dim,
         num_layers=12,           # FIXED: was 8
-        d_state=64,
+        d_state=d_state,
         d_conv=4,
         expand=2,
-        headdim=256,             # FIXED: for nheads=2
+        headdim=headdim,         # Matches embed_dim for smaller models
         img_size=(96, 96, 96, 20),
         patch_size=(6, 6, 6, 2),
         pe_method="nerf",
@@ -106,8 +122,8 @@ def build_model(
     encoder = encoder.to(device)
 
     # Load checkpoint if requested
-    if load_pretrained:
-        checkpoint = torch.load(CHECKPOINT_PATH, map_location=device, weights_only=False)
+    if load_pretrained and checkpoint_path:
+        checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
 
         # Handle state_dict format
         if isinstance(checkpoint, dict) and "state_dict" in checkpoint:
@@ -133,7 +149,7 @@ def build_model(
 
         # Load weights
         missing, unexpected = encoder.load_state_dict(encoder_state, strict=False)
-        print(f"✅ Loaded pretrained weights from {CHECKPOINT_PATH}")
+        print(f"✅ Loaded pretrained weights from {checkpoint_path}")
         print(f"   Missing keys: {len(missing)}")
         print(f"   Unexpected keys: {len(unexpected)}")
 
@@ -149,7 +165,7 @@ def build_model(
         print("🔓 Encoder trainable")
 
     # Create classification head (fmamba_mlp style)
-    head = fmamba_mlp(embed_dim=EMBED_DIM, num_classes=2).to(device)
+    head = fmamba_mlp(embed_dim=embed_dim, num_classes=2).to(device)
 
     # Count parameters
     encoder_params = sum(p.numel() for p in encoder.parameters() if p.requires_grad)
@@ -339,7 +355,20 @@ def main():
                        help="LLRD decay factor (for lpft_v4)")
     parser.add_argument("--warmup-ratio", type=float, default=0.1,
                        help="Warmup ratio for Stage2 (for lpft_v3/v4)")
+    parser.add_argument("--embed-dim", type=int, default=256,
+                       help="Embedding dimension (default 256, try 128 for RTX A5000)")
+    parser.add_argument("--checkpoint", type=str, default=None,
+                       help="Path to checkpoint (default: auto-select based on embed_dim)")
     args = parser.parse_args()
+
+    # Auto-select checkpoint based on embed_dim if not specified
+    if args.checkpoint is None:
+        if args.embed_dim == 128:
+            args.checkpoint = "/storage/connectome/jubin/neuromamba/1M_E128.pt"
+        elif args.embed_dim == 192:
+            args.checkpoint = "/storage/connectome/jubin/neuromamba/3M_E192.pt"
+        else:
+            args.checkpoint = "/storage/connectome/jubin/neuromamba/5M_E256.pt"
 
     print("=" * 60)
     print(f"NeuroMamba Fixed - {args.strategy.upper()} - {args.task}")
@@ -349,6 +378,8 @@ def main():
     print(f"Epochs: {args.epochs}")
     print(f"Batch size: {args.batch_size}")
     print(f"LR: {args.lr}, LR Head: {args.lr_head}")
+    print(f"Embed dim: {args.embed_dim}")
+    print(f"Checkpoint: {args.checkpoint}")
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Device: {device}")
@@ -400,7 +431,7 @@ def main():
     )
 
     train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True,
-                              num_workers=8, collate_fn=collate_fn, pin_memory=True,
+                              num_workers=4, collate_fn=collate_fn, pin_memory=True,
                               prefetch_factor=2, persistent_workers=True)
     test_loader = DataLoader(test_dataset, batch_size=args.batch_size, shuffle=False,
                             num_workers=4, collate_fn=collate_fn, pin_memory=True)
@@ -414,6 +445,8 @@ def main():
             load_pretrained=False,
             freeze_encoder=False,
             device=device,
+            embed_dim=args.embed_dim,
+            checkpoint_path=None,
         )
         optimizer = torch.optim.AdamW([
             {"params": encoder.parameters(), "lr": args.lr},
@@ -426,6 +459,8 @@ def main():
             load_pretrained=True,
             freeze_encoder=True,
             device=device,
+            embed_dim=args.embed_dim,
+            checkpoint_path=args.checkpoint,
         )
         optimizer = torch.optim.AdamW(head.parameters(), lr=args.lr_head, weight_decay=0.01)
 
@@ -435,6 +470,8 @@ def main():
             load_pretrained=True,
             freeze_encoder=True,  # Start frozen for Stage 1
             device=device,
+            embed_dim=args.embed_dim,
+            checkpoint_path=args.checkpoint,
         )
         optimizer = torch.optim.AdamW(head.parameters(), lr=args.lr_head, weight_decay=0.01)
 
