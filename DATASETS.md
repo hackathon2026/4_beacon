@@ -19,7 +19,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **UT Austin NL** | Audio+Lang | ❌ | Language | Semantic encoding/decoding | ds003020 | 8 | 2.0s | 3T Siemens | 389G | ~150G | ✅ |
 | Forrest Gump 7T | Audio+Lang | ❌ | Language > Narrative | Auditory cognition, Music | ds000113 | 20 | 2.0s | **7T** | 422G | - | ⏸️ |
 | Love Playlist | AV+Lang | ❌ | Memory > Social | Memorability, Social novelty | ds005468 | 24 | 1.0s | 3T | 21G | - | ⏸️ |
-| Stanford Emotional | AV+Lang | ❌ | Emotion > Social | Empathy, Intent/Inference | ds006111 | 100 | 2.0s | 3T | 25G | - | ⏸️ |
+| Stanford Emotional | AV+Lang | ❌ | Emotion > Social | Empathy, Intent/Inference | ds006111 | 100 | 2.0s | 3T | 25G | - | ⏸️ T1w 없음 |
 | **Public Speaking** | AV+Lang | ❌ | Engagement > Language | Neural synchrony, Engagement | ds005920 | 31 | 1.0s | 3T Prisma | 129G | ~40G | 🔄 |
 | Natural Dialogue | Audio+Lang | ❌ | Language > Social | Speech production, Temporal | ds004669 | ? | ? | 3T | 438G | - | 📦 |
 | NNDb | AV+Lang | ✅ | Engagement > Vision | Passive viewing, NIH Toolbox | ds002837 | 86 | ? | 3T | 1.2T | ~1T | 📦 |

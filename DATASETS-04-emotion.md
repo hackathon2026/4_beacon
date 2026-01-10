@@ -134,7 +134,7 @@
 | **Scanner** | 3T |
 | **Domains** | Emotion > Social |
 | **Functions** | Empathy, Intent/Inference, Emotional understanding |
-| **Status** | ⏸️ Blocked (T1w 미다운로드) |
+| **Status** | ⏸️ Blocked (T1w 없음 - fMRIPrep 전처리 불가) |
 
 **Key Papers**:
 - [Reddan et al. (2025) *Nat Commun*](https://doi.org/10.1038/s41467-025-59931-8)
