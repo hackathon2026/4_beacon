@@ -27,7 +27,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Emo-FiLM** | AV+Lang | ✅ | Emotion | CPM 50-item, Physio | ds004892 | 30 | ~2s | 3T | ~50G | - | 📦 |
 | **REELMO** | AV+Lang | ❌ | Emotion | 20D Affect, Personality | - | 20 | (TBD) | 3T | 51G | - | 📦 |
 | Game of Thrones | AV+Lang | ❌ | Social > Vision | Face perception, Person ID | ds004848 | ? | ? | 3T | 20G | - | 📦 |
-| ParanoiaStory | Audio+Lang | ❌ | Emotion > Social | Paranoia trait, Social interpretation, ISC | ds001338 | 22 | 1.0s | 3T Siemens | 24G | - | 📦 |
+| ParanoiaStory | Audio+Lang | ✅ | Emotion > Social | Paranoia trait, Social interpretation, ISC | ds001338 | 22 | 1.0s | 3T Siemens | 24G | ~15G | ✅ |
 | **Grand Budapest Hotel** | AV+Lang | ❌ | Social > Narrative | Face processing, Event structure | ds003017 | 25 | 1.0s | 3T Prisma | 27G | ~50G | ✅ |
 | **GBU Temporal Learning** | AV+Lang | ❌ | Memory > Narrative | Temporal structure, Learning | ds001545 | 30 | 1.5s | 3T Prisma | 20G | ~15G | ✅ |
 | Pippi on the Run | AV+Lang | ❌ | Narrative | Multimodal, Language mapping | ds003688 | 30 | ? | 3T | 16G | - | 📦 |
@@ -804,8 +804,8 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Scanner** | 3T Siemens TimTrio |
 | **Domains** | Emotion > Social > Narrative |
 | **Functions** | Social interpretation, Paranoia trait prediction, Theory of Mind, ISC |
-| **Status** | 📦 Raw (fMRIPrep 필요) |
-| **Path** | `/storage/connectome/kimbo/ds001338/` (✅ OpenNeuro 다운로드 완료 24G, derivatives 포함 가능, 예상 6.8G보다 큼) |
+| **Status** | ✅ Ready (fMRIPrep 23.2.1 완료, 22/22, ~38분/subject) |
+| **Path** | `/storage/connectome/kimbo/ds001338/` (derivatives: `/storage/connectome/kimbo/ds001338/derivatives/`) |
 
 **Key Papers**:
 - [Finn et al. (2018) *Nat Commun*](https://doi.org/10.1038/s41467-018-04387-2) — Trait paranoia shapes ISC
@@ -1341,7 +1341,7 @@ singularity run fmriprep-23.2.1.sif \
   - **NSD**: 8 subjects × ~30-40h, 73,000 COCO images, GLMsingle betas, Image reconstruction benchmark
   - **BOLD Moments (ds005165)**: 10 subjects, 1,102 3-second videos, 339 action categories, Memorability scores, TSM features
 - **2026-01-10**: THINGS-fMRI (ds004192) ✅ Ready - 종합 보고서 작성 완료, ID 수정 (ds006192→ds004192), 3명 피험자, 720 object categories, 8,740 images, fMRIPrep 20.2.0 + GLMsingle derivatives (OpenNeuro 포함), BM-OBJECT-720/BM-ANIMACY/BM-SIZE/BM-RSA-SIMILARITY task 제안
-- **2026-01-10**: ParanoiaStory (ds001338) 📦 종합 보고서 작성 완료 - 22명 (11F:11M 완벽 균형), 1.0s TR, GPTS-A paranoia score, BM-PARANOIA task 제안
+- **2026-01-10**: ParanoiaStory (ds001338) ✅ Ready - fMRIPrep 23.2.1 완료 (22/22, ~38분/subject), 종합 보고서 작성 완료, 11F:11M 완벽 균형, GPTS-A paranoia score, BM-PARANOIA task 제안
 - **2026-01-10**: Public Speaking (ds005920) 🔄 fMRIPrep 시작 - 31명, 1.0s TR, High/Low speech effectiveness, 종합 보고서 작성 완료
 - **2026-01-10**: Grand Budapest Hotel (ds003017) ✅ Ready - fMRIPrep 23.2.1 완료 (25/25, ~1.3h/subject)
 - **2026-01-10**: GBU Temporal Learning (ds001545) ✅ Ready - fMRIPrep 23.2.1 완료 (30/30, ~0.6h/subject)
