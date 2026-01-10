@@ -125,9 +125,8 @@ Curated fMRI datasets for brain foundation model benchmarking.
 /storage/connectome/kimbo/ds002837/                # NNDb (✅ 완료 1.2T, derivatives 포함)
 /storage/connectome/kimbo/ds004042/                # FilmFestival (❌ 미완료 2.0M, OpenNeuro 확인 필요)
 /storage/connectome/kimbo/ds001338/                # ParanoiaStory (✅ 완료 24G, derivatives 포함 가능)
-/storage/connectome/kimbo/ds004848/                # Game of Thrones (🔄 거의 완료 20G, 1개 파일 남음)
-/storage/connectome/kimbo/ds003688/                # Pippi on the Run (🔄 다운로드 중 16G, 8개 파일 남음)
-/storage/connectome/kimbo/ds004192/                # THINGS-fMRI (✅ 거의 완료 146G, 1개 파일 남음, derivatives 포함)
+/storage/connectome/kimbo/ds004848/                # Game of Thrones (✅ 완료 20G)
+/storage/connectome/kimbo/ds003688/                # Pippi on the Run (✅ 완료 16G)
 /storage/connectome/kimbo/ds005165/                # BOLD Moments (✅ 완료 896G, OpenNeuro 크기 확인 필요)
 /storage/connectome/kimbo/REELMO/                  # REELMO (✅ 완료 51G)
 /storage/connectome/kimbo/arousal_integration/     # Emotion ratings (Sherlock, FNL, etc.)
@@ -935,7 +934,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | **Domains** | Vision |
 | **Functions** | Object recognition, Representational similarity, Encoding models |
 | **Status** | ✅ Ready (fMRIPrep 20.2.0 + GLMsingle derivatives on OpenNeuro) |
-| **Path** | `/storage/connectome/kimbo/ds004192/` (✅ 거의 완료 146G, 1개 파일 남음, derivatives 포함) |
+| **Path** | `/storage/connectome/kimbo/ds004192/` |
 
 **Key Papers**:
 - [Hebart et al. (2023) *eLife*](https://doi.org/10.7554/eLife.82580) — Dataset paper
