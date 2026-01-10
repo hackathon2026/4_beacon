@@ -24,15 +24,15 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | Natural Dialogue | Audio+Lang | ❌ | Language > Social | Speech production, Temporal | ds004669 | ? | ? | 3T | 438G | - | 📦 |
 | NNDb | AV+Lang | ✅ | Engagement > Vision | Passive viewing, NIH Toolbox | ds002837 | 86 | ? | 3T | 1.2T | ~1T | 📦 |
 | FilmFestival | AV+Lang | ❌ | Memory > Emotion | Recall, Arousal | ds004042 | ? | ? | 3T | 2M | - | 📦 |
-| Emo-FiLM | AV+Lang | ❌ | Emotion | Valence, Arousal | ds004872/92 | ? | ? | 3T | - | - | 📦 |
-| REELMO | AV+Lang | ❌ | Emotion | Affective processing | - | ? | - | - | 51G | - | 📦 |
+| **Emo-FiLM** | AV+Lang | ✅ | Emotion | CPM 50-item, Physio | ds004892 | 30 | ~2s | 3T | ~50G | - | 📦 |
+| **REELMO** | AV+Lang | ❌ | Emotion | 20D Affect, Personality | - | 20 | (TBD) | 3T | 51G | - | 📦 |
 | Game of Thrones | AV+Lang | ❌ | Social > Vision | Face perception, Person ID | ds004848 | ? | ? | 3T | 20G | - | 📦 |
 | ParanoiaStory | Audio+Lang | ❌ | Emotion > Social | Paranoia trait, Social interpretation, ISC | ds001338 | 22 | 1.0s | 3T Siemens | 24G | - | 📦 |
 | **Grand Budapest Hotel** | AV+Lang | ❌ | Social > Narrative | Face processing, Event structure | ds003017 | 25 | 1.0s | 3T Prisma | 27G | ~50G | ✅ |
 | **GBU Temporal Learning** | AV+Lang | ❌ | Memory > Narrative | Temporal structure, Learning | ds001545 | 30 | 1.5s | 3T Prisma | 20G | ~15G | ✅ |
 | Pippi on the Run | AV+Lang | ❌ | Narrative | Multimodal, Language mapping | ds003688 | 30 | ? | 3T | 16G | - | 📦 |
-| HCP 7T Movie | AV+Lang | ✅ | Vision > Narrative | Visual hierarchy, Motion | - | 184 | 1.0s | **7T** | - | - | 📦 |
-| NSD | Visual | ❌ | Vision | Object/Scene recognition | - | 8 | 1.6s | **7T** | - | - | 📦 |
+| **HCP 7T Movie** | AV | ✅ | Vision > Cognition | Fluid Intelligence, Personality (HCP) | HCP | 184 | 1.0s | **7T** | (ConnectomeDB) | ✅ HCP Pipeline | 📦 |
+| **NSD** | Visual | ❌ | Vision | Object/Scene, DNN-Brain | NSD | 8 | 1.6s | **7T** | (AWS) | ✅ GLMsingle | 📦 |
 | **THINGS-fMRI** | Visual | ❌ | Vision | Object recognition, RSA | ds004192 | 3 | 1.5s | 3T Siemens | 146G | ✅ | ✅ |
 | BOLD Moments | Visual | ❌ | Vision | Short event, Action | ds005165 | 10 | ? | 3T | 896G | - | 📦 |
 
@@ -95,7 +95,11 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | ParanoiaStory | [Finn 2018](https://doi.org/10.1038/s41467-018-04387-2) | Ambiguous social narrative (audio + text), 3 parts | GPTS-A paranoia trait score (16-40), demographics (sex, age) |
 | Game of Thrones | [Noad 2024](https://doi.org/10.1093/cercor/bhae435) | Game of Thrones TV series clips (50-117초, ~13분), Category localiser (face/scene/scrambled, ROI 정의용) | **PI20** (Prosopagnosia Index, DP group 28명), **CFMT** (Cambridge Face Memory Test, 53명), **Game of Thrones Quiz** (73명, Face/Scene/Narrative questions, familiarity 측정), Group (Control 45 vs DP 28, BEACON 내 유일한 patient population), Familiarity (Familiar 36 vs Unfamiliar 37, BEACON 내 드뭄) |
 | Pippi on the Run | [Berezutskaya 2022](https://doi.org/10.1038/s41597-022-01173-0) | "Pippi on the Run" film (6.5분, Swedish), Speech/music alternating blocks (30초씩, speech 7 blocks, music 6 blocks) | **Language dominance** (L 44명, possibly L 7명, R 5명, bilateral/inconclusive 소수, Wada/fMRI/fTCD/ECS 등 다양한 방법, BEACON 내 드뭄), Demographics (age 5-55세 mean 23.7±14.2, BEACON 내 가장 넓은 범위, 어린이 포함, sex F 37 M 26), Handedness (R 49명, L 9명), iEEG hemisphere (L 41명, R 7명, LR 3명), High-density grid (6명), Modality (iEEG 51명, fMRI 30명, Both 18명, BEACON 내 유일한 multimodal) |
-| REELMO | [Sampaolo 2025](https://doi.org/10.1038/s41597-025-05159-6) | Film segments | 1060h affective reports (behavioral only) |
+| **REELMO** | [Sampaolo 2025](https://doi.org/10.1038/s41597-025-05159-6) | 60 full-length films + "Jojo Rabbit" (fMRI), DNN visual/acoustic/semantic features | 1,060h 20D affective reports (behavioral), Personality (Big Five), Empathy scores |
+| **Emo-FiLM** | [Morgenroth 2025](https://doi.org/10.1038/s41597-025-04803-5) | 14 short films (total ~2.5h), Physio (HR, Resp, EDA) | 50-item CPM emotion annotation (44 raters consensus, mean agreement 0.38), Resting-state |
+| **HCP 7T Movie** | [Van Essen 2013](https://doi.org/10.1016/j.neuroimage.2013.05.041) | CC + Hollywood clips (4 runs), REST1/REST4 | HCP Behavioral (PMAT24, NEO-FFI, NIH Toolbox), Demographics (age 22-35, ~50:50 sex) |
+| **NSD** | [Allen 2022](https://doi.org/10.1038/s41593-021-00962-x) | 73,000 COCO images (9-10k/subject), Shared 1000 | Continuous recognition (old/new), RT, Noise ceiling (repeat trials), ROI masks (V1-V4, FFA, PPA, LOC) |
+| **BOLD Moments** | [Lahner 2024](https://doi.org/10.1038/s41467-024-50310-3) | 1,102 3-second videos (Moments in Time, Memento10k), TSM ResNet50 features | Word/sentence descriptions, Memorability scores, 339 action categories |
 | **THINGS-fMRI** | [Hebart 2023](https://doi.org/10.7554/eLife.82580) | Image-concept mapping (720 concepts, 8,740 images), GLMsingle betas | Noise ceiling, behavioral similarity (THINGS-behavior, 4.7M judgments) |
 
 **Note**: "Individual Annotations"는 참가자별로 수집된 개인 응답/특성 (demographics, behavioral, recall 등)
@@ -646,17 +650,60 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 ## Emotion Domain
 
-### Emo-FiLM (ds004872/ds004892)
+### Emo-FiLM (ds004892)
 
 | Item | Value |
 |------|-------|
-| **Description** | Emotion-annotated film viewing |
-| **N** | ? |
-| **Paradigm** | Movie watching with emotion ratings |
-| **Stimuli** | Films with emotion annotations |
+| **Description** | Multimodal emotion research dataset with 50-item CPM annotation + physiological data |
+| **N** | 30 fMRI subjects + 44 annotation raters |
+| **Age** | (확인 필요) |
+| **Paradigm** | Movie watching with real-time emotion ratings |
+| **Stimuli** | 14 short films (총 ~2.5시간) |
+| **Duration** | ~2.5시간 (14 films) |
+| **TR** | ~2s (확인 필요) |
+| **Scanner** | 3T |
 | **Domains** | Emotion |
-| **Functions** | Valence, Arousal processing |
-| **Status** | 📦 Raw |
+| **Functions** | Component Process Model (50 emotion items), Valence/Arousal, Physiological integration |
+| **Physiological** | ✅ Heart Rate, Respiration, EDA (피부전도) |
+| **Resting-state** | ✅ 포함 |
+| **Status** | 📦 Raw (fMRIPrep 필요) |
+| **Path** | `/storage/connectome/kimbo/ds004892/` (다운로드 필요) |
+
+**Key Papers**:
+- [Morgenroth et al. (2025) *Sci Data*](https://doi.org/10.1038/s41597-025-04803-5) — Dataset paper
+
+**Annotations** (ds004872):
+- **50개 정서 항목** (Component Process Model 기반):
+  - Discrete Emotions: joy, sadness, fear, anger, surprise, disgust, contempt
+  - Appraisal: novelty, pleasantness, goal relevance, coping potential
+  - Motivation: approach, avoidance
+  - Motor Expression: facial, vocal, postural
+  - Physiological Response: heart pounding, sweating, breathing
+  - Feeling: valence, arousal
+- **Inter-rater Agreement**: Mean 0.38 (44 raters consensus)
+- **Physio data**: HR, Respiration, EDA (동시 측정)
+
+**Unique Features**:
+- **CPM 기반 50개 정서 항목**: BEACON 내 가장 상세한 정서 annotation
+- **Physiological Data 포함**: fMRI + HR + Resp + EDA (BEACON 내 유일)
+- **44 raters consensus**: 높은 신뢰도의 ground truth
+- **14개 다양한 단편 영화**: 다양한 정서 범위 커버
+- **Resting-state 포함**: Task-Rest 비교 가능
+
+**BEACON Tasks (제안)**:
+- **BM-VALENCE-TS ⭐** (Valence timeseries prediction)
+- **BM-AROUSAL-TS ⭐** (Arousal timeseries prediction)
+- **BM-DISCRETE-EMOTION ⭐** (6-way discrete emotion classification)
+- **BM-PHYSIO-HR ⭐** (Heart rate prediction from fMRI)
+- BM-PHYSIO-EDA (Skin conductance prediction)
+- BM-APPRAISAL-NOVELTY (Novelty appraisal regression)
+
+**⚠️ Notes**:
+- N=30으로 BM-SEX, BM-AGE는 경계선 (participants.tsv 확인 필요)
+- fMRI (ds004892)와 Annotation (ds004872) 별도 다운로드 필요
+- Physio data 전처리 필요 (BIDS physio format)
+
+**Comprehensive Report**: `docs/datasets/emofilm/emofilm-ds004892-comprehensive-report.md`
 
 ---
 
@@ -664,16 +711,59 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Item | Value |
 |------|-------|
-| **Description** | Large-scale affective reports during naturalistic viewing |
-| **N** | ? |
-| **Stimuli** | Multiple films including "Jojo Rabbit" |
+| **Description** | 1,060시간 정서 annotation을 가진 대규모 영화 시청 데이터셋 |
+| **N (Behavioral)** | 161명 (60개 영화, 1,060h annotation) |
+| **N (fMRI)** | 20명 ("Jojo Rabbit" 시청) |
+| **fMRI Sessions** | 2 sessions × ~1h = ~2h/subject |
+| **Total fMRI Time** | 40h (20 subjects × 2h) |
+| **Paradigm** | Movie watching with real-time 20D emotion ratings |
+| **Stimuli** | 60 full-length movies (behavioral) + "Jojo Rabbit" (fMRI) |
+| **Duration** | ~108min ("Jojo Rabbit", 2 sessions) |
+| **TR** | (확인 필요) |
+| **Scanner** | 3T (추정) |
 | **Domains** | Emotion |
-| **Functions** | Affective processing |
+| **Functions** | 20D affective processing, Personality-emotion link, DNN encoding |
 | **Status** | 📦 Raw (✅ 완료 51G) |
 | **Path** | `/storage/connectome/kimbo/REELMO/` |
 
 **Key Papers**:
-- [Sampaolo et al. (2025) *Sci Data*](https://doi.org/10.1038/s41597-025-05159-6) — 1060h affective reports
+- [Sampaolo et al. (2025) *Sci Data*](https://doi.org/10.1038/s41597-025-05159-6) — 1,060h affective reports
+
+**Annotations**:
+- **20개 정서 상태**: Moment-by-moment continuous annotation
+  - Positive: Joy, Amusement, Hope, Pride, Love
+  - Negative: Sadness, Fear, Anger, Disgust, Shame
+  - Complex: Surprise, Nostalgia, Suspense, Empathy
+  - Dimensional: Valence, Arousal, Dominance
+- **Personality traits**: Big Five (O, C, E, A, N)
+- **Empathy scores**: Cognitive/Affective empathy
+- **DNN Features**: Visual + Acoustic + Semantic features
+
+**Unique Features**:
+- **1,060시간 annotation**: BEACON 내 최대 규모 정서 annotation
+- **60개 full-length 영화**: BEACON 내 최다 영화
+- **161명 behavioral subjects**: 대규모 개인차 연구 가능
+- **Personality-Emotion Link**: 성격-공감-정서 삼각 관계 연구
+- **DNN Features 제공**: Visual + Acoustic + Semantic embeddings
+
+**fMRI Validation Results** (원 논문):
+- ISC: 청각/시각 영역 강한 동기화, Transmodal 영역 확장
+- Affective Encoding: vmPFC (R²=0.093), Amygdala (R²=0.050), sgACC (R²=0.071)
+
+**BEACON Tasks (제안)**:
+- **BM-EMOTION-20 ⭐** (20D emotion timeseries prediction)
+- **BM-VALENCE-TS ⭐** (Valence timeseries prediction)
+- **BM-AROUSAL-TS ⭐** (Arousal timeseries prediction)
+- BM-PERSONALITY (Big Five trait prediction from fMRI)
+- BM-EMPATHY (Empathy score prediction)
+- BM-DNN-EMOTION-ENCODING (DNN features → Emotion prediction)
+
+**⚠️ Notes**:
+- fMRI N=20으로 BM-SEX, BM-AGE 부적합
+- fMRI는 "Jojo Rabbit"만 (behavioral은 60개 영화)
+- DNN features 활용 시 encoding model task 가능
+
+**Comprehensive Report**: `docs/datasets/reelmo/reelmo-comprehensive-report.md`
 
 ---
 
@@ -886,15 +976,73 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Item | Value |
 |------|-------|
-| **Description** | High-resolution 7T fMRI during movie clip viewing |
-| **N** | 184 |
-| **Paradigm** | Movie clip watching |
-| **Stimuli** | Various movie clips |
-| **TR** | ~1.0s |
-| **Scanner** | **7T** |
-| **Domains** | Vision > Narrative |
-| **Functions** | Visual hierarchy, Motion perception |
-| **Status** | 📦 Raw (별도 접근 필요) |
+| **Description** | Human Connectome Project 7T ultra-high field fMRI during movie watching |
+| **N** | 184 (7T scanned), 178 (movie-watching data) |
+| **Age** | 22-35세 (HCP Young Adult) |
+| **Sex** | ~50:50 (HCP 전체 균형) |
+| **Paradigm** | Passive movie clip watching + Resting-state |
+| **Stimuli** | Creative Commons (CC) + Hollywood (HO) movie clips |
+| **Duration** | ~1시간 (4 movie runs × ~12-14min) + 2 REST runs |
+| **TR** | 1000ms |
+| **TE** | 22.2ms |
+| **Flip Angle** | 45° |
+| **Voxel Size** | **1.6mm isotropic** (ultra-high resolution) |
+| **Multiband** | Factor 5 |
+| **Scanner** | **7T** Siemens Magnetom, 32-channel Nova |
+| **Institution** | CMRR, University of Minnesota |
+| **Domains** | Vision > Cognition |
+| **Functions** | Visual hierarchy, Fluid intelligence prediction, Personality prediction |
+| **Preprocessing** | ✅ HCP Minimal Preprocessing Pipeline + ICA-FIX |
+| **Resting-state** | ✅ REST1, REST4 포함 |
+| **Status** | 📦 별도 접근 필요 (ConnectomeDB) |
+
+**Key Papers**:
+- [Van Essen et al. (2013) *NeuroImage*](https://doi.org/10.1016/j.neuroimage.2013.05.041) — HCP overview
+- [Glasser et al. (2013) *NeuroImage*](https://doi.org/10.1016/j.neuroimage.2013.04.127) — Minimal preprocessing
+- [Finn et al. (2018) *Nat Commun*](https://doi.org/10.1038/s41467-018-04387-2) — Movie-watching ISC
+
+**Data Access**:
+- **ConnectomeDB**: https://db.humanconnectome.org/
+- 계정 등록 + Data Use Terms 동의 필요
+- Aspera Connect 권장 (대용량 다운로드)
+
+**Session Structure**:
+```
+Session 1: REST1 (~15min) + MOVIE1 (~12min) + MOVIE2 (~14min)
+Session 4: REST4 (~15min) + MOVIE3 (~12min) + MOVIE4 (~14min)
+```
+
+**Behavioral Data** (HCP 측정):
+- **Fluid Intelligence**: PMAT24 (Progressive Matrices)
+- **Processing Speed**: Pattern Comparison, ProcSpeed
+- **Memory**: PicSeq, ListSort
+- **Personality**: NEO-FFI Big Five (O, C, E, A, N)
+- **Emotion**: ASR (Adult Self-Report)
+- **Language**: PicVocab, ReadEng
+
+**Unique Features**:
+- **7T Ultra-high Field**: 1.6mm voxel (BEACON 내 가장 높은 해상도)
+- **대규모 N**: 184명 (7T 데이터 중 최대 규모)
+- **광범위한 HCP Behavioral**: 수백 개 인지/성격/정서 측정치
+- **3T-7T Paired Data**: 모든 7T 피험자가 3T에서도 스캔됨
+- **완전 전처리**: HCP Pipeline + ICA-FIX 적용 완료
+- **Resting-state 포함**: Movie vs Rest 비교 가능
+
+**BEACON Tasks (제안)**:
+- **BM-COGNITION-FLUID ⭐** (PMAT24 fluid intelligence prediction)
+- **BM-SEX ✅** (N=178, balanced)
+- **BM-PERSONALITY ⭐** (NEO-FFI Big Five prediction)
+- BM-PROCSPEED (Processing speed prediction)
+- BM-AGE ⚠️ (22-35세 좁은 범위로 어려움)
+- BM-MOVIE-REST-FC (Functional connectivity: movie vs rest)
+
+**⚠️ Notes**:
+- ConnectomeDB 등록 필요 (무료)
+- Restricted data (연령 등) 접근 시 추가 동의 필요
+- 데이터 용량 큼 (수 TB)
+- 연령 범위가 좁아 BM-AGE는 어려움
+
+**Comprehensive Report**: `docs/datasets/hcp-7t-movie/hcp-7t-movie-comprehensive-report.md`
 
 ---
 
@@ -902,18 +1050,72 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Item | Value |
 |------|-------|
-| **Description** | Large-scale 7T fMRI with natural images |
-| **N** | 8 |
-| **Paradigm** | Image viewing |
-| **Stimuli** | COCO natural images |
-| **TR** | 1.6s |
-| **Scanner** | **7T** |
+| **Description** | 대규모 7T fMRI for 73,000 COCO images - AI-brain alignment benchmark |
+| **N** | 8 subjects (dense sampling: ~30-40h/subject) |
+| **Age** | 19-32세 |
+| **Sex** | 5F, 3M |
+| **Paradigm** | Continuous recognition task (old/new judgment) |
+| **Stimuli** | 73,000 unique COCO images (9,000-10,000/subject) |
+| **Sessions** | 30-40 sessions/subject (1년에 걸쳐) |
+| **Trials** | 22,500-30,000 trials/subject |
+| **Duration** | ~30-40h/subject |
+| **TR** | 1600ms |
+| **TE** | 22.0ms |
+| **Flip Angle** | 68° |
+| **Voxel Size** | **1.8mm isotropic** |
+| **Multiband** | Factor 2 |
+| **Scanner** | **7T** Siemens Magnetom, 32-channel |
+| **Institution** | CMRR, University of Minnesota |
 | **Domains** | Vision |
-| **Functions** | Object recognition, Scene processing |
-| **Status** | 📦 Raw (별도 접근 필요) |
+| **Functions** | Object recognition, Scene reconstruction, DNN-brain alignment |
+| **Preprocessing** | ✅ GLMsingle single-trial betas 제공 |
+| **Status** | 📦 별도 접근 필요 (AWS Open Data) |
 
 **Key Papers**:
-- [Allen et al. (2022) *Nat Neurosci*](https://doi.org/10.1038/s41593-021-00962-x)
+- [Allen et al. (2022) *Nat Neurosci*](https://doi.org/10.1038/s41593-021-00962-x) — Dataset paper
+- [Prince et al. (2022) *eLife*](https://doi.org/10.7554/eLife.77599) — GLMsingle
+- [Takagi & Nishimoto (2023) *CVPR*](https://doi.org/10.1109/CVPR52729.2023.01389) — Image reconstruction
+
+**Data Access**:
+- **Website**: https://naturalscenesdataset.org/
+- **AWS S3**: s3://natural-scenes-dataset (공개)
+- **Registry**: https://registry.opendata.aws/nsd/
+
+**Annotations**:
+- **COCO Annotations**: 80 object categories, instance segmentation, 5 captions/image
+- **Trial Info**: Image ID, onset, duration, response (old/new), RT
+- **Shared 1000**: 모든 8명이 공유하는 1,000개 이미지 (inter-subject comparison)
+- **ROI Masks**: V1-V4, FFA, PPA, OPA, LOC, EBA (retinotopy + localizers)
+- **Noise Ceiling**: Split-half reliability (반복 측정)
+
+**Available Data**:
+- `nsddata_betas/`: Single-trial betas (native, fsaverage, MNI)
+- `nsddata_timeseries/`: Raw timeseries
+- `nsddata_stimuli/`: 73,000 images
+- `nsddata_behavior/`: Behavioral responses
+- Eye tracking, Pulse/respiration, Diffusion MRI
+
+**Unique Features**:
+- **~30-40h/subject**: BEACON 내 가장 긴 per-subject 스캔 시간
+- **73,000 images**: BEACON 내 최다 이미지
+- **COCO database**: 표준 컴퓨터 비전 벤치마크와 직접 연결
+- **GLMsingle betas**: 최적화된 single-trial estimates
+- **Noise ceiling**: 예측 가능한 최대 성능 추정 가능
+- **Image reconstruction benchmark**: Diffusion model 기반 재구성의 de facto 표준
+
+**BEACON Tasks (제안)**:
+- **BM-DNN-ENCODING ⭐** (DNN features → Brain prediction, noise-normalized R²)
+- **BM-OBJECT-80 ⭐** (80-way COCO object classification)
+- **BM-RSA-COCO ⭐** (Neural-semantic RDM correlation)
+- BM-SCENE-TYPE (Indoor/Outdoor classification)
+- BM-OBJECT-PRESENCE (Multi-label object detection)
+
+**⚠️ Notes**:
+- N=8로 BM-SEX, BM-AGE **부적합** (Within-subject 분석 최적화)
+- 데이터 용량 큼 (수 TB)
+- GLMsingle betas 사용 권장 (raw timeseries 대비 성능 향상)
+
+**Comprehensive Report**: `docs/datasets/nsd/nsd-comprehensive-report.md`
 
 ---
 
@@ -975,17 +1177,60 @@ Curated fMRI datasets for brain foundation model benchmarking.
 
 | Item | Value |
 |------|-------|
-| **Description** | Short 3-second natural videos |
-| **N** | 10 |
-| **Paradigm** | Short video viewing |
-| **Stimuli** | 1,102 videos (3s each) from Moments in Time |
+| **Description** | 3초 짧은 동영상에 대한 시각 이벤트 처리 fMRI - 행동 인식 벤치마크 |
+| **OpenNeuro ID** | [ds005165](https://openneuro.org/datasets/ds005165) |
+| **N** | 10 subjects |
+| **Age** | (확인 필요) |
+| **Paradigm** | Passive viewing of short videos |
+| **Stimuli** | 1,102 unique 3-second videos |
+| **Video Sources** | Moments in Time, Multi-Moments in Time, Memento10k |
+| **Duration** | ~55min total video content |
+| **TR** | (확인 필요) |
+| **Scanner** | 3T |
 | **Domains** | Vision |
-| **Functions** | Short event processing, Action recognition |
-| **Status** | 📦 Raw (✅ 완료 896G, OpenNeuro 크기 확인 필요) |
+| **Functions** | Short event processing, Action recognition (339 categories), Memorability |
+| **Status** | 📦 Raw (✅ 완료 896G, fMRIPrep 필요) |
 | **Path** | `/storage/connectome/kimbo/ds005165/` |
 
 **Key Papers**:
-- [Lahner et al. (2024) *Nat Commun*](https://doi.org/10.1038/s41467-024-50310-3)
+- [Lahner et al. (2024) *Nat Commun*](https://doi.org/10.1038/s41467-024-50310-3) — Dataset paper
+
+**Annotations**:
+- **Word-level descriptions**: Action verbs, nouns (행동 분류, 객체 인식)
+- **Sentence-level descriptions**: Natural language sentences (이벤트 이해)
+- **Memorability scores**: Memento10k 기반 기억 가능성 점수 (0-1)
+- **Action categories**: 339 Moments in Time action categories
+
+**DNN Features**:
+- **TSM ResNet50**: Temporal Shift Module + ResNet50
+- Training: Moments in Time dataset
+- Video-level feature embeddings 제공
+
+**Unique Features**:
+- **3초 동영상**: BEACON 내 유일한 짧은 비디오 자극 (images vs long movies)
+- **339 action categories**: BEACON 내 최다 행동 카테고리
+- **Memorability scores**: BEACON 내 유일한 기억 가능성 점수
+- **Word + Sentence descriptions**: 다중 레벨 의미 기술
+- **TSM ResNet50 features**: 비디오 DNN 모델 연결
+
+**Research Findings** (원 논문):
+- 피질 영역과 비디오 DNN 층 사이의 계층적 일치 확인
+- 기억 가능성 점수가 두정엽 피질까지 확장
+
+**BEACON Tasks (제안)**:
+- **BM-ACTION-339 ⭐** (339-way action classification from brain activity)
+- **BM-MEMORABILITY ⭐** (Memorability score prediction)
+- **BM-VIDEO-DNN-ENCODING ⭐** (TSM features → Brain prediction)
+- **BM-VIDEO-SENTENCE ⭐** (Sentence-level semantic prediction)
+- BM-VIDEO-WORD (Word-level semantic prediction)
+
+**⚠️ Notes**:
+- N=10으로 BM-SEX, BM-AGE **부적합** (Action/Event 분석 최적화)
+- fMRIPrep 필요 (10 subjects)
+- 촬영 파라미터 확인 필요 (TR, voxel size)
+- GitHub starter code 제공: https://github.com/blahner/BOLDMomentsDataset
+
+**Comprehensive Report**: `docs/datasets/bold-moments/bold-moments-ds005165-comprehensive-report.md`
 
 ---
 
@@ -1089,6 +1334,12 @@ singularity run fmriprep-23.2.1.sif \
 
 ## Changelog
 
+- **2026-01-10**: 5개 데이터셋 종합 보고서 작성 및 DATASETS.md 대규모 업데이트:
+  - **Emo-FiLM (ds004892)**: 30 fMRI + 44 raters, 50-item CPM emotion annotation, Physio (HR, Resp, EDA), 14 short films
+  - **REELMO**: 161 behavioral + 20 fMRI, 1,060h 20D emotion annotation, "Jojo Rabbit", Personality (Big Five), DNN features
+  - **HCP 7T Movie**: 184 subjects, 7T 1.6mm ultra-high resolution, HCP Behavioral (PMAT24, NEO-FFI), HCP Pipeline 전처리 완료
+  - **NSD**: 8 subjects × ~30-40h, 73,000 COCO images, GLMsingle betas, Image reconstruction benchmark
+  - **BOLD Moments (ds005165)**: 10 subjects, 1,102 3-second videos, 339 action categories, Memorability scores, TSM features
 - **2026-01-10**: THINGS-fMRI (ds004192) ✅ Ready - 종합 보고서 작성 완료, ID 수정 (ds006192→ds004192), 3명 피험자, 720 object categories, 8,740 images, fMRIPrep 20.2.0 + GLMsingle derivatives (OpenNeuro 포함), BM-OBJECT-720/BM-ANIMACY/BM-SIZE/BM-RSA-SIMILARITY task 제안
 - **2026-01-10**: ParanoiaStory (ds001338) 📦 종합 보고서 작성 완료 - 22명 (11F:11M 완벽 균형), 1.0s TR, GPTS-A paranoia score, BM-PARANOIA task 제안
 - **2026-01-10**: Public Speaking (ds005920) 🔄 fMRIPrep 시작 - 31명, 1.0s TR, High/Low speech effectiveness, 종합 보고서 작성 완료
