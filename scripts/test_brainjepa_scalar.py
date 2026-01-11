@@ -1,10 +1,11 @@
 #!/usr/bin/env python
 """Brain-JEPA Scalar Task Benchmark (Sex/Age).
 
-Supports three training strategies:
+Supports four training strategies:
 - scratch: Train from random initialization
 - lp: Linear Probing (freeze encoder, train head only)
 - ft: Fine-tuning (train all parameters with pretrained weights)
+- lpft: LP then FT (2-stage, Kumar et al. 2022)
 
 Usage:
     # Scratch training for sex
@@ -57,6 +58,15 @@ DEFAULT_SETTINGS = {
         "lr": 1e-4,
         "batch_size": 4,
         "patience": 15,
+    },
+    "lpft": {
+        # Stage 1: LP
+        "lp_epochs": 20,
+        "lp_lr": 1e-3,
+        # Stage 2: FT
+        "ft_epochs": 30,
+        "ft_lr": 1e-4,  # 1/10 of LP (Kumar et al. 2022)
+        "batch_size": 8,
     },
 }
 
@@ -235,12 +245,20 @@ def build_model(task: str, strategy: str, settings: dict, device):
     elif strategy == "ft":
         checkpoint_path = CHECKPOINT_PATH
         freeze_encoder = False
+    elif strategy == "lpft":
+        checkpoint_path = CHECKPOINT_PATH
+        freeze_encoder = True  # Start with frozen for LP stage
     else:
         raise ValueError(f"Unknown strategy: {strategy}")
 
     # Task-specific settings
     task_type = "classification" if task == "sex" else "regression"
     num_classes = 2 if task == "sex" else 1
+
+    # For lpft, use lp_lr as initial learning rate
+    lr = settings.get("lr", settings.get("lp_lr", 1e-3))
+    epochs = settings.get("epochs", settings.get("lp_epochs", 20))
+    patience = settings.get("patience", 100)
 
     model = BrainJEPAModel(
         checkpoint_path=checkpoint_path,
@@ -250,10 +268,10 @@ def build_model(task: str, strategy: str, settings: dict, device):
         model_name="vit_base",
         n_rois=450,
         crop_size=(450, 160),
-        learning_rate=settings["lr"],
+        learning_rate=lr,
         batch_size=settings["batch_size"],
-        num_epochs=settings["epochs"],
-        patience=settings["patience"],
+        num_epochs=epochs,
+        patience=patience,
         device=str(device),
         gradient_mapping_path=GRADIENT_MAPPING,
     )
@@ -263,7 +281,11 @@ def build_model(task: str, strategy: str, settings: dict, device):
     print(f"Strategy: {strategy}")
     print(f"Checkpoint: {checkpoint_path or 'None (random init)'}")
     print(f"Freeze encoder: {freeze_encoder}")
-    print(f"Settings: epochs={settings['epochs']}, lr={settings['lr']}, batch={settings['batch_size']}")
+    if strategy == "lpft":
+        print(f"LP-FT Settings: LP epochs={settings['lp_epochs']}, FT epochs={settings['ft_epochs']}")
+        print(f"  LP LR={settings['lp_lr']}, FT LR={settings['ft_lr']}")
+    else:
+        print(f"Settings: epochs={epochs}, lr={lr}, batch={settings['batch_size']}")
 
     return model
 
@@ -287,6 +309,187 @@ def evaluate(model, X_test, y_test, task: str):
         print(f"  Balanced Accuracy: {bal_acc:.4f}")
         print(f"  Predictions: {y_pred.tolist()}")
         print(f"  Ground truth: {y_test.tolist()}")
+    else:
+        y_pred = y_pred.flatten()
+        corr, p_val = pearsonr(y_pred, y_test)
+        mse = np.mean((y_pred - y_test) ** 2)
+        mae = np.mean(np.abs(y_pred - y_test))
+        metrics = {
+            "correlation": float(corr),
+            "p_value": float(p_val),
+            "mse": float(mse),
+            "mae": float(mae),
+        }
+        print(f"\nResults:")
+        print(f"  Correlation: {corr:.4f} (p={p_val:.4f})")
+        print(f"  MSE: {mse:.4f}, MAE: {mae:.4f}")
+
+    return metrics
+
+
+def train_lpft(model, X_train, y_train, task, settings, device):
+    """2-stage LP-FT training (Kumar et al. 2022)."""
+    import torch
+    import torch.nn as nn
+    from torch.optim import AdamW
+    from torch.utils.data import DataLoader, TensorDataset
+
+    # Build model first
+    model._build_model()
+
+    encoder = model._encoder
+    head = model._head
+
+    # Use automatic mixed precision for FlashAttention compatibility
+    scaler = torch.cuda.amp.GradScaler()
+
+    # === Stage 1: Linear Probing ===
+    print("\n" + "=" * 60)
+    print("Stage 1: Linear Probing (Frozen Encoder)")
+    print("=" * 60)
+    print(f"  Epochs: {settings['lp_epochs']}")
+    print(f"  LR: {settings['lp_lr']}")
+
+    # Freeze encoder
+    for param in encoder.parameters():
+        param.requires_grad = False
+
+    trainable = sum(p.numel() for p in head.parameters() if p.requires_grad)
+    print(f"  Trainable params: {trainable:,}")
+
+    optimizer = AdamW(head.parameters(), lr=settings["lp_lr"], weight_decay=0.01)
+    criterion = nn.CrossEntropyLoss() if task == 'sex' else nn.MSELoss()
+
+    X_tensor = torch.FloatTensor(X_train)
+    y_tensor = torch.FloatTensor(y_train)
+    train_loader = DataLoader(
+        TensorDataset(X_tensor, y_tensor),
+        batch_size=settings["batch_size"],
+        shuffle=True,
+    )
+
+    encoder.eval()
+    head.train()
+
+    for epoch in range(settings["lp_epochs"]):
+        epoch_loss = 0
+        for X_batch, y_batch in train_loader:
+            X_batch = X_batch.to(device)
+            y_batch = y_batch.to(device)
+
+            optimizer.zero_grad()
+
+            with torch.no_grad():
+                with torch.cuda.amp.autocast():  # Use AMP for FlashAttention
+                    features = encoder(X_batch)
+            if len(features.shape) == 3:
+                features = features.mean(dim=1)
+
+            with torch.cuda.amp.autocast():
+                logits = head(features.float())  # Convert back to fp32 for loss
+
+            if task == 'sex':
+                loss = criterion(logits, y_batch.long())
+            else:
+                loss = criterion(logits.squeeze(), y_batch.float())
+
+            loss.backward()
+            optimizer.step()
+            epoch_loss += loss.item()
+
+        if (epoch + 1) % 5 == 0 or epoch == 0:
+            print(f"  Epoch {epoch + 1}/{settings['lp_epochs']}: Loss = {epoch_loss / len(train_loader):.4f}")
+
+    # === Stage 2: Fine-tuning ===
+    print("\n" + "=" * 60)
+    print("Stage 2: Fine-tuning (Unfrozen Encoder)")
+    print("=" * 60)
+    print(f"  Epochs: {settings['ft_epochs']}")
+    print(f"  LR: {settings['ft_lr']} (1/10 of Stage 1)")
+
+    # Unfreeze encoder
+    for param in encoder.parameters():
+        param.requires_grad = True
+
+    trainable = sum(p.numel() for p in encoder.parameters() if p.requires_grad) + \
+                sum(p.numel() for p in head.parameters() if p.requires_grad)
+    print(f"  Trainable params: {trainable:,}")
+
+    optimizer = AdamW(
+        list(encoder.parameters()) + list(head.parameters()),
+        lr=settings["ft_lr"],
+        weight_decay=0.01
+    )
+
+    encoder.train()
+    head.train()
+
+    for epoch in range(settings["ft_epochs"]):
+        epoch_loss = 0
+        for X_batch, y_batch in train_loader:
+            X_batch = X_batch.to(device)
+            y_batch = y_batch.to(device)
+
+            optimizer.zero_grad()
+
+            with torch.cuda.amp.autocast():  # Use AMP for FlashAttention
+                features = encoder(X_batch)
+                if len(features.shape) == 3:
+                    features = features.mean(dim=1)
+                logits = head(features)
+
+                if task == 'sex':
+                    loss = criterion(logits, y_batch.long())
+                else:
+                    loss = criterion(logits.squeeze(), y_batch.float())
+
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
+            epoch_loss += loss.item()
+
+        if (epoch + 1) % 5 == 0 or epoch == 0:
+            print(f"  Epoch {epoch + 1}/{settings['ft_epochs']}: Loss = {epoch_loss / len(train_loader):.4f}")
+
+    return model
+
+
+def evaluate_lpft(model, X_test, y_test, task, device):
+    """Evaluate LP-FT model using encoder/head directly."""
+    import torch
+    from sklearn.metrics import balanced_accuracy_score, accuracy_score
+    from scipy.stats import pearsonr
+
+    encoder = model._encoder
+    head = model._head
+
+    encoder.eval()
+    head.eval()
+
+    X_tensor = torch.FloatTensor(X_test).to(device)
+
+    with torch.no_grad():
+        with torch.cuda.amp.autocast():  # Use AMP for FlashAttention
+            features = encoder(X_tensor)
+            if len(features.shape) == 3:
+                features = features.mean(dim=1)
+            logits = head(features)
+
+        if task == 'sex':
+            y_pred = logits.argmax(dim=1).cpu().numpy()
+        else:
+            y_pred = logits.squeeze().cpu().numpy()
+
+    if task == 'sex':
+        acc = accuracy_score(y_test, y_pred)
+        bal_acc = balanced_accuracy_score(y_test, y_pred)
+        metrics = {
+            "accuracy": float(acc),
+            "balanced_accuracy": float(bal_acc),
+        }
+        print(f"\nResults:")
+        print(f"  Accuracy: {acc:.4f}")
+        print(f"  Balanced Accuracy: {bal_acc:.4f}")
     else:
         y_pred = y_pred.flatten()
         corr, p_val = pearsonr(y_pred, y_test)
@@ -340,7 +543,7 @@ def main():
     parser = argparse.ArgumentParser(description="Brain-JEPA Scalar Task Benchmark")
     parser.add_argument("--task", type=str, required=True, choices=["sex", "age"],
                         help="Task: sex (classification) or age (regression)")
-    parser.add_argument("--strategy", type=str, required=True, choices=["scratch", "lp", "ft"],
+    parser.add_argument("--strategy", type=str, required=True, choices=["scratch", "lp", "ft", "lpft"],
                         help="Training strategy")
     parser.add_argument("--n-subjects", type=int, default=None,
                         help="Number of subjects (default: all)")
@@ -382,12 +585,23 @@ def main():
     # Train
     print("\nTraining...")
     start_time = time.time()
-    model.fit(X_train, y_train)
+
+    if args.strategy == "lpft":
+        # 2-stage LP-FT training
+        model = train_lpft(model, X_train, y_train, args.task, settings, device)
+    else:
+        # Standard training
+        model.fit(X_train, y_train)
+
     train_time = time.time() - start_time
     print(f"Training time: {train_time:.1f}s")
 
     # Evaluate
-    metrics = evaluate(model, X_test, y_test, args.task)
+    if args.strategy == "lpft":
+        # Custom evaluation for lpft (uses encoder/head directly)
+        metrics = evaluate_lpft(model, X_test, y_test, args.task, device)
+    else:
+        metrics = evaluate(model, X_test, y_test, args.task)
 
     # Save results
     save_results(metrics, args, train_time, settings)
