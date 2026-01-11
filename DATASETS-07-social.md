@@ -24,7 +24,7 @@
 | **Scanner** | 3T Siemens Prisma, 64-channel Head/Neck |
 | **Domains** | Social > Vision |
 | **Functions** | Face perception, Person recognition, Familiarity effect, Prosopagnosia |
-| **Status** | 📦 Raw (fMRIPrep 필요, 거의 완료 20G, 1개 파일 남음) |
+| **Status** | ✅ Ready (fMRIPrep 23.2.1, 73/73 subjects, 138G derivatives) |
 | **Path** | `/storage/connectome/kimbo/ds004848/` |
 
 **Key Papers**:

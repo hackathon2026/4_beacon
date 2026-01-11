@@ -415,7 +415,7 @@ def preprocess_for_baselines(X_raw: List) -> np.ndarray:
         for i, mean_fmri in enumerate(mean_fmris):
             if mean_fmris[i].shape != target_shape:
                 zoom_factors = tuple(t / s for t, s in zip(target_shape, mean_fmri.shape))
-                mean_fmri = zoom(mean_fmri, zoom_factors, order=1)  # linear interpolation
+                mean_fmri = zoom(mean_fmri.astype(np.float64), zoom_factors, order=1)  # linear interpolation
             resampled.append(mean_fmri)
         mean_fmris = resampled
 

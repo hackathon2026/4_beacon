@@ -1,9 +1,9 @@
 # BEACON: Product Requirements Document
 
 > **BEACON**: Benchmark for Ecological Assessment of Cognitive/Neural function
-> 버전: 2.1
-> 최종 수정: 2025-12-24
-> 상태: Approved
+> 버전: 3.0
+> 최종 수정: 2025-01-10
+> 상태: Major Revision
 > 운영 모드: **랩 내부 연구용** (CLI 기반, 서버 없음)
 
 ---
@@ -12,22 +12,38 @@
 
 ### 한 줄 요약
 
-> **"Brain Foundation Model을 위한 CASP 벤치마크"**
+> **"Brain Foundation Model의 능력을 이해하기 위한 Insight-Driven 벤치마크"**
 
 ### 핵심 가치 제안
 
-BEACON은 Brain Foundation Model의 cognitive capacity를 객관적으로 평가하는 **과학적 프레임워크**입니다.
+BEACON은 Brain Foundation Model을 단순히 **순위 매기는** 벤치마크가 아닙니다.
+**"언제, 왜 특정 모델이 특정 task에서 성공하거나 실패하는가"**에 답하는 **과학적 분석 프레임워크**입니다.
 
-**현재 필드의 문제:**
-- 각 Foundation Model 논문이 "우리가 SOTA"라고 주장
-- 다른 데이터셋, 다른 평가 지표, 다른 전처리로 비교 불가
-- **"어떤 모델이 어떤 인지 기능에 적합한가"**에 답할 수 없음
+**기존 벤치마크의 한계:**
+```
+❌ "Model A: 0.85, Model B: 0.82, Model C: 0.79"
+   → So what? 순위 말고 뭘 배웠나?
+```
 
 **BEACON이 제공하는 것:**
-- 통일된 데이터, 전처리, 평가 파이프라인
-- 계층적 task 체계 (2-Axis Taxonomy)
-- 자동화된 평가 및 Capability Report 생성
-- 접근법별 task 적합성 가이드
+```
+✅ "ROI input은 demographic tasks에서 voxel과 동등하나,
+    perceptual tasks에서는 24% 낮다. 이는 fine-grained
+    temporal dynamics가 voxel representation에서만
+    보존되기 때문이다."
+```
+
+### 3대 Scientific Contribution
+
+| # | Contribution | 설명 |
+|---|-------------|------|
+| 1 | **2-Axis Task Taxonomy** | Output Type × Cognitive Complexity로 task 체계화 |
+| 2 | **Input Trade-off Analysis** | ROI vs Voxel의 task-dependent 효과 정량화 |
+| 3 | **Architecture-Cognition Mapping** | 모델 구조와 인지 기능 간 관계 규명 |
+
+### NeurIPS D&B Framing
+
+> "Beyond ranking models, BEACON provides systematic analysis of **when and why** different architectural choices succeed or fail across cognitive tasks."
 
 ---
 
@@ -44,22 +60,31 @@ BEACON은 Brain Foundation Model의 cognitive capacity를 객관적으로 평가
 | 동일 테스트셋으로 공정 비교 | 공정한 비교 불가 |
 | 2020년 AlphaFold2 혁명 | ??? |
 
-### 1.2 문제점 (5가지)
+### 1.2 문제점 (6가지)
 
 | # | 문제 | 현재 상황 | 영향 |
 |---|------|-----------|------|
 | 1 | **비교 불가능** | Brain-JEPA: "UKB에서 SOTA", SwiFT: "HCP에서 SOTA" | 누가 진짜 잘 되는지 모름 |
 | 2 | **Task 정의 부재** | "이 모델이 무엇을 할 수 있는가" 불명확 | 모델 선택 기준 없음 |
 | 3 | **Temporal 평가 없음** | 대부분 Scalar task만 (age, sex) | Naturalistic의 핵심인 temporal dynamics 평가 불가 |
-| 4 | **접근법 가이드 없음** | ROI vs Voxel 언제 쓰는지 모름 | 비효율적 연구 |
-| 5 | **재현성 위기** | 각 논문마다 다른 전처리 | 결과 재현 어려움 |
+| 4 | **Input 가이드 없음** | ROI vs Voxel 언제 쓰는지 모름 | 비효율적 연구 |
+| 5 | **Architecture 이해 부족** | 어떤 구조가 어떤 기능에 적합한지 모름 | 맹목적 모델 선택 |
+| 6 | **재현성 위기** | 각 논문마다 다른 전처리 | 결과 재현 어려움 |
 
-### 1.3 해결하지 않으면? (So What?)
+### 1.3 기존 벤치마크의 한계
+
+| 벤치마크 | 제공하는 것 | 제공하지 않는 것 |
+|---------|-----------|----------------|
+| AI4H Hub | Healthcare 전반 순위표 | Temporal tasks, Input 분석 |
+| BrainScore | Visual cortex 모델 평가 | Naturalistic paradigm |
+| 각 논문들 | 자체 기준 비교 | 통일된 기준, 체계적 분석 |
+
+### 1.4 해결하지 않으면? (So What?)
 
 - Brain Foundation Model 연구가 **실제로 진보하는지 알 수 없음**
 - 연구자들이 **불필요한 중복 작업**에 시간 낭비
-- **임상 전환**을 위한 모델 선택 기준 없음
-- 필드 전체의 **신뢰도 하락**
+- **"왜 이 모델이 이 task에서 실패하는가"**에 답할 수 없음
+- 필드 전체의 **과학적 이해 정체**
 
 ---
 
@@ -72,93 +97,739 @@ BEACON은 Brain Foundation Model의 cognitive capacity를 객관적으로 평가
 | 항목 | 내용 |
 |------|------|
 | 배경 | CS PhD, 새로운 Brain Foundation Model 개발 |
-| 목표 | 내 모델을 기존 모델들과 공정하게 비교하고 싶음 |
-| 페인포인트 | 매번 다른 데이터셋, 전처리, 평가로 비교해야 함 |
-| BEACON 가치 | 표준 벤치마크로 신뢰할 수 있는 결과 제시 |
+| 목표 | 내 모델의 강점/약점을 체계적으로 이해하고 싶음 |
+| 페인포인트 | 순위표만 봐서는 왜 특정 task에서 낮은지 모름 |
+| BEACON 가치 | Failure mode 분석 + 개선 방향 제시 |
 
 #### Persona 2: Naturalistic Neuroscience 연구자 (민지)
 
 | 항목 | 내용 |
 |------|------|
-| 배경 | 인지신경과학 PhD, 새로운 fMRI 데이터셋 구축 |
-| 목표 | 기존 Foundation Model이 내 task에 맞는지 알고 싶음 |
-| 페인포인트 | 각 모델 논문 읽고 코드 다운받아 직접 테스트해야 함 |
-| BEACON 가치 | 모델별 task 적합성 가이드 제공 |
+| 배경 | 인지신경과학 PhD, Movie fMRI 분석 |
+| 목표 | 내 연구 질문에 맞는 모델을 선택하고 싶음 |
+| 페인포인트 | ROI vs Voxel, 어떤 모델 써야 하는지 기준 없음 |
+| BEACON 가치 | Task-specific 추천 + Input 가이드 |
 
 #### Persona 3: AI 연구자 - 뇌 데이터 입문 (현우)
 
 | 항목 | 내용 |
 |------|------|
 | 배경 | AI PhD, fMRI 데이터에 새 아키텍처 적용하고 싶음 |
-| 목표 | 표준화된 파이프라인으로 빠르게 시작하고 싶음 |
-| 페인포인트 | 뇌 데이터 전처리가 복잡하고 표준화되어 있지 않음 |
-| BEACON 가치 | 튜토리얼 + baseline + 데이터 로더 제공 |
+| 목표 | 어떤 architectural choice가 왜 효과적인지 알고 싶음 |
+| 페인포인트 | 뇌 데이터 특성과 모델 구조 간 관계 이해 부족 |
+| BEACON 가치 | Architecture-Cognition mapping + 설계 가이드 |
 
 ### 2.2 Secondary Users
 
-- **임상 연구자**: Depression 등 임상군에 naturalistic fMRI 적용
+- **임상 연구자**: Naturalistic fMRI로 biomarker 개발
 - **학생/교육**: fMRI + 딥러닝 학습하는 대학원생
 
 ### 2.3 Non-Users (누구를 위한 게 아닌가)
 
 - Task-based fMRI만 사용하는 연구자
 - 단일 모달리티 (EEG only, fNIRS only) 연구자
-- 이미 자체 벤치마크가 있는 대형 랩
+- 순위표만 원하는 사용자 (→ 기존 벤치마크 이용)
 
 ---
 
-## 3. Solution Overview
+## 3. Core Scientific Questions
 
-### 3.1 BEACON이란?
+> **BEACON의 핵심 차별화**: 단순 순위가 아닌 **과학적 질문에 대한 정량적 답변**
 
-> **뇌의 cognitive capacity를 정의하고 측정하는 과학적 프레임워크**
+### 3.1 Q1: Input Representation Trade-off
 
-단순히 모델 순위를 매기는 게 아니라:
-1. 뇌가 무엇을 할 수 있는지 정의 (Task Taxonomy)
-2. 모델이 그것을 얼마나 잘 하는지 측정 (Evaluation)
-3. 어떤 접근법이 어떤 기능에 적합한지 분석 (Suitability Guide)
-4. 다음에 무엇을 해야 하는지 제시 (Gap Analysis)
+#### 질문
+> **"ROI vs Voxel representation - 언제 어떤 게 더 효과적인가?"**
 
-### 3.2 핵심 컴포넌트
+#### 배경
+- **ROI (Region of Interest)**: Schaefer 400 + Tian 50 = 450 regions
+  - 장점: Compact, noise 감소, anatomically informed
+  - 단점: Spatial information 손실, fine-grained dynamics 제거
+
+- **Voxel**: 96 × 96 × 96 resolution
+  - 장점: Full spatial information, local activation patterns 보존
+  - 단점: High-dimensional, noisy, computationally expensive
+
+#### BEACON 분석 방법
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                         BEACON                               │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  ┌─────────────┐   ┌─────────────┐   ┌─────────────┐       │
-│  │  Datasets   │   │    Tasks    │   │   Models    │       │
-│  │ ─────────── │   │ ─────────── │   │ ─────────── │       │
-│  │ Narratives  │   │ Scalar      │   │ Brain-JEPA  │       │
-│  │ Sherlock    │   │ Timeseries  │   │ SwiFT       │       │
-│  │ Emo-FilM    │   │ Event       │   │ NeuroMamba  │       │
-│  │ Horikawa    │   │             │   │ Baselines   │       │
-│  └─────────────┘   └─────────────┘   └─────────────┘       │
-│         │                 │                 │               │
-│         └────────────────┬┴─────────────────┘               │
-│                          │                                  │
-│                          ▼                                  │
-│              ┌─────────────────────┐                       │
-│              │  Evaluation Engine  │                       │
-│              │ ─────────────────── │                       │
-│              │ • Metrics           │                       │
-│              │ • Cross-validation  │                       │
-│              │ • Report generation │                       │
-│              └─────────────────────┘                       │
-│                          │                                  │
-│                          ▼                                  │
-│              ┌─────────────────────┐                       │
-│              │     Leaderboard     │                       │
-│              │ ─────────────────── │                       │
-│              │ • Task별 순위       │                       │
-│              │ • Capability Report │                       │
-│              │ • Gap Analysis      │                       │
-│              └─────────────────────┘                       │
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
+1. Controlled Comparison
+   - 동일 backbone architecture
+   - ROI input vs Voxel input
+   - 모든 task에서 성능 비교
+
+2. Statistical Analysis
+   - 2-way ANOVA: Input Type × Task Type
+   - Post-hoc: Bonferroni correction
+   - Effect size: Cohen's d
+
+3. Visualization
+   - Heatmap: Input × Task performance matrix
+   - Interaction plot: Task complexity vs Input advantage
 ```
 
-### 3.3 2-Axis Task Taxonomy
+#### 예상 Insight
+
+| Task Type | ROI | Voxel | Gap | Statistical | Interpretation |
+|-----------|-----|-------|-----|-------------|----------------|
+| Demographic | 0.85 | 0.86 | +1% | n.s. | Global connectivity suffices for stable traits |
+| Perceptual | 0.42 | 0.52 | +24% | p<0.01 | Fine-grained temporal dynamics require voxel |
+| Semantic | 0.48 | 0.53 | +10% | p<0.05 | Mixed: some semantic info in global, some local |
+| Affective | 0.38 | 0.48 | +26% | p<0.01 | Emotion involves distributed + local patterns |
+| Event | 0.35 | 0.55 | +57% | p<0.001 | Event boundaries are spatially localized |
+
+#### Actionable Output
+
+```yaml
+# beacon recommend output
+recommendation:
+  task: emotion_tracking
+  preferred_input: voxel
+  confidence: high
+  reason: "Affective tasks show 26% improvement with voxel (p<0.01)"
+  alternative: "If compute-limited, ROI acceptable with ~0.10 performance drop"
+```
+
+---
+
+### 3.2 Q2: Architecture-Cognition Mapping
+
+#### 질문
+> **"어떤 모델 구조가 어떤 인지 기능에 적합한가?"**
+
+#### 배경: 현재 모델들의 구조적 특성
+
+| Model | Architecture | Key Mechanism | Hypothesized Strength |
+|-------|-------------|---------------|----------------------|
+| **BrainJEPA** | JEPA + Transformer | Predictive coding, global context | Stable representations |
+| **SwiFT** | Swin Transformer | Shifted window attention | Multi-scale spatial integration |
+| **NeuroMamba** | State Space Model | Sequential state propagation | Temporal dynamics |
+
+#### BEACON 분석 방법
+
+```
+1. Architecture Feature Matrix 구축
+   features:
+     - has_attention: boolean
+     - attention_type: [global, local, shifted_window]
+     - sequential_processing: boolean
+     - predictive_objective: boolean
+     - spatial_hierarchy: boolean
+     - input_type: [roi, voxel]
+
+2. Feature-Performance Regression
+   - Multiple regression: features → task performance
+   - Feature importance ranking
+   - Interaction effects
+
+3. Cognitive Function Profiling
+   - 각 모델의 cognitive capability radar chart
+   - Strength/Weakness pattern identification
+```
+
+#### 예상 Insight
+
+**Feature-Cognition Correlations:**
+
+| Architectural Feature | Demographic | Perceptual | Semantic | Affective | Narrative |
+|----------------------|-------------|------------|----------|-----------|-----------|
+| Global Attention | 0.72** | 0.31 | 0.65** | 0.45* | 0.58* |
+| Local Attention | 0.28 | 0.68** | 0.42 | 0.52* | 0.71** |
+| Sequential Processing | 0.35 | 0.75** | 0.48* | 0.62** | 0.55* |
+| Predictive Objective | 0.78** | 0.38 | 0.72** | 0.41 | 0.45 |
+| Spatial Hierarchy | 0.42 | 0.71** | 0.55* | 0.68** | 0.82** |
+
+*p<0.05, **p<0.01
+
+**Model-Specific Profiles:**
+
+```
+BrainJEPA Profile:
+├── Strength: Demographic (0.89), Semantic (0.72)
+├── Weakness: Event detection (0.38), Fine temporal (0.42)
+└── Pattern: "Stable trait specialist"
+    Interpretation: Predictive coding captures time-invariant patterns
+                   but smooths over rapid temporal changes
+
+SwiFT Profile:
+├── Strength: Event (0.68), Affective (0.62)
+├── Weakness: Demographic (0.82 - not weakness, but not best)
+└── Pattern: "Multi-scale integrator"
+    Interpretation: Shifted window attention captures local-to-global
+                   spatial patterns important for events
+
+NeuroMamba Profile:
+├── Strength: Perceptual (0.71), Temporal prediction (0.75)
+├── Weakness: Cross-subject (higher variance)
+└── Pattern: "Temporal dynamics specialist"
+    Interpretation: SSM excels at sequential state tracking
+                   but sensitive to individual differences
+```
+
+#### Actionable Output
+
+```yaml
+# beacon architecture-guide output
+guide:
+  research_question: "Track moment-to-moment emotion changes"
+  recommended_architectures:
+    - name: NeuroMamba
+      reason: "Sequential processing captures temporal dynamics"
+      expected_performance: 0.62-0.68
+    - name: SwiFT
+      reason: "Multi-scale attention captures distributed emotion networks"
+      expected_performance: 0.58-0.64
+  not_recommended:
+    - name: BrainJEPA
+      reason: "Predictive objective smooths rapid changes"
+      expected_gap: "-15% vs NeuroMamba"
+```
+
+---
+
+### 3.3 Q3: Temporal Dynamics Capture
+
+#### 질문
+> **"모델들이 stimulus-driven temporal dynamics를 얼마나 잘 포착하는가?"**
+
+#### 배경
+
+Naturalistic paradigm의 핵심은 **시간에 따른 뇌 반응 변화**입니다.
+- 영화의 감정 곡선
+- 언어의 surprisal 변화
+- Event boundaries
+
+기존 벤치마크는 이를 평가하지 않습니다 (scalar only).
+
+#### BEACON 분석 방법
+
+```
+1. Temporal Lag Analysis
+   - Cross-correlation: prediction vs annotation
+   - Optimal lag 찾기 (TR 단위)
+   - Lag distribution across subjects/tasks
+
+2. Frequency Sensitivity Analysis
+   - Annotation을 frequency band로 분해
+   - 모델이 어떤 frequency를 잘 포착하는가?
+   - Low-frequency bias 측정
+
+3. Temporal Resolution Test
+   - Annotation을 다양한 resolution으로 downsample
+   - 성능 degradation curve
+   - Critical temporal resolution 식별
+```
+
+#### 예상 Insight
+
+**Temporal Lag Analysis:**
+
+| Model | Optimal Lag | Lag Std | Interpretation |
+|-------|-------------|---------|----------------|
+| SwiFT | 1.2 TR | 0.3 | Fast responder, captures immediate changes |
+| NeuroMamba | 1.5 TR | 0.4 | Slight integration window |
+| BrainJEPA | 3.1 TR | 0.8 | Smoothed representation, delayed response |
+| Ridge Baseline | 0.8 TR | 0.2 | Direct mapping, no temporal integration |
+
+**Frequency Sensitivity:**
+
+```
+Frequency Band Analysis (emotion tracking):
+
+           Low (<0.05Hz)  Mid (0.05-0.2Hz)  High (>0.2Hz)
+SwiFT         0.62            0.58             0.45
+NeuroMamba    0.58            0.65             0.52
+BrainJEPA     0.71            0.48             0.28
+Ridge         0.52            0.55             0.48
+
+Insight: "BrainJEPA shows strong low-frequency bias (r=0.71 vs 0.28)
+         NeuroMamba best captures mid-frequency fluctuations
+         All models struggle with high-frequency (>0.2Hz) changes"
+```
+
+#### Actionable Output
+
+```yaml
+# beacon temporal-analysis output
+analysis:
+  model: brain_jepa
+  task: emotion_tracking
+  findings:
+    - "Optimal prediction lag: 3.1 TR (4.65 seconds)"
+    - "Strong low-frequency bias: captures mood, misses rapid changes"
+    - "High-frequency correlation: 0.28 (vs 0.52 for NeuroMamba)"
+  recommendation: |
+    BrainJEPA is suitable for tracking slow emotional states (mood)
+    but not recommended for rapid affective changes.
+    Consider NeuroMamba or SwiFT for fine-grained temporal analysis.
+```
+
+---
+
+### 3.4 Q4: Generalization Patterns
+
+#### 질문
+> **"어떤 pretraining이 naturalistic paradigm으로 잘 transfer되는가?"**
+
+#### 배경
+
+Foundation model들은 다양한 데이터로 pretrain됩니다:
+- **Rest-state**: Intrinsic connectivity patterns
+- **Task-based**: Stimulus-response mappings
+- **Naturalistic (movie)**: Ecological, temporal patterns
+
+어떤 pretraining이 downstream naturalistic tasks에 유리한가?
+
+#### BEACON 분석 방법
+
+```
+1. Transfer Matrix 구축
+   - Source: Pretraining type (rest, task, movie)
+   - Target: BEACON tasks
+   - Measure: Zero-shot / Few-shot / Full fine-tune 성능
+
+2. Domain Gap Analysis
+   - Source-target similarity metrics
+   - Performance vs similarity correlation
+
+3. Few-shot Learning Curves
+   - N samples → performance curve
+   - Sample efficiency comparison
+```
+
+#### 예상 Insight
+
+**Transfer Performance Matrix:**
+
+| Pretraining | → Demographic | → Perceptual | → Semantic | → Affective | → Event |
+|-------------|---------------|--------------|------------|-------------|---------|
+| Rest-state | 0.85 | 0.42 | 0.55 | 0.38 | 0.32 |
+| Task-based | 0.82 | 0.48 | 0.58 | 0.45 | 0.42 |
+| Movie | 0.83 | 0.58 | 0.62 | 0.55 | 0.58 |
+
+**Key Insight:**
+```
+"Movie pretraining shows +16% average improvement over rest-state
+ for temporal tasks (perceptual, affective, event).
+
+ Rest-state pretraining is sufficient for demographic tasks
+ but creates a 'temporal dynamics gap' for naturalistic analysis.
+
+ Recommendation: For naturalistic neuroscience applications,
+ prefer models pretrained on movie/story data when available."
+```
+
+---
+
+### 3.5 Q5: Failure Mode Taxonomy
+
+#### 질문
+> **"모델이 실패할 때, 어떤 패턴으로 실패하는가?"**
+
+#### 배경
+
+모델 개선을 위해서는 **왜 실패하는지** 이해해야 합니다.
+단순히 "성능이 낮다"가 아닌 "어떤 유형의 실패인가"를 분류합니다.
+
+#### BEACON Failure Mode Categories
+
+```
+Type A: Temporal Lag Failure
+- 증상: Prediction이 annotation보다 지연됨
+- 원인: Over-smoothing, 긴 integration window
+- 해결: Shorter context, causal attention
+
+Type B: False Positive Failure
+- 증상: 실제 event 없을 때 event 예측
+- 원인: Low threshold, noise sensitivity
+- 해결: Calibration, threshold tuning
+
+Type C: Low-Frequency Bias
+- 증상: Slow changes만 포착, rapid changes 무시
+- 원인: Temporal pooling, predictive objective
+- 해결: Multi-scale temporal processing
+
+Type D: Spatial Localization Failure
+- 증상: Distributed patterns 포착, local 놓침
+- 원인: ROI pooling, global attention only
+- 해결: Voxel input, local attention
+
+Type E: Cross-Subject Generalization Failure
+- 증상: Within-subject 좋으나 cross-subject 낮음
+- 원인: Subject-specific patterns overfitting
+- 해결: Subject normalization, contrastive learning
+```
+
+#### BEACON 분석 방법
+
+```
+1. Error Pattern Classification
+   - 각 prediction error를 failure type으로 분류
+   - Type별 비율 계산
+   - Model × Failure Type matrix
+
+2. Diagnostic Tests
+   - Type A: Lag correlation test
+   - Type B: Precision-recall curve
+   - Type C: Frequency band analysis
+   - Type D: ROI-level vs Voxel-level comparison
+   - Type E: Within vs Between subject variance ratio
+
+3. Remediation Suggestions
+   - Failure type → Suggested architectural fix
+   - Priority based on prevalence
+```
+
+#### 예상 Insight
+
+**Model Failure Profiles:**
+
+| Model | Type A | Type B | Type C | Type D | Type E |
+|-------|--------|--------|--------|--------|--------|
+| BrainJEPA | 35% | 10% | 40% | 12% | 3% |
+| SwiFT | 15% | 25% | 20% | 5% | 35% |
+| NeuroMamba | 20% | 20% | 15% | 8% | 37% |
+
+**Actionable Recommendations:**
+
+```yaml
+# beacon failure-analysis output for BrainJEPA
+model: brain_jepa
+task: event_boundary
+overall_performance: 0.38 (below median)
+
+failure_breakdown:
+  type_c_low_frequency_bias: 40%
+  type_a_temporal_lag: 35%
+  type_d_spatial_localization: 12%
+  type_b_false_positive: 10%
+  type_e_cross_subject: 3%
+
+primary_issue: "Low-frequency bias (40%)"
+diagnosis: |
+  BrainJEPA's predictive objective encourages learning slow-varying
+  representations. Event boundaries are rapid transitions that
+  get smoothed out in the learned representation.
+
+suggested_improvements:
+  - priority: 1
+    action: "Add multi-scale temporal processing"
+    expected_gain: "+8-12%"
+  - priority: 2
+    action: "Use voxel input for local activation"
+    expected_gain: "+5-8%"
+  - priority: 3
+    action: "Fine-tune with shorter context windows"
+    expected_gain: "+3-5%"
+```
+
+---
+
+## 4. Systematic Analysis Framework
+
+> **BEACON은 Leaderboard를 넘어 분석 프레임워크를 제공합니다**
+
+### 4.1 Noise Ceiling Estimation
+
+#### 목적
+각 task의 **이론적 성능 상한선**을 추정하여 모델 성능을 정규화합니다.
+
+#### 방법: ISC-based Ceiling
+
+```
+Inter-Subject Correlation (ISC):
+- 동일 stimulus를 본 피험자들 간 뇌 반응 상관
+- ISC가 높으면 → stimulus-driven signal 많음 → ceiling 높음
+- ISC가 낮으면 → individual noise 많음 → ceiling 낮음
+
+Ceiling Estimation:
+ceiling = sqrt(mean(ISC_pairwise))
+
+Normalized Performance:
+normalized_score = raw_score / ceiling
+```
+
+#### Task별 Ceiling
+
+| Task | Raw Best | ISC Ceiling | Normalized | Remaining Gap |
+|------|----------|-------------|------------|---------------|
+| Sex Classification | 0.89 | 0.95 | 94% | 6% |
+| Emotion Tracking | 0.55 | 0.68 | 81% | 19% |
+| Surprisal Prediction | 0.52 | 0.72 | 72% | 28% |
+| Event Boundary | 0.58 | 0.82 | 71% | 29% |
+
+**Insight**: "Event boundary detection has 29% room for improvement,
+suggesting this is a high-value target for model development."
+
+### 4.2 Task Difficulty Calibration
+
+#### 목적
+Task 간 난이도를 표준화하여 **cross-task 비교**를 가능하게 합니다.
+
+#### 방법: 3-Point Calibration
+
+```
+For each task:
+1. Chance Level: Random baseline performance
+2. Linear Baseline: Ridge regression performance
+3. Foundation Best: Best foundation model performance
+
+Difficulty Score = (Linear - Chance) / (Best - Chance)
+- Low difficulty: Linear ≈ Best (simple linear suffices)
+- High difficulty: Linear << Best (requires complex modeling)
+```
+
+#### Task Difficulty Ranking
+
+| Task | Chance | Ridge | Best FM | Difficulty | Category |
+|------|--------|-------|---------|------------|----------|
+| Sex | 0.50 | 0.82 | 0.89 | 0.82 | Easy |
+| Age | 0.00* | 0.71 | 0.78 | 0.91 | Easy |
+| Story ID | 0.14 | 0.45 | 0.72 | 0.53 | Medium |
+| Surprisal | 0.00* | 0.35 | 0.52 | 0.67 | Medium |
+| Emotion | 0.00* | 0.28 | 0.55 | 0.51 | Hard |
+| Event | 0.10 | 0.25 | 0.58 | 0.31 | Hard |
+
+*Correlation tasks: chance = 0
+
+**Insight**: "Event detection has lowest difficulty score (0.31),
+meaning foundation models provide largest improvement over linear baseline.
+This suggests event detection requires complex temporal-spatial integration."
+
+### 4.3 Capability Profile Generation
+
+#### 목적
+각 모델의 **cognitive capability radar chart**를 자동 생성합니다.
+
+#### Profile Components
+
+```yaml
+capability_profile:
+  model: brain_jepa
+
+  # Performance by cognitive complexity
+  cognitive_axis:
+    demographic: 0.89  # Strong
+    perceptual: 0.48   # Moderate
+    semantic: 0.72     # Strong
+    affective: 0.42    # Weak
+    narrative: 0.38    # Weak
+
+  # Performance by output type
+  output_axis:
+    scalar: 0.85       # Strong
+    timeseries: 0.45   # Weak
+    event: 0.38        # Weak
+
+  # Derived insights
+  pattern: "Static Trait Specialist"
+  strength: ["demographic", "semantic", "scalar"]
+  weakness: ["affective", "narrative", "temporal"]
+
+  interpretation: |
+    BrainJEPA excels at capturing stable, time-invariant patterns
+    (demographic traits, semantic categories) but struggles with
+    dynamic, moment-to-moment changes. This is consistent with
+    its predictive coding objective that encourages smooth representations.
+```
+
+#### Visualization
+
+```
+                    Demographic
+                        ★★★★★
+                       /      \
+             Scalar ★★★★★      ★★★★ Semantic
+                    |            |
+                    |   Brain    |
+                    |   JEPA     |
+                    |            |
+          Timeseries ★★        ★★ Affective
+                       \      /
+                        ★★
+                      Narrative
+
+Legend: ★★★★★ = 0.8+, ★★★★ = 0.6-0.8, ★★★ = 0.4-0.6, ★★ = 0.2-0.4, ★ = <0.2
+```
+
+### 4.4 Recommendation Engine
+
+#### 목적
+연구자의 요구사항에 맞는 **최적 모델/설정**을 자동 추천합니다.
+
+#### Input Parameters
+
+```bash
+beacon recommend \
+    --task "emotion tracking" \
+    --temporal-resolution "high" \
+    --data-size "small" \
+    --compute-budget "medium"
+```
+
+#### Recommendation Logic
+
+```python
+def recommend(task, temporal_resolution, data_size, compute_budget):
+    candidates = all_models
+
+    # Filter by task performance
+    candidates = filter_by_task_performance(candidates, task, threshold=0.5)
+
+    # Weight by temporal resolution requirement
+    if temporal_resolution == "high":
+        candidates = weight_by_temporal_sensitivity(candidates)
+
+    # Consider data efficiency
+    if data_size == "small":
+        candidates = weight_by_few_shot_performance(candidates)
+
+    # Consider compute
+    if compute_budget == "low":
+        candidates = filter_by_compute(candidates, max_params=10M)
+
+    return rank_and_explain(candidates)
+```
+
+#### Output Example
+
+```yaml
+# beacon recommend output
+query:
+  task: emotion_tracking
+  temporal_resolution: high
+  data_size: small (N<50)
+  compute_budget: medium
+
+recommendations:
+  - rank: 1
+    model: neuromamba
+    config:
+      input: voxel
+      pretrained: true
+      fine_tune_epochs: 30
+    expected_performance: 0.52-0.58
+    reasoning:
+      - "Best temporal sensitivity among foundation models"
+      - "Good few-shot performance (small data friendly)"
+      - "Medium compute requirement fits budget"
+
+  - rank: 2
+    model: swift
+    config:
+      input: voxel
+      pretrained: true
+    expected_performance: 0.48-0.55
+    reasoning:
+      - "Strong multi-scale integration"
+      - "Slightly lower temporal sensitivity than NeuroMamba"
+
+  - rank: 3
+    model: pca_ridge
+    config:
+      n_components: 50
+    expected_performance: 0.28-0.35
+    reasoning:
+      - "Baseline option if foundation models unavailable"
+      - "Fast, interpretable, but limited temporal modeling"
+
+not_recommended:
+  - model: brain_jepa
+    reason: "High temporal lag (3+ TR) unsuitable for high-resolution emotion tracking"
+```
+
+### 4.5 Gap Analysis
+
+#### 목적
+각 task에서 **현재 성능과 ceiling 사이의 gap**을 분석하고 개선 방향을 제시합니다.
+
+#### Analysis Components
+
+```yaml
+gap_analysis:
+  task: event_boundary
+
+  performance_ladder:
+    chance: 0.10
+    ridge_baseline: 0.25
+    best_foundation: 0.58
+    isc_ceiling: 0.82
+    human_ceiling: 0.91
+
+  gaps:
+    baseline_to_foundation: 0.33  # FM contribution
+    foundation_to_ceiling: 0.24   # Room for improvement
+    ceiling_to_human: 0.09        # Theoretical maximum gap
+
+  gap_decomposition:
+    temporal_resolution: 35%  # Model can't capture fast changes
+    spatial_localization: 30% # Misses local activation patterns
+    cross_subject: 20%        # Generalization issues
+    annotation_noise: 15%     # Inherent task ambiguity
+
+  prioritized_improvements:
+    - area: temporal_resolution
+      potential_gain: 0.08-0.12
+      suggested_approach: "Multi-scale temporal attention"
+
+    - area: spatial_localization
+      potential_gain: 0.06-0.09
+      suggested_approach: "Voxel-level processing with local attention"
+```
+
+---
+
+## 5. Solution Architecture
+
+### 5.1 System Overview
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                         BEACON System                                │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│  ┌─────────────┐   ┌─────────────┐   ┌─────────────┐               │
+│  │  Datasets   │   │    Tasks    │   │   Models    │               │
+│  │ ─────────── │   │ ─────────── │   │ ─────────── │               │
+│  │ Narratives  │   │ Scalar      │   │ Brain-JEPA  │               │
+│  │ Sherlock    │   │ Timeseries  │   │ SwiFT       │               │
+│  │ Emo-FilM    │   │ Event       │   │ NeuroMamba  │               │
+│  └─────────────┘   └─────────────┘   └─────────────┘               │
+│         │                 │                 │                       │
+│         └────────────────┬┴─────────────────┘                       │
+│                          │                                          │
+│                          ▼                                          │
+│              ┌─────────────────────┐                               │
+│              │  Evaluation Engine  │                               │
+│              └──────────┬──────────┘                               │
+│                         │                                          │
+│         ┌───────────────┼───────────────┐                          │
+│         │               │               │                          │
+│         ▼               ▼               ▼                          │
+│  ┌─────────────┐ ┌─────────────┐ ┌─────────────┐                  │
+│  │ Leaderboard │ │  Analysis   │ │  Insights   │                  │
+│  │ ─────────── │ │ ─────────── │ │ ─────────── │                  │
+│  │ • Rankings  │ │ • Ceiling   │ │ • Profiles  │                  │
+│  │ • Metrics   │ │ • Failure   │ │ • Recommend │                  │
+│  │             │ │ • Trade-off │ │ • Gap       │                  │
+│  └─────────────┘ └─────────────┘ └─────────────┘                  │
+│        │               │               │                          │
+│        └───────────────┴───────────────┘                          │
+│                        │                                          │
+│                        ▼                                          │
+│              ┌─────────────────────┐                               │
+│              │   Output Artifacts  │                               │
+│              │ ─────────────────── │                               │
+│              │ • eval.yaml         │                               │
+│              │ • capability.md     │                               │
+│              │ • analysis.md       │                               │
+│              │ • figures/          │                               │
+│              └─────────────────────┘                               │
+│                                                                     │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+### 5.2 2-Axis Task Taxonomy
 
 BEACON의 핵심 차별화 요소: **Output Type × Target Complexity**
 
@@ -185,302 +856,58 @@ Affective    -           ✓ Emotion      ✓ Emotion peak
 Narrative    -           -              ✓ Event boundary
 ```
 
-### 3.4 차별화 요소 (vs AI4H Hub)
-
-| 측면 | AI4H Hub | BEACON |
-|------|----------|--------|
-| 범위 | Healthcare 전반 (넓게) | Naturalistic fMRI (깊게) |
-| Task 유형 | Scalar only | **Scalar + Timeseries + Event** |
-| Task 체계 | 단일 레벨 | **2-Axis Taxonomy** |
-| Paradigm | Rest-state / Task-based | **Naturalistic** |
-| Target | Binary label | **Time-aligned** (surprisal, emotion) |
-| 분석 | 성능 비교만 | **접근법 적합성 + Capability Report** |
-
----
-
-## 4. Scientific Value
-
-### 4.1 필드 발전 촉진
-
-CASP가 단백질 구조 예측 분야를 혁명적으로 발전시킨 것처럼:
-- 명확한 목표 제공 → 연구 집중
-- 공정한 경쟁 환경 → 실제 진보 측정 가능
-- 반복적 개선 사이클 → 점진적 발전
-
-### 4.2 과학적 질문 내포
-
-BEACON은 단순 순위가 아닌, 다음 질문들에 답합니다:
-
-| # | 질문 | BEACON이 제공하는 답 |
-|---|------|---------------------|
-| 1 | 어떤 모델 구조가 temporal dynamics에 적합한가? | Task별 성능 비교 |
-| 2 | ROI vs Voxel이 task별로 어떤 차이를 만드는가? | 접근법별 분석 |
-| 3 | 인지 계층 (Perceptual → Narrative)에서 성능 변화는? | 2-Axis Profile |
-| 4 | 모델이 실패하는 task는 무엇이고 왜인가? | Gap Analysis |
-
-### 4.3 도메인 지식 통합
+### 5.3 패키지 구조 (Updated)
 
 ```
-심리학                  신경과학                AI
-────────               ─────────             ────
-인지 기능 계층          뇌 영역별 기능          모델 구조-기능
-Perception →           Sensory →             Architecture →
-Memory →               Association →         Performance
-Reasoning              PFC
-         \              |                    /
-          \             |                   /
-           └────────────┼──────────────────┘
-                        │
-                   ┌────┴────┐
-                   │ BEACON  │
-                   └─────────┘
+beacon/
+├── __init__.py
+├── __main__.py
+├── cli.py
+│
+├── core/
+│   ├── config.py
+│   └── registry.py
+│
+├── datasets/
+│   ├── base.py
+│   ├── narratives.py
+│   ├── sherlock.py
+│   └── emofilm.py
+│
+├── tasks/
+│   ├── base.py
+│   ├── scalar.py
+│   ├── timeseries.py
+│   └── event.py
+│
+├── models/
+│   ├── base.py
+│   ├── baselines/
+│   │   └── pca_ridge.py
+│   └── foundation/
+│       ├── brain_jepa.py
+│       ├── swift.py
+│       └── neuromamba.py
+│
+├── evaluation/
+│   ├── metrics.py
+│   ├── results.py
+│   └── report.py
+│
+├── analysis/                    # NEW: Analysis Framework
+│   ├── __init__.py
+│   ├── ceiling.py               # ISC-based ceiling estimation
+│   ├── difficulty.py            # Task difficulty calibration
+│   ├── input_comparison.py      # ROI vs Voxel analysis
+│   ├── architecture.py          # Architecture-cognition mapping
+│   ├── temporal.py              # Temporal dynamics analysis
+│   ├── failure.py               # Failure mode classification
+│   ├── transfer.py              # Transfer learning analysis
+│   ├── gap.py                   # Gap analysis
+│   └── recommend.py             # Recommendation engine
+│
+└── runner.py
 ```
-
-### 4.4 재현 가능한 벤치마크
-
-- 표준화된 전처리 → 결과 비교 가능
-- eval.yaml 포맷 → 메타 분석 가능
-- 오픈소스 → 누구나 재현 가능
-
-### 4.5 임상 전환 가능성
-
-- Naturalistic paradigm = 생태적 타당성
-- 모델 성능 → 임상 적용 가능성 예측
-- 어떤 task에 어떤 모델이 적합한가 → 임상 연구 가이드
-
----
-
-## 5. Core Use Scenario (CLI 기반)
-
-### 5.1 시나리오: "내 모델의 능력을 알고 싶다"
-
-**상황**: 사용자가 resting-state로 pretrain한 모델 A가 있음.
-Movie fMRI에서는 어떻게 작동할까? 어떤 cognitive function까지 할 수 있을까?
-
-> **운영 환경**: 랩 서버 (CLI 기반, 웹 서비스 없음)
-
----
-
-#### Step 1: 모델 래퍼 작성
-
-```python
-# beacon/models/wrappers/model_a.py
-from beacon.models.base import BaseModel
-
-class ModelA(BaseModel):
-    """Resting-state pretrained model wrapper"""
-
-    def __init__(self, checkpoint_path: str):
-        self.model = load_pretrained(checkpoint_path)
-
-    def fit(self, X, y):
-        # Fine-tuning or linear probe
-        pass
-
-    def predict(self, X):
-        return self.model(X)
-
-    def get_params(self) -> dict:
-        return {"name": "model_a", "pretrained": "ukb+hcp"}
-```
-
----
-
-#### Step 2: 벤치마크 실행 (CLI)
-
-```bash
-# 랩 서버에서 실행
-$ cd /storage/connectome/kimbo/beacon
-
-# 단일 벤치마크 실행
-$ beacon run \
-    --benchmark BM-SEX \
-    --model model_a \
-    --dataset narratives \
-    --output results/evals/
-
-# 전체 스위트 실행 (배치)
-$ beacon run --suite full --model model_a
-
-# 실행 로그
-[BEACON] Running benchmark: BM-SEX
-  Dataset: narratives (345 subjects)
-  Model: model_a
-  Task: Sex Classification (Scalar)
-  CV: 5-fold
-
-[Fold 1/5] Train: 276, Val: 69 | Acc: 0.88
-[Fold 2/5] Train: 276, Val: 69 | Acc: 0.86
-[Fold 3/5] Train: 276, Val: 69 | Acc: 0.89
-[Fold 4/5] Train: 276, Val: 69 | Acc: 0.87
-[Fold 5/5] Train: 276, Val: 69 | Acc: 0.88
-
-[DONE] Results saved to: results/evals/model_a_BM-SEX_narratives_20251224.yaml
-```
-
----
-
-#### Step 3: 결과 파일 확인 (eval.yaml)
-
-```yaml
-# results/evals/model_a_BM-SEX_narratives_20251224.yaml
-experiment_id: model_a_BM-SEX_narratives_20251224_143022
-timestamp: "2025-12-24T14:30:22"
-
-model:
-  name: model_a
-  params:
-    pretrained: ukb+hcp
-
-task:
-  name: sex_classification
-  output_type: scalar
-  target_complexity: demographic
-  dataset: narratives
-
-metrics:
-  accuracy: 0.876
-  auroc: 0.912
-  balanced_accuracy: 0.871
-
-cv_results:
-  n_folds: 5
-  fold_metrics: [0.88, 0.86, 0.89, 0.87, 0.88]
-  mean: 0.876
-  std: 0.011
-```
-
----
-
-#### Step 4: 비교 리포트 생성 (CLI)
-
-```bash
-# 여러 모델 비교 리포트 생성
-$ beacon report \
-    --models ridge model_a brain_jepa \
-    --output results/reports/comparison_20251224.md
-
-# 결과: Markdown 리포트 생성
-```
-
-```markdown
-# BEACON Comparison Report
-
-Generated: 2025-12-24
-
-## BM-SEX (Scalar / Demographic)
-
-| Rank | Model      | Accuracy | AUROC | vs Ridge |
-|------|------------|----------|-------|----------|
-| 1    | brain_jepa | 0.912    | 0.945 | +4.1%    |
-| 2    | model_a    | 0.876    | 0.912 | +0.5%    |
-| 3    | ridge      | 0.871    | 0.903 | baseline |
-
-## BM-SURPRISAL (Timeseries / Semantic)
-
-| Rank | Model      | Corr  | vs Ridge |
-|------|------------|-------|----------|
-| 1    | brain_jepa | 0.45  | +28.6%   |
-| 2    | model_a    | 0.36  | +2.9%    |
-| 3    | ridge      | 0.35  | baseline |
-```
-
----
-
-#### Step 5: Capability Report 자동 생성
-
-```bash
-# Capability Report 생성 (Markdown)
-$ beacon capability --model model_a --output results/reports/
-
-# 결과 파일
-$ cat results/reports/capability_model_a_20251224.md
-```
-
-```markdown
-# BEACON CAPABILITY REPORT: Model A
-
-Generated: 2025-12-24
-Benchmarks: 6/6 completed
-
----
-
-## 📊 PERFORMANCE SUMMARY
-
-| Task Type   | Best  | Median | Yours | vs Median |
-|-------------|-------|--------|-------|-----------|
-| Scalar      | 0.91  | 0.85   | 0.88  | +0.03 ↑   |
-| Timeseries  | 0.45  | 0.38   | 0.34  | -0.04 ↓   |
-| Event       | 0.65  | 0.55   | 0.48  | -0.07 ↓   |
-
-**Overall Rank: 5/12 models**
-
----
-
-## 🎯 COGNITIVE FUNCTION PROFILE
-
-| Target Complexity | Score | Level    |
-|-------------------|-------|----------|
-| Demographic       | 0.88  | Strong   |
-| Perceptual        | 0.62  | Moderate |
-| Semantic          | 0.52  | Moderate |
-| Affective         | 0.34  | Weak     |
-| Narrative         | 0.28  | Weak     |
-
-> Model A shows DECREASING performance as cognitive complexity
-> increases. This is consistent with resting-state pretraining.
-
----
-
-## 💡 KEY INSIGHTS
-
-1. **STRENGTH: Static Trait Prediction**
-   - Near-SOTA on demographic tasks (sex: 0.89, age: 0.87)
-   - Strong capture of stable structural/functional patterns
-
-2. **WEAKNESS: Temporal Dynamics**
-   - Performance drops on timeseries (Surprisal: 0.36, Emotion: 0.32)
-   - Struggles with stimulus-driven moment-to-moment changes
-
-3. **PATTERN: Resting-State Pretraining Signature**
-   - Captures intrinsic connectivity but not stimulus-locked processing
-
----
-
-## 🔬 RECOMMENDATIONS
-
-✓ **SUITABLE FOR:**
-- Demographic prediction (age, sex)
-- Subject identification
-- Static connectivity analysis
-
-✗ **NOT SUITABLE FOR:**
-- Emotion tracking (use Brain-JEPA instead)
-- Event segmentation (use SwiFT instead)
-- Fine-grained temporal analysis
-
----
-
-## 📁 OUTPUT FILES
-
-- `results/evals/model_a_*.yaml` - All evaluation results
-- `results/reports/capability_model_a_20251224.md` - This report
-- `results/figures/model_a_profile.png` - Visualization
-
-**Citation:**
-> Evaluated on BEACON (Kim et al., 2025)
-```
-
----
-
-### 5.2 운영 모드
-
-| Phase | 실행 방식 | 결과 저장 | 대상 |
-|-------|----------|----------|------|
-| **Alpha~v1.0** | 랩 서버 CLI 실행 | eval.yaml + Markdown | 랩 내부 연구자 |
-| **향후 확장** | (필요시) 웹 리더보드 추가 | 동일 + 웹 시각화 | 외부 공개 |
-
-> 현재는 **랩 내부 연구용**으로 운영. 논문 발표 후 필요시 웹 확장 고려.
 
 ---
 
@@ -488,236 +915,284 @@ Benchmarks: 6/6 completed
 
 ### 6.1 Core Features (P0 - Must Have)
 
-| # | 기능 | 설명 |
-|---|------|------|
-| 1 | **Dataset Loaders** | Narratives, Sherlock, Emo-FilM 로딩 |
-| 2 | **Task Definitions** | Scalar, Timeseries, Event task |
-| 3 | **Model Interface** | `beacon.BaseModel` 추상 클래스 |
-| 4 | **Evaluation Engine** | CV + Metrics 계산 |
-| 5 | **CLI** | `beacon run --benchmark ...` |
-| 6 | **eval.yaml Export** | 표준 결과 포맷 |
+| # | 기능 | 설명 | Status |
+|---|------|------|--------|
+| 1 | **Dataset Loaders** | Narratives, Sherlock, Emo-FilM 로딩 | ✓ |
+| 2 | **Task Definitions** | Scalar, Timeseries, Event task | ✓ |
+| 3 | **Model Interface** | `beacon.BaseModel` 추상 클래스 | ✓ |
+| 4 | **Evaluation Engine** | CV + Metrics 계산 | ✓ |
+| 5 | **CLI** | `beacon run --benchmark ...` | ✓ |
+| 6 | **eval.yaml Export** | 표준 결과 포맷 | ✓ |
 
-### 6.2 Differentiating Features (P1 - Should Have)
-
-| # | 기능 | 설명 |
-|---|------|------|
-| 7 | **2-Axis Taxonomy** | Output Type × Target Complexity |
-| 8 | **Temporal Metrics** | correlation, temporal_mse, peak_f1 |
-| 9 | **Comparison Report** | 모델 간 비교 Markdown 리포트 |
-| 10 | **Capability Report** | 모델별 Cognitive Profile 자동 생성 |
-| 11 | **ISC Noise Ceiling** | 정규화된 성능 비교 |
-
-### 6.3 Future Features (P2/P3 - Nice to Have)
+### 6.2 Analysis Features (P0.5 - Critical for NeurIPS)
 
 | # | 기능 | 설명 | Priority |
 |---|------|------|----------|
-| 12 | **Auto Preprocessing** | 입력 형태 자동 변환 (ROI/Voxel) | P2 |
-| 13 | **Model-based Track** | RL, Decision-making tasks | P2 |
-| 14 | **ECoG Track** | Electrophysiology 지원 | P2 |
-| 15 | **Web Leaderboard** | (필요시) 논문 발표 후 공개용 | P3 |
+| 7 | **Input Comparison** | ROI vs Voxel 체계적 비교 | Critical |
+| 8 | **Ceiling Estimation** | ISC-based noise ceiling | Critical |
+| 9 | **Architecture Profile** | Model capability radar chart | Critical |
+| 10 | **Failure Analysis** | Failure mode 분류 | Critical |
+
+### 6.3 Insight Features (P1 - Should Have)
+
+| # | 기능 | 설명 | Priority |
+|---|------|------|----------|
+| 11 | **Temporal Analysis** | Lag, frequency sensitivity | High |
+| 12 | **Difficulty Calibration** | Task difficulty standardization | High |
+| 13 | **Recommendation Engine** | 자동 모델/설정 추천 | High |
+| 14 | **Gap Analysis** | Ceiling gap 분석 | High |
+| 15 | **Capability Report** | 종합 capability 리포트 | High |
+
+### 6.4 Future Features (P2 - Nice to Have)
+
+| # | 기능 | 설명 | Priority |
+|---|------|------|----------|
+| 16 | **Transfer Analysis** | Pretraining source 분석 | Medium |
+| 17 | **Few-shot Curves** | Sample efficiency 분석 | Medium |
+| 18 | **Interactive Explorer** | Web-based 분석 도구 | Low |
 
 ---
 
-## 7. Technical Architecture
+## 7. CLI Interface (Updated)
 
-### 7.1 시스템 구조 (랩 내부용)
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    BEACON System (Lab Internal)                  │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│  [랩 서버]                                                       │
-│                                                                 │
-│  ┌─────────────────────────────────────────────────────────┐   │
-│  │ /storage/connectome/kimbo/                               │   │
-│  │ ─────────────────────────────────────────────────────── │   │
-│  │ ├── datasets/                                            │   │
-│  │ │   ├── ds002345/        # Narratives (OpenNeuro)       │   │
-│  │ │   ├── ds001132/        # Sherlock                     │   │
-│  │ │   └── internal/        # 내부 데이터                   │   │
-│  │ │                                                        │   │
-│  │ └── beacon/              # 프로젝트                      │   │
-│  │     ├── beacon/          # Python 패키지                 │   │
-│  │     ├── configs/         # 벤치마크 설정                 │   │
-│  │     └── results/         # 결과 저장                     │   │
-│  │         ├── evals/       # eval.yaml 파일들             │   │
-│  │         └── reports/     # Markdown 리포트              │   │
-│  └─────────────────────────────────────────────────────────┘   │
-│                                                                 │
-│  ┌─────────────┐                                                │
-│  │ beacon CLI  │    $ beacon run --benchmark BM-SEX ...        │
-│  │ ─────────── │    $ beacon report --model ridge ...          │
-│  │ • run       │    $ beacon capability --model swift          │
-│  │ • report    │                                                │
-│  │ • capability│         ↓                                      │
-│  │ • list      │                                                │
-│  └──────┬──────┘                                                │
-│         │                                                       │
-│         ▼                                                       │
-│  ┌─────────────────────────────────────────────────────────┐   │
-│  │                    Results (파일 기반)                    │   │
-│  │ ───────────────────────────────────────────────────────  │   │
-│  │ • results/evals/*.yaml      (평가 결과)                  │   │
-│  │ • results/reports/*.md      (비교 리포트)                │   │
-│  │ • results/figures/*.png     (시각화)                     │   │
-│  └─────────────────────────────────────────────────────────┘   │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### 7.2 패키지 구조
-
-```
-beacon/
-├── __init__.py
-├── __main__.py              # CLI entry point
-├── cli.py                   # CLI commands
-│
-├── core/
-│   ├── config.py            # YAML config loader
-│   └── registry.py          # Dataset/Model/Task registry
-│
-├── datasets/
-│   ├── base.py              # BaseDataset
-│   ├── narratives.py
-│   ├── sherlock.py
-│   └── emofilm.py
-│
-├── tasks/
-│   ├── base.py              # BaseTask
-│   ├── scalar.py            # ScalarTask
-│   ├── timeseries.py        # TimeseriesTask
-│   └── event.py             # EventTask
-│
-├── models/
-│   ├── base.py              # BaseModel (interface)
-│   ├── ridge.py             # Ridge baseline
-│   └── wrappers/            # Foundation model wrappers
-│
-├── evaluation/
-│   ├── metrics.py           # Evaluation metrics
-│   ├── results.py           # eval.yaml handling
-│   └── report.py            # Capability report generation
-│
-└── runner.py                # Benchmark execution
-```
-
-### 7.3 기술 스택
-
-| 레이어 | 기술 | 이유 |
-|--------|------|------|
-| Core | Python 3.10+ | 표준, 호환성 |
-| Config | YAML (PyYAML) | 가독성, AI4H 호환 |
-| ML | NumPy, scikit-learn | 기본, 가벼움 |
-| DL | PyTorch (optional) | Foundation model 지원 |
-| neuro | nibabel, nilearn | fMRI 표준 |
-| CLI | argparse | 표준 라이브러리 |
-| Report | Markdown, matplotlib | 파일 기반 리포트 |
-| Storage | 파일 시스템 | eval.yaml, .md 파일 |
-
-> **웹 없음**: 랩 내부용이므로 Streamlit/웹 서버 불필요. 필요시 향후 추가.
-
----
-
-## 8. Output Artifact (Alpha)
-
-### 8.1 단일 출력 파일 원칙
-
-Alpha phase에서 BEACON은 **모든 실행에 대해 단일 표준 출력 파일을 생성해야 한다.**
-
-- 각 벤치마크 실행은 **정확히 하나의 결과 파일**을 생성해야 함
-- 결과 파일은 **수동 개입 없이 자동으로** 생성되어야 함
-- 이 파일이 없으면 실행이 불완전하거나 실패한 것으로 간주
-
-### 8.2 공식 출력 파일: `eval.yaml`
-
-```
-eval.yaml
-```
-
-이 파일은 전체 파이프라인 (dataset → task → model → evaluation)이 성공적으로 실행되었다는 **정식 증거**로 사용된다.
-
-> **`eval.yaml`을 생성하지 않는 실행은 성공적인 Alpha 실행으로 간주되지 않는다.**
-
-### 8.3 eval.yaml 최소 스키마 (Alpha)
-
-Alpha에서 `eval.yaml`은 다음 최소 스키마를 준수해야 한다:
-
-```yaml
-dataset: <string>        # 사용된 데이터셋 이름
-task: <string>           # Task 식별자
-model: <string>          # Model 식별자
-
-metrics:
-  <metric_name>: <float> # 최소 1개의 scalar metric 필수
-
-meta:
-  timestamp: <string>    # 실행 시간
-  n_samples: <int>       # 평가된 샘플/피험자 수
-```
-
-**참고:**
-- 이후 Phase에서 추가 필드가 포함될 수 있으나, 위 필드는 **필수**
-- Alpha 단계에서 metric 값은 최적화되거나 논문 수준일 필요 없음
-- 이 스키마의 목적은 **end-to-end 실행 검증**이며, 과학적 타당성 검증이 아님
-
-### 8.4 실행 인터페이스 (CLI)
-
-BEACON은 **CLI (Command-Line Interface)**로 운영된다.
-
-단일 CLI 명령으로 전체 벤치마크 파이프라인을 실행할 수 있어야 한다:
-
-1. 지정된 데이터셋 로딩
-2. Task 인스턴스화
-3. 선택된 모델 실행
-4. 평가 metric 계산
-5. 결과를 `eval.yaml`로 내보내기
+### 7.1 기본 실행
 
 ```bash
-beacon run --dataset <DATASET> --task <TASK> --model <MODEL>
+# 단일 벤치마크 실행
+beacon run --benchmark BM-SEX --model swift --dataset narratives
+
+# 전체 스위트 실행
+beacon run --suite full --model swift
 ```
 
-> **Alpha에서는 웹 인터페이스, API 서버, 데이터베이스 백엔드가 필요하지 않다.**
-> 모든 실행은 랩 서버에서 배치 모드로 실행된다고 가정한다.
+### 7.2 분석 명령어 (NEW)
 
-### 8.5 Alpha 성공 기준 (요약)
+```bash
+# Input comparison
+beacon analyze input-comparison \
+    --backbone transformer \
+    --datasets "narratives sherlock" \
+    --output results/analysis/
 
-Alpha 실행은 다음 조건을 **모두 만족할 때만** 성공으로 간주된다:
+# Ceiling estimation
+beacon analyze ceiling \
+    --dataset narratives \
+    --task emotion_ts \
+    --output results/analysis/
 
-1. ✅ 단일 CLI 명령이 **에러 없이 완료**됨
-2. ✅ 위의 최소 스키마를 준수하는 **유효한 `eval.yaml` 파일이 생성**됨
+# Architecture profiling
+beacon analyze architecture \
+    --models "brain_jepa swift neuromamba" \
+    --output results/analysis/
+
+# Failure analysis
+beacon analyze failure \
+    --model brain_jepa \
+    --task event_boundary \
+    --output results/analysis/
+
+# Temporal analysis
+beacon analyze temporal \
+    --model swift \
+    --task emotion_ts \
+    --output results/analysis/
+```
+
+### 7.3 리포트 생성
+
+```bash
+# Capability report (단일 모델)
+beacon report capability \
+    --model swift \
+    --output results/reports/
+
+# Comparison report (다중 모델)
+beacon report comparison \
+    --models "ridge brain_jepa swift neuromamba" \
+    --output results/reports/
+
+# Full analysis report (논문용)
+beacon report full \
+    --output results/reports/paper/
+```
+
+### 7.4 추천 시스템
+
+```bash
+# 모델 추천
+beacon recommend \
+    --task "emotion tracking" \
+    --temporal-resolution "high" \
+    --data-size "small"
+
+# Input 추천
+beacon recommend input \
+    --task "event detection" \
+    --model swift
+```
+
+---
+
+## 8. Output Artifacts
+
+### 8.1 eval.yaml (기존)
+
+```yaml
+experiment_id: swift_emotion_narratives_20250110
+timestamp: "2025-01-10T14:30:22"
+
+model:
+  name: swift
+  input_type: voxel
+  params: {...}
+
+task:
+  name: emotion_tracking
+  output_type: timeseries
+  target_complexity: affective
+
+metrics:
+  correlation: 0.55
+  mse: 0.12
+```
+
+### 8.2 analysis.yaml (NEW)
+
+```yaml
+analysis_id: input_comparison_20250110
+type: input_comparison
+
+results:
+  roi_vs_voxel:
+    demographic:
+      roi: 0.85
+      voxel: 0.86
+      gap: 0.01
+      significant: false
+    perceptual:
+      roi: 0.42
+      voxel: 0.52
+      gap: 0.10
+      significant: true
+      p_value: 0.003
+
+  statistical_tests:
+    anova:
+      interaction_f: 12.3
+      interaction_p: 0.001
+
+  insights:
+    - "Voxel input shows significant advantage for perceptual tasks (+24%)"
+    - "ROI is sufficient for demographic tasks (no significant difference)"
+```
+
+### 8.3 capability_report.md (Enhanced)
+
+```markdown
+# BEACON Capability Report: SwiFT
+
+Generated: 2025-01-10
+Benchmarks: 6/6 completed
+
+---
+
+## Executive Summary
+
+SwiFT is a **multi-scale spatial integrator** that excels at tasks
+requiring local-to-global pattern integration (event detection, emotion).
+It shows moderate performance on demographic tasks and struggles with
+fine-grained temporal prediction.
+
+**Overall Rank: 2/5** (among foundation models)
+
+---
+
+## Cognitive Function Profile
+
+[Radar Chart Image]
+
+| Cognitive Level | Score | vs. Best | vs. Ridge |
+|-----------------|-------|----------|-----------|
+| Demographic | 0.84 | -5% | +3% |
+| Perceptual | 0.58 | +2% | +42% |
+| Semantic | 0.65 | -7% | +30% |
+| Affective | 0.62 | +8% | +121% |
+| Narrative | 0.58 | Best | +132% |
+
+---
+
+## Failure Mode Analysis
+
+| Failure Type | Prevalence | Impact |
+|--------------|------------|--------|
+| Cross-subject generalization | 35% | High |
+| False positives | 25% | Medium |
+| Temporal lag | 15% | Low |
+
+**Primary Issue**: Cross-subject variance
+**Root Cause**: Shifted window attention captures subject-specific patterns
+**Suggested Fix**: Subject-level normalization or contrastive pretraining
+
+---
+
+## Recommendations
+
+**Best suited for:**
+- Event boundary detection
+- Emotion tracking (continuous)
+- Multi-scale spatial analysis
+
+**Not recommended for:**
+- Tasks with small N (cross-subject issues)
+- Fine-grained temporal prediction (<1 TR resolution)
+
+**When to use SwiFT over alternatives:**
+- Use SwiFT over BrainJEPA when temporal dynamics matter
+- Use SwiFT over NeuroMamba when spatial patterns are complex
+- Use Ridge when data is limited (N<30) and interpretability needed
+```
 
 ---
 
 ## 9. Success Metrics
 
-### 9.1 Milestone 정의
+### 9.1 Milestone 정의 (Updated)
 
 | Milestone | 달성 조건 | 검증 방법 |
 |-----------|----------|----------|
-| **Alpha** | CLI로 1개 데이터셋, 1개 task, 1개 baseline 평가 가능 | `beacon run` 동작 + eval.yaml 생성 |
-| **Beta** | 3개 데이터셋, 3개 task, 2개 모델 평가 가능 | 비교 리포트 생성 |
-| **v1.0** | Full benchmark suite + Capability Report 자동 생성 | 논문 제출 가능 수준 |
-| **Adoption** | 외부 연구자 논문 10편+ 인용 | Citation 추적 |
+| **Alpha** | CLI로 1 dataset, 1 task, 1 baseline 평가 | eval.yaml 생성 |
+| **Beta** | 3 datasets, 3 tasks, 3 models + Basic analysis | 비교 리포트 |
+| **v1.0** | Full suite + **Core Scientific Questions 답변** | 논문 제출 가능 |
+| **Adoption** | 외부 인용 10편+ | Citation 추적 |
 
-### 9.2 v1.0 (논문 제출) 조건
+### 9.2 v1.0 (NeurIPS 제출) 필수 조건
 
-- [ ] 3개+ Foundation Model 평가 완료 (Brain-JEPA, SwiFT, NeuroMamba)
-- [ ] 5개 데이터셋 지원 (Narratives, Sherlock, Emo-FilM, Horikawa, 심원목)
-- [ ] 6개 Task 구현 (Sex, Age, Story ID, Surprisal, Emotion, Event)
-- [ ] Table 1 (Model × Task × Dataset) 완성
-- [ ] Capability Report 자동 생성 (Markdown)
-- [ ] GitHub 공개 + 문서화
+**Benchmark Completion:**
+- [ ] 3개+ Foundation Model 평가 완료
+- [ ] 5개 데이터셋 지원
+- [ ] 6개 Task 구현
 
-### 9.3 Performance Tiers
+**Scientific Analysis:**
+- [ ] **Q1 Answer**: ROI vs Voxel trade-off 정량화 완료
+- [ ] **Q2 Answer**: Architecture-Cognition mapping 완료
+- [ ] **Q3 Answer**: Temporal dynamics 분석 완료
+- [ ] **Q5 Answer**: Failure mode taxonomy 완료
 
-| Score Range | Tier | 해석 |
-|-------------|------|------|
-| ≥ 0.45 | Excellent | SOTA 수준, 임상 적용 가능성 |
-| 0.40 - 0.44 | Good | 경쟁력 있음, 연구 활용 적합 |
-| 0.30 - 0.39 | Fair | Baseline 이상, 개선 필요 |
-| < 0.30 | Developing | 초기 단계, 상당한 개선 필요 |
+**Output Artifacts:**
+- [ ] Table 1: Model × Task × Dataset (with insights)
+- [ ] Figure 1: 2-Axis Task Taxonomy visualization
+- [ ] Figure 2: Input comparison heatmap
+- [ ] Figure 3: Architecture-Cognition correlation matrix
+- [ ] Figure 4: Capability radar charts (per model)
+
+### 9.3 Insight Quality Metrics
+
+| Metric | Target | 측정 방법 |
+|--------|--------|----------|
+| Actionability | 80%+ | 추천이 실제 결정에 도움되는 비율 |
+| Reproducibility | 100% | 동일 설정으로 동일 결과 재현 |
+| Statistical Rigor | p<0.05 | 주요 claim의 statistical significance |
+| Coverage | 90%+ | 주요 질문에 답변 가능한 비율 |
 
 ---
 
@@ -725,14 +1200,42 @@ Alpha 실행은 다음 조건을 **모두 만족할 때만** 성공으로 간주
 
 | 위험 | 영향 | 완화 방안 |
 |------|------|----------|
-| **데이터 접근성** | 높음 | OpenNeuro 공개 데이터 우선 (Narratives, Sherlock) |
-| **Foundation Model 래핑 난이도** | 중간 | Baseline only로 MVP 시작, 점진적 확장 |
-| **커뮤니티 채택** | 중간 | 논문 발표 + GitHub 공개 + 튜토리얼 제공 |
-| **전처리 표준화 어려움** | 중간 | fMRIPrep 사전 처리된 데이터만 사용 |
+| **분석 결과가 trivial** | 높음 | 사전 파일럿으로 interesting insight 확인 |
+| **데이터 접근성** | 높음 | OpenNeuro 공개 데이터 우선 |
+| **Foundation Model 래핑** | 중간 | Baseline only로 MVP, 점진적 확장 |
+| **Statistical power 부족** | 중간 | Bootstrap, permutation test 활용 |
+| **Ceiling 추정 불확실성** | 중간 | Multiple methods 비교, confidence interval |
 
 ---
 
-## 11. Appendix
+## 11. Timeline (Milestone-based, No Dates)
+
+### Phase 1: Foundation
+- [ ] 기존 벤치마크 코드 안정화
+- [ ] 3개 Foundation Model 래핑 완료
+- [ ] 5개 데이터셋 로더 완료
+
+### Phase 2: Analysis Framework
+- [ ] Input comparison 모듈 구현
+- [ ] Ceiling estimation 모듈 구현
+- [ ] Architecture profiling 모듈 구현
+- [ ] Failure analysis 모듈 구현
+
+### Phase 3: Experiments
+- [ ] Full benchmark run (all models × all tasks)
+- [ ] ROI vs Voxel comparison experiments
+- [ ] Architecture-cognition correlation analysis
+- [ ] Temporal dynamics analysis
+
+### Phase 4: Paper
+- [ ] Main results table 완성
+- [ ] Figures 생성 (heatmaps, radar charts)
+- [ ] Capability reports 검증
+- [ ] Paper draft 작성
+
+---
+
+## 12. Appendix
 
 ### A. Dataset Summary
 
@@ -741,72 +1244,76 @@ Alpha 실행은 다음 조건을 **모두 만족할 때만** 성공으로 간주
 | Narratives | 345 | Audio stories | Surprisal | 1.5s |
 | Sherlock | 16 | Movie | Event boundary | 1.5s |
 | Emo-FilM | 30 | Movies | Emotion tracking | 1.3s |
-| Horikawa | 5 | Short videos | Emotion classification | 2.0s |
-| 심원목 | ~40 | Movie | Recall | TBD |
+| LePetitPrince | 100+ | Audio story | Prosody, Word features | 2.0s |
+| Mr. Bean | TBD | Movie | Emotion, Humor | TBD |
 
 ### B. Model Interface
 
 ```python
-class beacon.BaseModel(ABC):
+class BaseModel(ABC):
     """All models must implement this interface."""
 
-    @abstractmethod
-    def encode(self, x: Tensor) -> Tensor:
-        """
-        Encode fMRI data to representations.
+    input_type: Literal["roi", "voxel"]  # Required
 
-        Args:
-            x: (B, T, N_features) fMRI data
-        Returns:
-            (B, T, D) representations
-        """
+    @abstractmethod
+    def fit(self, X, y) -> None:
+        """Train the model."""
         pass
 
     @abstractmethod
-    def predict_scalar(self, x: Tensor) -> Tensor:
-        """
-        Predict scalar target.
-
-        Args:
-            x: (B, T, N_features) fMRI data
-        Returns:
-            (B, C) predictions
-        """
+    def predict(self, X) -> np.ndarray:
+        """Make predictions."""
         pass
 
     @abstractmethod
-    def predict_timeseries(self, x: Tensor) -> Tensor:
-        """
-        Predict timeseries target.
-
-        Args:
-            x: (B, T, N_features) fMRI data
-        Returns:
-            (B, T, C) predictions
-        """
+    def get_params(self) -> dict:
+        """Return model parameters for logging."""
         pass
 ```
 
-### C. 용어 정의
+### C. Analysis Module Interface
+
+```python
+class BaseAnalyzer(ABC):
+    """All analyzers must implement this interface."""
+
+    @abstractmethod
+    def analyze(self, results: List[EvalResult]) -> AnalysisResult:
+        """Run analysis on evaluation results."""
+        pass
+
+    @abstractmethod
+    def to_yaml(self) -> str:
+        """Export analysis to YAML."""
+        pass
+
+    @abstractmethod
+    def to_markdown(self) -> str:
+        """Export analysis to Markdown report."""
+        pass
+```
+
+### D. 용어 정의
 
 | 용어 | 정의 |
 |------|------|
 | Brain Foundation Model | 대규모 뇌 데이터로 pretrain된 딥러닝 모델 |
-| Naturalistic paradigm | 영화, 오디오 등 자연스러운 자극으로 수행하는 실험 |
-| ROI | Region of Interest, 뇌 영역 단위 신호 |
-| Voxel | 3D 공간의 최소 단위 (2mm³) |
+| Naturalistic paradigm | 영화, 오디오 등 자연스러운 자극 실험 |
+| ROI | Region of Interest, 뇌 영역 단위 신호 (450 regions) |
+| Voxel | 3D 공간 최소 단위 (96×96×96 resolution) |
 | ISC | Inter-Subject Correlation, 피험자 간 상관 |
-| Surprisal | 언어 모델 기반 예측 불확실성 |
-| Capability Report | 모델의 인지 기능별 성능 분석 리포트 |
+| Ceiling | ISC 기반 이론적 성능 상한선 |
+| Capability Profile | 모델의 인지 기능별 성능 프로파일 |
+| Failure Mode | 모델 실패 패턴 유형 (A-E) |
 
-### D. References
+### E. References
 
-- [CASP (Critical Assessment of protein Structure Prediction)](https://predictioncenter.org/)
-- [Narratives Dataset (OpenNeuro)](https://openneuro.org/datasets/ds002345)
+- [CASP](https://predictioncenter.org/) - Protein structure prediction benchmark
+- [Narratives Dataset](https://openneuro.org/datasets/ds002345)
 - [Brain-JEPA](https://github.com/Eric-LRL/Brain-JEPA)
 - [SwiFT](https://github.com/Transconnectome/SwiFT)
-- [AI4H Benchmark Hub](https://github.com/allison-eunse/ai4h-inspired-fm-benchmark-hub)
+- [Mamba](https://github.com/state-spaces/mamba)
 
 ---
 
-#beacon #prd #service-overview
+#beacon #prd #insight-driven-benchmark

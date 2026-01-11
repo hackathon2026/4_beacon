@@ -9,15 +9,16 @@
 ## Table of Contents
 
 1. [Executive Summary](#1-executive-summary)
-2. [실험 매트릭스](#2-실험-매트릭스)
-3. [기술 결정 근거](#3-기술-결정-근거)
-4. [실행 계획](#4-실행-계획)
-5. [Pretrained Checkpoints](#5-pretrained-checkpoints)
-6. [성공 기준](#6-성공-기준)
-7. [References](#7-references)
-8. [Progress Tracking](#8-progress-tracking) ⭐ **실험 결과**
-9. [Learning Notes](#9-learning-notes)
-10. [일일 로그](#10-일일-로그)
+2. **[Main Results (2026-01-10)](#2-main-results-2026-01-10)** ⭐ **최신 실험 결과**
+3. [실험 매트릭스](#3-실험-매트릭스)
+4. [기술 결정 근거](#4-기술-결정-근거)
+5. [실행 계획](#5-실행-계획)
+6. [Pretrained Checkpoints](#6-pretrained-checkpoints)
+7. [성공 기준](#7-성공-기준)
+8. [References](#8-references)
+9. [Progress Tracking](#9-progress-tracking)
+10. [Learning Notes](#10-learning-notes)
+11. [일일 로그](#11-일일-로그)
 
 ---
 
@@ -50,7 +51,32 @@ Optional (시간 되면):
 
 ---
 
-## 2. 실험 매트릭스
+## 2. Main Results (2026-01-10)
+
+> ⭐ **가장 최신 실험 결과**
+
+### Sex Classification (expand_runs, Subject-level Split)
+
+**Dataset**: LePetitPrince English (N=49 subjects × 9 runs = 441 samples)
+
+**Split**:
+- Train: 351 samples (39 subjects)
+- Test: 90 samples (10 subjects)
+
+| Model | Strategy | Params | Loss (시작→끝) | Test Bal.Acc | vs Chance |
+|-------|----------|--------|----------------|--------------|-----------|
+| PCA Ridge | - | ~2K | - | 0.58 | +0.08 |
+| Brain-JEPA | Scratch | 86M | 0.67 → 0.68 | 0.50 | ±0.00 |
+| Brain-JEPA | LP (pretrained) | 86M | 0.13 → 0.02 | **0.54** | +0.04 |
+
+**Observations**:
+- Brain-JEPA Scratch: Loss가 줄지 않음 → 학습 실패
+- Brain-JEPA LP: Loss 수렴, pretrained features에 sex 정보 일부 존재 (+0.04)
+- PCA Ridge가 Brain-JEPA보다 우수 (0.58 > 0.54)
+
+---
+
+## 3. 실험 매트릭스
 
 > **🔄 업데이트 (2026-01-10)**: NeuroMamba checkpoint 호환성 문제로 **Brain-JEPA**로 전환
 > - NeuroMamba pretrained: ❌ BLOCKED (mamba-ssm 버전 + 코드 불일치)
@@ -142,7 +168,7 @@ Phase 3: Timeseries
 
 ---
 
-## 3. 기술 결정 근거
+## 4. 기술 결정 근거
 
 ### 3.1 Seq2Seq Decoder: Cross-Attention
 
@@ -199,7 +225,7 @@ Stage 2: Fine-tuning (10-20 epochs)
 
 ---
 
-## 4. 실행 계획
+## 5. 실행 계획
 
 ### Day 1-2 (오늘~내일)
 - [x] Frame 캐시 생성 완료 (49명, 24.6분)
@@ -223,7 +249,7 @@ Stage 2: Fine-tuning (10-20 epochs)
 
 ---
 
-## 5. Pretrained Checkpoints
+## 6. Pretrained Checkpoints
 
 | Model | Variant | Path |
 |-------|---------|------|
@@ -234,7 +260,7 @@ Stage 2: Fine-tuning (10-20 epochs)
 
 ---
 
-## 6. 성공 기준
+## 7. 성공 기준
 
 | Metric | Baseline (PCA Ridge) | Target (NeuroMamba LP-FT) |
 |--------|---------------------|---------------------------|
@@ -244,7 +270,7 @@ Stage 2: Fine-tuning (10-20 epochs)
 
 ---
 
-## 7. References
+## 8. References
 
 - seq2seq-wrapper-analysis.md: Seq2Seq decoder 선택 근거
 - FINETUNING-STRATEGIES.md: Fine-tuning 전략 근거
@@ -252,7 +278,7 @@ Stage 2: Fine-tuning (10-20 epochs)
 
 ---
 
-## 8. Progress Tracking
+## 9. Progress Tracking
 
 ### 실험 결과 (2026-01-10 기준)
 
@@ -661,7 +687,7 @@ scripts/
 
 ---
 
-## 9. Learning Notes
+## 10. Learning Notes
 
 ### LP vs LP-FT 차이
 
@@ -744,7 +770,7 @@ ValueError: n_components=50 must be between 0 and min(n_samples, n_features)=39
 
 ---
 
-## 10. 일일 로그
+## 11. 일일 로그
 
 ### 2026-01-10 (Day 1)
 
