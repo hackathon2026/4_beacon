@@ -39,6 +39,8 @@ Curated fMRI datasets for brain foundation model benchmarking.
 **Status Legend**: ✅ Ready | 🔄 fMRIPrep 진행중 | ⏸️ Blocked | 📦 Raw/Need preprocessing
 
 > 📋 **Annotation 상세 정보**: [DATASETS-ANNOTATION.md](./DATASETS-ANNOTATION.md) - 각 annotation의 출처(Individual vs External), 측정 방법, Reference 정리
+>
+> 🎯 **우선순위 평가**: [DATASETS-PRIORITY.md](./DATASETS-PRIORITY.md) - NeurIPS v1.0 추천 데이터셋, 평가 프레임워크, PRD 질문 커버리지
 
 **Storage Notes**:
 - **Raw**: 전체 BIDS 데이터셋 크기 (anat + func + auxiliary files)
