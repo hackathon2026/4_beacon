@@ -20,8 +20,10 @@
 | **Functions** | Component Process Model (50 emotion items), Valence/Arousal, Physiological integration |
 | **Physiological** | ✅ Heart Rate, Respiration, EDA (피부전도) |
 | **Resting-state** | ✅ 포함 |
-| **Status** | 📦 Raw (fMRIPrep 필요) |
-| **Path** | `/storage/connectome/kimbo/ds004892/` (다운로드 필요) |
+| **Status** | ✅ Ready (preprocessing + mriqc + physioqc 완료) |
+| **Path (brain_data)** | `/storage/bigdata/Emo-FilM/brain_data/` |
+| **Path (annotations)** | `/storage/bigdata/Emo-FilM/annotations/` |
+| **Size** | 729G (전체) |
 
 **Key Papers**:
 - [Morgenroth et al. (2025) *Sci Data*](https://doi.org/10.1038/s41597-025-04803-5) — Dataset paper
@@ -54,8 +56,9 @@
 
 **⚠️ Notes**:
 - N=30으로 BM-SEX, BM-AGE는 경계선 (participants.tsv 확인 필요)
-- fMRI (ds004892)와 Annotation (ds004872) 별도 다운로드 필요
-- Physio data 전처리 필요 (BIDS physio format)
+- **데이터 구조**: `/storage/bigdata/Emo-FilM/` 아래에 `brain_data/`와 `annotations/` 분리
+- **Derivatives**: `brain_data/derivatives/` 아래에 `preprocessing/`, `mriqc/`, `physioqc/` 완료
+- Physio data 전처리는 `physioqc/` 완료, fMRI 전처리는 `preprocessing/` 완료
 
 **Comprehensive Report**: `docs/datasets/emofilm/emofilm-ds004892-comprehensive-report.md`
 

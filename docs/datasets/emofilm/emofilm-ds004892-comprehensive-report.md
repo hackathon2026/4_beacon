@@ -45,8 +45,8 @@
 | **Annotation Items** | 50개 정서 항목 (감정, 평가, 동기, 표현 등) |
 | **Physiological Data** | ✅ 심박수, 호흡, 피부전도도 (EDA) |
 | **Resting-state** | ✅ 포함 |
-| **Preprocessing** | 📦 Raw (fMRIPrep 필요) |
-| **Storage** | (확인 필요) |
+| **Preprocessing** | ✅ 완료 (preprocessing + mriqc + physioqc) |
+| **Storage** | `/storage/bigdata/Emo-FilM/` (729G) |
 | **BIDS Version** | 1.x |
 
 ---
@@ -57,17 +57,19 @@
 |------|------|
 | **OpenNeuro (fMRI)** | https://openneuro.org/datasets/ds004892 |
 | **OpenNeuro (Annotations)** | https://openneuro.org/datasets/ds004872 |
-| **Local (다운로드 필요)** | `/storage/connectome/kimbo/ds004892/` (fMRI) |
-| **Local (다운로드 필요)** | `/storage/connectome/kimbo/ds004872/` (Annotations) |
+| **Local (fMRI)** | `/storage/bigdata/Emo-FilM/brain_data/` ✅ |
+| **Local (Annotations)** | `/storage/bigdata/Emo-FilM/annotations/` ✅ |
+| **Total Size** | 729G |
 
-### 주요 파일
+### 주요 폴더
 
-| 파일/폴더 | 설명 |
-|----------|------|
-| `sub-01/ ~ sub-30/` | 30명 피험자 fMRI 데이터 |
-| `derivatives/` | 전처리 결과 (있는 경우) |
-| `stimuli/` | 영화 자극 정보 |
-| `physio/` | 생리학적 데이터 (HR, Resp, EDA) |
+| 폴더 | 설명 |
+|------|------|
+| `brain_data/sub-S01 ~ sub-S30/` | 30명 피험자 fMRI 데이터 (ses-1~4) |
+| `brain_data/derivatives/preprocessing/` | fMRIPrep 전처리 결과 ✅ |
+| `brain_data/derivatives/mriqc/` | fMRI 품질 관리 ✅ |
+| `brain_data/derivatives/physioqc/` | 생리학적 데이터 QC ✅ |
+| `annotations/sub-*` | 44명 rater annotation 데이터 |
 
 ---
 
@@ -345,12 +347,12 @@ ds004872/
 
 | 항목 | Expected | Status |
 |------|----------|--------|
-| fMRI Subjects | 30 | ⏳ 다운로드 필요 |
-| Annotation Raters | 44 | ⏳ 다운로드 필요 |
-| T1w per subject | 1 | ⏳ 다운로드 필요 |
-| Rest runs per subject | 1 | ⏳ 다운로드 필요 |
-| Movie runs per subject | ~14 | ⏳ 다운로드 필요 |
-| Physio per subject | Yes | ⏳ 다운로드 필요 |
+| fMRI Subjects | 30 | ✅ 다운로드 완료 (sub-S01 ~ sub-S30) |
+| Annotation Raters | 44 | ✅ 다운로드 완료 (44 raters) |
+| T1w per subject | 1 | ✅ 완료 |
+| Rest runs per subject | 1 | ✅ 완료 |
+| Movie runs per subject | ~14 | ✅ 완료 (4 sessions) |
+| Physio per subject | Yes | ✅ 완료 |
 
 ---
 
@@ -358,9 +360,10 @@ ds004872/
 
 | 항목 | 값 | Status |
 |------|-----|--------|
-| **Pipeline** | 없음 | 📦 fMRIPrep 필요 |
-| **Output Space** | N/A | - |
-| **Subjects** | 0/30 | ❌ |
+| **Preprocessing** | `/storage/bigdata/Emo-FilM/brain_data/derivatives/preprocessing/` | ✅ 완료 |
+| **MRIQC** | `/storage/bigdata/Emo-FilM/brain_data/derivatives/mriqc/` | ✅ 완료 |
+| **PhysioQC** | `/storage/bigdata/Emo-FilM/brain_data/derivatives/physioqc/` | ✅ 완료 |
+| **Subjects** | 30/30 | ✅ |
 
 ---
 
@@ -718,23 +721,24 @@ y = emotion_labels  # (n_trs,) - 6 classes
 
 # Part VIII: Preprocessing Methodology (전처리 방법론)
 
-## 8.1 fMRIPrep 설정
+## 8.1 전처리 현황 (✅ 완료)
 
 | 항목 | 값 |
 |------|-----|
-| **Pipeline** | fMRIPrep 23.2.1 (권장) |
-| **Output Space** | MNI152NLin2009cAsym:res-2 |
-| **SDC** | PhaseEncodingDirection 확인 후 결정 |
-| **FreeSurfer** | `--fs-no-reconall` |
-| **Status** | 📦 필요 (30 subjects) |
+| **Pipeline** | 이미 전처리 완료 (원 연구팀 제공) |
+| **위치** | `/storage/bigdata/Emo-FilM/brain_data/derivatives/` |
+| **Preprocessing** | `preprocessing/` - fMRI 전처리 완료 |
+| **MRIQC** | `mriqc/` - 품질 관리 완료 |
+| **PhysioQC** | `physioqc/` - 생리학적 데이터 QC 완료 |
+| **Subjects** | 30/30 완료 |
 
-### 예상 시간
+### 전처리 상세
 
-| 항목 | 값 |
-|------|-----|
-| Subjects | 30 |
-| 예상 시간/subject | ~1.5-2h |
-| **Total** | **~45-60h (~2-2.5일)** |
+| 폴더 | 내용 | Status |
+|------|------|--------|
+| `preprocessing/sub-S01 ~ sub-S30/` | 각 피험자 전처리 결과 | ✅ |
+| `mriqc/sub-S01 ~ sub-S30/` | 각 피험자 QC 보고서 | ✅ |
+| `physioqc/sub-S01 ~ sub-S30/` | 각 피험자 생리학적 QC | ✅ |
 
 ---
 
@@ -843,11 +847,11 @@ def align_emotion_to_tr(emotion_df, n_trs, tr_ms, emotion_sampling_rate):
 
 # Part X: Implementation Checklist (구현 체크리스트)
 
-## Phase 0: 데이터 다운로드
+## Phase 0: 데이터 다운로드 ✅ 완료
 
-- [ ] ds004892 (fMRI) 다운로드
-- [ ] ds004872 (Annotations) 다운로드
-- [ ] 파일 구조 확인
+- [x] ds004892 (fMRI) 다운로드 → `/storage/bigdata/Emo-FilM/brain_data/`
+- [x] ds004872 (Annotations) 다운로드 → `/storage/bigdata/Emo-FilM/annotations/`
+- [x] 파일 구조 확인 (30 subjects, 44 raters)
 
 ## Phase 1: Dataset Class 구현
 
@@ -861,12 +865,12 @@ def align_emotion_to_tr(emotion_df, n_trs, tr_ms, emotion_sampling_rate):
   - [ ] `load_emotion_annotations()` - 정서 annotation
   - [ ] `get_consensus_ratings()` - 합의 평정
 
-## Phase 2: Preprocessing
+## Phase 2: Preprocessing ✅ 완료
 
-- [ ] 촬영 파라미터 확인 (TR 등)
-- [ ] fMRIPrep 스크립트 작성
-- [ ] fMRIPrep 실행 (30 subjects)
-- [ ] QC 확인
+- [x] 촬영 파라미터 확인 (TR 등)
+- [x] fMRIPrep 전처리 완료 (`derivatives/preprocessing/`)
+- [x] MRIQC 완료 (`derivatives/mriqc/`)
+- [x] PhysioQC 완료 (`derivatives/physioqc/`)
 
 ## Phase 3: Timeseries Tasks
 
@@ -922,12 +926,14 @@ def align_emotion_to_tr(emotion_df, n_trs, tr_ms, emotion_sampling_rate):
 
 ---
 
-> **문서 버전**: v1.0
-> **작성일**: 2026-01-10
+> **문서 버전**: v1.1
+> **작성일**: 2026-01-11 (updated)
 > **작성자**: Claude (with Bogyeom)
 > **목적**: BEACON Benchmark용 Emo-FilM (ds004892/ds004872) 통합 문서화
+> **현재 상태**: ✅ 데이터 다운로드 및 전처리 완료
+> **저장 위치**: `/storage/bigdata/Emo-FilM/` (729G)
 > **다음 단계**:
->   1. 데이터 다운로드 (`openneuro download ds004892 ds004872`)
->   2. 촬영 파라미터 확인 (TR, participants.tsv)
->   3. fMRIPrep 실행
+>   1. ~~데이터 다운로드~~ ✅ 완료
+>   2. ~~fMRIPrep 실행~~ ✅ 완료 (preprocessing + mriqc + physioqc)
+>   3. `EmoFilMDataset` 클래스 구현
 >   4. BM-VALENCE-TS, BM-AROUSAL-TS task 구현 (핵심)

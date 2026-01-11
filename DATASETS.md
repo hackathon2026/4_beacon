@@ -2,39 +2,39 @@
 
 Curated fMRI datasets for brain foundation model benchmarking.
 
-> **Last Updated**: 2026-01-10
+> **Last Updated**: 2026-01-11
 
 ---
 
 ## Master Table
 
-| Dataset | Modality | Rest | Domains | Functions | ID | N | TR | Scanner | Raw | Deriv | Status |
-|---------|----------|------|---------|-----------|-----|---|-----|---------|-----|-------|--------|
-| **Narratives** | Audio+Lang | ❌ | Language > Narrative | Semantic, Predictive coding, ISC | ds002345 | 345 | 1.5s | 3T Siemens | 1.1T | 962G | ✅ |
-| **Le Petit Prince** | Audio+Lang | ❌ | Language | Semantic, Syntactic, Cross-lingual | ds003643 | 112 | 2.0s | 3T | 460G | 314G | ✅ |
-| **Sherlock** | AV+Lang | ❌ | Narrative > Memory | Event segmentation, Episodic recall | ds001132 | 16 | 1.5s | 3T | 107G | 91G | ✅ |
-| **Mr. Bean** | Visual | ❌ | Memory > Narrative | Temporal sequencing, Hippocampus | ds005215 | 53 | 1.0s | 3T | 192G | 145G | ✅ |
-| **SONG** | AV+Lang | ✅ | Engagement > Emotion | Attention, State dynamics | ds004592 | 27 | 1.0s | 3T | 565G | ~500G | ✅ |
-| **LPP Multi-talker 7T** | Audio+Lang | ❌ | Language > Attention | Cocktail party, Speech segregation | ds005345 | 26 | 1.0s | **7T** Siemens | 406G | 236G | ✅ |
-| **UT Austin NL** | Audio+Lang | ❌ | Language | Semantic encoding/decoding | ds003020 | 8 | 2.0s | 3T Siemens | 735G | 123G | ✅ |
-| Forrest Gump 7T | Audio+Lang | ❌ | Language > Narrative | Auditory cognition, Music | ds000113 | 20 | 2.0s | **7T** | 422G | - | ⏸️ |
-| Love Playlist | AV+Lang | ❌ | Memory > Social | Memorability, Social novelty | ds005468 | 24 | 1.0s | 3T | 21G | - | ⏸️ |
-| Stanford Emotional | AV+Lang | ❌ | Emotion > Social | Empathy, Intent/Inference | ds006111 | 100 | 2.0s | 3T | 25G | - | ⏸️ T1w 없음 |
-| **Public Speaking** | AV+Lang | ❌ | Engagement > Language | Neural synchrony, Engagement | ds005920 | 31 | 1.0s | 3T Prisma | 300G | 241G | ✅ |
-| Natural Dialogue | Audio+Lang | ❌ | Language > Social | Speech production, Temporal | ds004669 | ? | ? | 3T | 438G | - | 📦 |
-| **NNDb** | AV+Lang | ✅ | Engagement > Vision | Passive viewing, NIH Toolbox | ds002837 | 86 | ? | 3T | 1.2T | 1.1T | ✅ |
-| FilmFestival | AV+Lang | ❌ | Memory > Emotion | Recall, Arousal | ds004042 | ? | ? | 3T | 2M | - | 📦 |
-| **Emo-FiLM** | AV+Lang | ✅ | Emotion | CPM 50-item, Physio | ds004892 | 30 | ~2s | 3T | (미다운로드) | - | 📦 |
-| **REELMO** | AV+Lang | ❌ | Emotion | 20D Affect, Personality | - | 20 | (TBD) | 3T | 51G | - | 📦 |
-| Game of Thrones | AV+Lang | ❌ | Social > Vision | Face perception, Person ID | ds004848 | ? | ? | 3T | 20G | - | 📦 |
-| ParanoiaStory | Audio+Lang | ✅ | Emotion > Social | Paranoia trait, Social interpretation, ISC | ds001338 | 22 | 1.0s | 3T Siemens | 101G | 78G | ✅ |
-| **Grand Budapest Hotel** | AV+Lang | ❌ | Social > Narrative | Face processing, Event structure | ds003017 | 25 | 1.0s | 3T Prisma | 230G | 203G | ✅ |
-| **GBU Temporal Learning** | AV+Lang | ❌ | Memory > Narrative | Temporal structure, Learning | ds001545 | 30 | 1.5s | 3T Prisma | 109G | 82G | ✅ |
-| Pippi on the Run | AV+Lang | ❌ | Narrative | Multimodal, Language mapping | ds003688 | 30 | ? | 3T | 16G | - | 📦 |
-| **HCP 7T Movie** | AV | ✅ | Vision > Cognition | Fluid Intelligence, Personality (HCP) | HCP | 184 | 1.0s | **7T** | (ConnectomeDB) | ✅ HCP Pipeline | 📦 |
-| **NSD** | Visual | ❌ | Vision | Object/Scene, DNN-Brain | NSD | 8 | 1.6s | **7T** | (AWS) | ✅ GLMsingle | 📦 |
-| **THINGS-fMRI** | Visual | ❌ | Vision | Object recognition, RSA | ds004192 | 3 | 1.5s | 3T Siemens | 146G | ✅ | ✅ |
-| BOLD Moments | Visual | ❌ | Vision | Short event, Action | ds005165 | 10 | ? | 3T | 896G | - | 📦 |
+| Dataset | Modality | Rest | Domains | Functions | ID | N | TR | Scanner | Raw | Deriv | Clinical | Status |
+|---------|----------|------|---------|-----------|-----|---|-----|---------|-----|-------|----------|--------|
+| **Narratives** | Audio+Lang | ❌ | Language > Narrative | Semantic, Predictive coding, ISC | ds002345 | 345 | 1.5s | 3T Siemens | 1.1T | 962G | - | ✅ |
+| **Le Petit Prince** | Audio+Lang | ❌ | Language | Semantic, Syntactic, Cross-lingual | ds003643 | 112 | 2.0s | 3T | 460G | 314G | - | ✅ |
+| **Sherlock** | AV+Lang | ❌ | Narrative > Memory | Event segmentation, Episodic recall | ds001132 | 16 | 1.5s | 3T | 107G | 91G | - | ✅ |
+| **Mr. Bean** | Visual | ❌ | Memory > Narrative | Temporal sequencing, Hippocampus | ds005215 | 53 | 1.0s | 3T | 192G | 145G | - | ✅ |
+| **SONG** | AV+Lang | ✅ | Engagement > Emotion | Attention, State dynamics | ds004592 | 27 | 1.0s | 3T | 565G | ~500G | - | ✅ |
+| **LPP Multi-talker 7T** | Audio+Lang | ❌ | Language > Attention | Cocktail party, Speech segregation | ds005345 | 26 | 1.0s | **7T** Siemens | 406G | 236G | - | ✅ |
+| **UT Austin NL** | Audio+Lang | ❌ | Language | Semantic encoding/decoding | ds003020 | 8 | 2.0s | 3T Siemens | 735G | 123G | - | ✅ |
+| Forrest Gump 7T | Audio+Lang | ❌ | Language > Narrative | Auditory cognition, Music | ds000113 | 20 | 2.0s | **7T** | 422G | - | - | ⏸️ |
+| Love Playlist | AV+Lang | ❌ | Memory > Social | Memorability, Social novelty | ds005468 | 24 | 1.0s | 3T | 21G | - | - | ⏸️ |
+| Stanford Emotional | AV+Lang | ❌ | Emotion > Social | Empathy, Intent/Inference | ds006111 | 100 | 2.0s | 3T | 25G | - | - | ⏸️ T1w 없음 |
+| **Public Speaking** | AV+Lang | ❌ | Engagement > Language | Neural synchrony, Engagement | ds005920 | 31 | 1.0s | 3T Prisma | 300G | 241G | - | ✅ |
+| Natural Dialogue | Audio+Lang | ❌ | Language > Social | Speech production, Temporal | ds004669 | ? | ? | 3T | 438G | - | - | 📦 |
+| **NNDb** | AV+Lang | ✅ | Engagement > Vision | Passive viewing, NIH Toolbox | ds002837 | 86 | ? | 3T | 1.2T | 1.1T | - | ✅ |
+| FilmFestival | AV+Lang | ❌ | Memory > Emotion | Recall, Arousal | ds004042 | ? | ? | 3T | 2M | - | - | 📦 |
+| **Emo-FiLM** | AV+Lang | ✅ | Emotion | CPM 50-item, Physio | ds004892 | 30 | ~2s | 3T | 729G | ✅ | - | ✅ |
+| **REELMO** | AV+Lang | ❌ | Emotion | 20D Affect, Personality | - | 20 | (TBD) | 3T | 51G | - | - | 📦 |
+| **Game of Thrones** | AV+Lang | ❌ | Social > Vision | Face perception, Person ID, Prosopagnosia | ds004848 | 73 | 2.0s | 3T Prisma | 20G | 138G | **DP 28/73 (38%)** | ✅ |
+| ParanoiaStory | Audio+Lang | ✅ | Emotion > Social | Paranoia trait, Social interpretation, ISC | ds001338 | 22 | 1.0s | 3T Siemens | 101G | 78G | - | ✅ |
+| **Grand Budapest Hotel** | AV+Lang | ❌ | Social > Narrative | Face processing, Event structure | ds003017 | 25 | 1.0s | 3T Prisma | 230G | 203G | - | ✅ |
+| **GBU Temporal Learning** | AV+Lang | ❌ | Memory > Narrative | Temporal structure, Learning | ds001545 | 30 | 1.5s | 3T Prisma | 109G | 82G | - | ✅ |
+| Pippi on the Run | AV+Lang | ❌ | Narrative > Language | Multimodal, Language mapping | ds003688 | 30 | 0.6s | 3T Philips | 16G | - | **Epilepsy 63/63** | 📦 |
+| **HCP 7T Movie** | AV | ✅ | Vision > Cognition | Fluid Intelligence, Personality (HCP) | HCP | 184 | 1.0s | **7T** | (ConnectomeDB) | ✅ HCP Pipeline | - | 📦 |
+| **NSD** | Visual | ❌ | Vision | Object/Scene, DNN-Brain | NSD | 8 | 1.6s | **7T** | (AWS) | ✅ GLMsingle | - | 📦 |
+| **THINGS-fMRI** | Visual | ❌ | Vision | Object recognition, RSA | ds004192 | 3 | 1.5s | 3T Siemens | 146G | ✅ | - | ✅ |
+| BOLD Moments | Visual | ❌ | Vision | Short event, Action | ds005165 | 10 | ? | 3T | 896G | - | - | 📦 |
 
 **Status Legend**: ✅ Ready | 🔄 fMRIPrep 진행중 | ⏸️ Blocked | 📦 Raw/Need preprocessing
 
@@ -123,14 +123,15 @@ Curated fMRI datasets for brain foundation model benchmarking.
 /storage/connectome/kimbo/ds001545/derivatives/    # GBU Temporal Learning (fMRIPrep 23.2.1)
 /storage/connectome/kimbo/ds005920/derivatives/    # Public Speaking (fMRIPrep 23.2.1)
 /storage/connectome/kimbo/ds002837/derivatives/    # NNDb (fMRIPrep)
+/storage/connectome/kimbo/ds004848/derivatives/    # Game of Thrones (fMRIPrep 23.2.1, Clinical: DP)
+/storage/bigdata/Emo-FilM/brain_data/derivatives/  # Emo-FiLM (preprocessing + mriqc + physioqc 완료)
 
 # Raw/Blocked
 /storage/connectome/kimbo/ds000113/                # Forrest Gump 7T (⏸️ Partial brain coverage)
 /storage/connectome/kimbo/ds004669/                # Natural Dialogue (📦 Raw)
 /storage/connectome/kimbo/ds005468/                # Love Playlist (⏸️ annotation 미공개)
 /storage/connectome/kimbo/ds004042/                # FilmFestival (📦 Raw)
-/storage/connectome/kimbo/ds004848/                # Game of Thrones (📦 Raw)
-/storage/connectome/kimbo/ds003688/                # Pippi on the Run (📦 Raw)
+/storage/connectome/kimbo/ds003688/                # Pippi on the Run (📦 Raw, Clinical: Epilepsy, PRESTO sequence)
 /storage/connectome/kimbo/ds005165/                # BOLD Moments (📦 Raw, 896G)
 /storage/connectome/kimbo/REELMO/                  # REELMO (📦 Raw, 51G)
 ```
@@ -180,11 +181,29 @@ singularity run fmriprep-23.2.1.sif \
 | GBU Temporal Learning | `--use-syn-sdc` | Fieldmaps available, discard first 3 volumes |
 | Public Speaking | `--use-syn-sdc` | PhaseEncodingDirection 있음 (A>>P), 31 subjects |
 | ParanoiaStory | `--ignore fieldmaps` | No PhaseEncodingDirection, 22/22 subjects |
+| Game of Thrones | Fieldmap-based | Magnitude + phasediff available, 73/73 subjects, **Clinical: DP** |
+| Pippi on the Run | `--use-syn-sdc` | **⚠️ PRESTO sequence (TR=0.6s, 3D)**, fMRIPrep 호환성 확인 필요, **Clinical: Epilepsy** |
+| Emo-FiLM | N/A | **이미 전처리 완료** (preprocessing + mriqc + physioqc), 30 subjects, annotations 44 raters |
+
+---
+
+## Clinical Sample Legend
+
+BEACON 내 임상 샘플을 포함하는 데이터셋:
+
+| Dataset | Condition | N (Clinical/Total) | Ratio | Notes |
+|---------|-----------|-------------------|-------|-------|
+| **Game of Thrones** | Developmental Prosopagnosia (DP) | 28/73 | 38% | Face-blind patients, Control group 포함 |
+| **Pippi on the Run** | Epilepsy | 63/63 | 100% | 수술 전 언어 맵핑 목적, iEEG+fMRI multimodal |
+
+**Note**: 대부분의 데이터셋은 Healthy Controls만 포함
 
 ---
 
 ## Changelog
 
+- **2026-01-11**: Emo-FiLM (ds004892) ✅ Ready - `/storage/bigdata/Emo-FilM/`에 다운로드 완료, 전처리 완료 (preprocessing + mriqc + physioqc), 729G
+- **2026-01-11**: Game of Thrones (ds004848) ✅ Ready - fMRIPrep 23.2.1 완료 (73/73, 138G), **Clinical Sample 칼럼 추가** (DP, Epilepsy)
 - **2026-01-10**: Public Speaking (ds005920) ✅ Ready - fMRIPrep 23.2.1 완료 (31/31), NNDb (ds002837) ✅ Ready 추가 (86명)
 - **2026-01-10**: 용량 정보 검증 및 수정 (du -sh 실측치 반영, 총 Ready: Raw 5.6TB, Deriv 4.1TB)
 - **2026-01-10**: DATASETS.md 분할 - 7개 도메인별 파일로 분리
