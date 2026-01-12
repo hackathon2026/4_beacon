@@ -1,12 +1,20 @@
 # Peak-Aware Evaluation for Naturalistic fMRI Timeseries
 
 > Created: 2025-01-04
-> Status: Research Plan
+> Updated: 2025-01-11
+> Status: Research Plan + Empirical Evidence
 > Related: SEED paper (arXiv:2503.06437)
 
 ---
 
 ## 목차 (Table of Contents)
+
+0. [실증 증거: Flat Prediction 문제](#0-실증-증거-flat-prediction-문제) ⭐ NEW
+   - 0.1 실험 배경
+   - 0.2 Zero-Inflation 분포
+   - 0.3 Flat Prediction 현상
+   - 0.4 Metric의 모순: 좋은 MSE, 나쁜 예측
+   - 0.5 핵심 질문: Human Alignment란?
 
 1. [문제 정의](#1-문제-정의)
    - 1.1 현재 Metric의 한계
@@ -47,6 +55,232 @@
    - 7.3 잠재적 논문
 
 8. [References](#8-references)
+
+---
+
+## 0. 실증 증거: Flat Prediction 문제 ⭐
+
+> **핵심 발견**: SwiFT Foundation Model이 Healthy Brain Network 데이터에서 emotion timeseries를 예측할 때,
+> **Peak를 전혀 맞추지 못하고 평평한 선(flat prediction)을 출력**한다.
+> 그런데 **MSE는 낮고, Correlation도 있다**. 이게 문제다.
+
+### 0.1 실험 배경
+
+**데이터셋**: Healthy Brain Network (HBN)
+- Task: 영화 시청 중 fMRI → 감정 강도 예측
+- 7가지 감정: Anger, Happy, Fear, Sad, Excited, Positive, Negative
+- 피험자: 200+ subjects
+- 시간: 750 TRs (~10분 영화)
+
+**모델**: SwiFT (Swin Transformer for fMRI)
+- Pretrained on large-scale fMRI
+- Fine-tuned for emotion regression
+
+**실험 위치**: `/scratch/connectome/kimbo/SwiFT-IO-4-v9/SwiFT-IO/`
+
+### 0.2 Zero-Inflation 분포
+
+**감정 annotation의 대부분이 0이다 (Zero-Inflated Data)**
+
+| Emotion | Zero % | Non-Zero % | 난이도 |
+|---------|--------|------------|--------|
+| **Sad** | **90.1%** | 9.9% | 극히 어려움 |
+| Excited | 78.1% | 21.9% | 어려움 |
+| Happy | 76.0% | 24.0% | 어려움 |
+| Fear | 75.3% | 24.7% | 어려움 |
+| Negative | 66.4% | 33.6% | 보통 |
+| Anger | 64.4% | 35.6% | 보통 |
+| **Positive** | **38.7%** | 61.3% | 비교적 쉬움 |
+
+**시각화**: `SwiFT-IO/analysis/target_distribution/zero_inflation_bar.png`
+
+**의미**:
+- Sad의 경우, 750 TRs 중 676개가 0, 단 74개만 non-zero
+- 모델이 "항상 0을 예측"해도 90%는 맞음
+- 이게 **Lazy Predictor**가 가능한 이유
+
+### 0.3 Flat Prediction 현상
+
+**실제 예측 결과를 보면**:
+
+#### Case 1: Sad 감정 (90% zero)
+
+```
+시각화: SwiFT-IO/analysis/plots/top1_subjects/opr6oq97_Sad_NDARTK357VHL_prediction_vs_target.png
+
+Ground Truth (파란색):
+   │
+27 │                    ████
+   │                   █    █
+15 │ ██                █
+   │█  █    ██
+ 0 │────────────────────────────────────────> time
+
+Prediction (빨간색):
+   │
+ 1 │ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 0 │────────────────────────────────────────> time
+   (거의 평평한 선)
+
+Metrics:
+- MSE: 10.59
+- MAE: 0.97
+- Correlation: 0.54  ← "괜찮아 보이는" 수치
+```
+
+**문제**:
+- Ground truth에 intensity 27까지 치솟는 peak가 있음
+- 모델은 그냥 0~1 사이에서 약간 변동
+- **Peak를 전혀 못 맞추는데 Correlation이 0.54?**
+
+#### Case 2: Positive 감정 (39% zero)
+
+```
+시각화: SwiFT-IO/analysis/plots/top1_subjects/opr6oq97_Positive_NDARMZ366UY8_prediction_vs_target.png
+
+Ground Truth (파란색):
+   │    █
+ 7 │   ██  █    █ █   █  █       █
+   │ █    █ █  █   █ █  █ █   █ █
+ 3 │█ █  █   ██  █   █    █ ██ █  █
+   │  █        █           █
+ 0 │────────────────────────────────────────> time
+
+Prediction (빨간색):
+   │
+0.5│ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+0.2│
+ 0 │────────────────────────────────────────> time
+   (평평한 선)
+
+Metrics:
+- MSE: 2.94
+- MAE: 1.10
+- Correlation: 0.18
+```
+
+**문제**:
+- Ground truth는 0~7.4 사이로 변동
+- 모델은 0.2~0.5 사이에서 **평평하게** 예측
+- 변동 자체를 포착하지 못함
+
+### 0.4 Metric의 모순: 좋은 MSE, 나쁜 예측
+
+**왜 이런 일이 발생하는가?**
+
+```python
+# Sad 예시 (90% zero)
+ground_truth = [0, 0, 0, 0, 27, 0, 0, 0, 0, 0]  # 1개만 non-zero
+prediction   = [0, 0, 0, 0,  0, 0, 0, 0, 0, 0]  # 전부 0 (lazy)
+
+# MSE 계산
+mse = mean((ground_truth - prediction)²)
+    = (0 + 0 + 0 + 0 + 729 + 0 + 0 + 0 + 0 + 0) / 10
+    = 72.9
+
+# 이게 "나쁜" MSE인가?
+# 만약 모델이 평균값(2.7)을 예측했다면:
+prediction_mean = [2.7, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7]
+mse_mean = mean((ground_truth - prediction_mean)²)
+         = (7.29 * 9 + (27-2.7)²) / 10
+         = (65.61 + 591.36) / 10
+         = 65.7
+
+# 평균 예측이 MSE 더 낮음!
+```
+
+**핵심 문제**:
+
+| Metric | Lazy Predictor | 실제 좋은 예측 | 누가 이기나? |
+|--------|----------------|---------------|--------------|
+| **MSE** | 낮음 (0 맞춤) | 높을 수 있음 (peak에서 오차) | **Lazy 승** |
+| **MAE** | 낮음 | 높을 수 있음 | **Lazy 승** |
+| **Correlation** | 정의 안됨 or 낮음 | 높음 | 좋은 예측 승 |
+
+**결론**: MSE/MAE는 zero-inflated data에서 **lazy predictor를 선호**한다.
+
+### 0.5 핵심 질문: Human Alignment란?
+
+**SEED 논문이 한 것**:
+```
+Vision Domain:
+- Ground truth: 원본 이미지
+- Prediction: 재구성 이미지
+- Human Question: "이 두 이미지가 얼마나 비슷한가?" (1-5점)
+- Metric Validation: 어떤 metric이 human 점수와 잘 맞는가?
+```
+
+**우리 상황이 다른 점**:
+```
+fMRI Domain:
+- Ground truth: 감정 annotation (이미 사람이 만든 것)
+- Prediction: 모델이 예측한 감정 시계열
+- Human Question: ???
+```
+
+**핵심 insight**:
+
+감정 annotation 자체가 **"이 시점에 이런 감정이 있다"는 사람의 판단**이다.
+
+그래서 **좋은 metric**이란:
+- **"사람의 감정 판단에서 중요한 것"을 잘 측정하는 metric**
+
+**사람의 감정 인식에서 중요한 것은 무엇인가?**
+
+| 측면 | 설명 | 기존 Metric | 우리의 가설 |
+|------|------|-------------|-------------|
+| **Peak 발생** | "이 순간에 감정이 있었다" | MSE는 무시 | Detection F1 |
+| **Peak 강도** | "얼마나 강한 감정이었나" | MSE는 평균화 | NonZero MAE |
+| **Peak 시점** | "정확히 언제?" | Correlation이 예민 | Phase-Tolerant |
+
+**Human Alignment의 진짜 의미**:
+
+```
+질문: "Peak를 맞추는 게 중요하다"는 가정이 맞는가?
+
+검증 방법:
+1. 두 prediction을 사람에게 보여줌
+   - Prediction A: Peak 시점은 맞지만 강도가 다름
+   - Prediction B: 전체적으로 평평하지만 MSE가 낮음
+
+2. "어느 게 더 좋은 예측인가?" 물어봄
+
+3. 사람이 A를 선호하면 → Peak-aware metric이 human-aligned
+   사람이 B를 선호하면 → MSE가 human-aligned
+```
+
+**우리의 강한 가설**:
+> 사람은 "중요한 순간(peak)의 오차"에 더 민감하다.
+> MSE는 "평균적 오차"를 측정하지만, 사람은 그렇게 판단하지 않는다.
+> 따라서 **Peak-aware metric이 human judgment와 더 일치**할 것이다.
+
+**이 가설을 검증하는 것이 SEED 저자와의 협업 핵심**이다.
+
+### 0.6 요약: 왜 새로운 Metric이 필요한가
+
+```
+현재 상황:
+┌─────────────────────────────────────────────────────┐
+│ SwiFT Model → Flat Prediction → MSE 낮음           │
+│                                 ↓                   │
+│                          "좋은 모델"로 평가됨        │
+│                                 ↓                   │
+│                    실제로는 Peak를 전혀 못 맞춤      │
+└─────────────────────────────────────────────────────┘
+
+필요한 것:
+┌─────────────────────────────────────────────────────┐
+│ 새로운 Metric이 Peak를 맞추는지 평가해야 함         │
+│                                                     │
+│ 후보:                                               │
+│ - NonZero MAE: Peak 값에서만 오차 측정              │
+│ - Detection F1: Peak 발생 여부 측정                 │
+│ - Phase-Tolerant Corr: 시점 오차 허용               │
+│                                                     │
+│ 검증 필요:                                          │
+│ - 이 metrics가 human judgment와 일치하는가?         │
+└─────────────────────────────────────────────────────┘
+```
 
 ---
 

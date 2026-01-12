@@ -51,28 +51,46 @@ Optional (시간 되면):
 
 ---
 
-## 2. Main Results (2026-01-10)
+## 2. Main Results (2026-01-11 Updated)
 
-> ⭐ **가장 최신 실험 결과**
+> ⭐ **가장 최신 실험 결과** (결과 파일 기반 검증 완료)
 
-### Sex Classification (expand_runs, Subject-level Split)
+### Dataset: LePetitPrince English
 
-**Dataset**: LePetitPrince English (N=49 subjects × 9 runs = 441 samples)
+- **Subjects**: 49 subjects × 9 runs = 441 samples (expand_runs=True)
+- **Split**: Train 351 (39 subj) / Test 90 (10 subj), subject-level split
 
-**Split**:
-- Train: 351 samples (39 subjects)
-- Test: 90 samples (10 subjects)
+### Sex Classification (Balanced Accuracy)
 
-| Model | Strategy | Params | Loss (시작→끝) | Test Bal.Acc | vs Chance |
-|-------|----------|--------|----------------|--------------|-----------|
-| PCA Ridge | - | ~2K | - | 0.58 | +0.08 |
-| Brain-JEPA | Scratch | 86M | 0.67 → 0.68 | 0.50 | ±0.00 |
-| Brain-JEPA | LP (pretrained) | 86M | 0.13 → 0.02 | **0.54** | +0.04 |
+| Model | Strategy | Bal.Acc | vs Chance | 비고 |
+|-------|----------|---------|-----------|------|
+| PCA Ridge | Baseline | 0.58 | +0.08 | - |
+| Brain-JEPA | Scratch | 0.50 | ±0.00 | 학습 실패 (overfitting) |
+| Brain-JEPA | LP (frozen) | 0.54 | +0.04 | Pretrained features 일부 유용 |
+| Brain-JEPA | **FT** | **0.67** | **+0.17** | ✅ Best |
 
-**Observations**:
-- Brain-JEPA Scratch: Loss가 줄지 않음 → 학습 실패
-- Brain-JEPA LP: Loss 수렴, pretrained features에 sex 정보 일부 존재 (+0.04)
-- PCA Ridge가 Brain-JEPA보다 우수 (0.58 > 0.54)
+### Age Regression
+
+| Model | Strategy | Correlation | p-value | MAE | 비고 |
+|-------|----------|-------------|---------|-----|------|
+| PCA Ridge | Baseline | ~0.04 | n.s. | 2.7 | - |
+| Brain-JEPA | Scratch | 0.15 | 0.16 (n.s.) | 2.38 | 학습 실패 |
+| Brain-JEPA | LP (frozen) | -0.53 | <0.001 | 4.10 | 음수 correlation |
+| Brain-JEPA | **FT** | **-0.41** | <0.001 | **3.10** | 여전히 음수 |
+
+### Key Findings
+
+1. **FT가 Sex에서 최고 성능**: 0.67 (vs LP 0.54, Scratch 0.50)
+2. **Age는 모든 전략에서 음수 correlation**: Pretrained features가 나이와 역상관
+3. **Scratch 학습 실패**: 86M params로 351 samples 학습 → overfitting
+4. **LP-FT 미실행**: FT로 이미 좋은 결과 → LP-FT 추가 불필요
+
+### 비교: Brain-JEPA FT vs PCA Ridge
+
+| Task | PCA Ridge | Brain-JEPA FT | Winner |
+|------|-----------|---------------|--------|
+| Sex | 0.58 | **0.67** | Brain-JEPA |
+| Age | 0.04 | -0.41 | (둘 다 실패) |
 
 ---
 

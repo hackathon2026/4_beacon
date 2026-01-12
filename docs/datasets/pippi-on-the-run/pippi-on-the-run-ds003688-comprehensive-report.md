@@ -248,9 +248,41 @@ Session (2 sessions):
 - **High temporal resolution**: 시간적 해상도 극대화
 - **Signal-to-noise trade-off**: SNR은 약간 낮을 수 있음
 
+### 왜 PRESTO를 선택했는가? (원 논문 인용)
+
+원 논문 (Berezutskaya et al. 2022)에서 PRESTO 선택 이유를 직접 설명:
+
+> *"PRESTO scans have superior temporal resolution compared to the standard echo-planar imaging (EPI) sequence. Importantly, PRESTO is a 3D sequence and therefore no slice timing correction is required when processing these data."*
+>
+> *"Given the 3D nature of the PRESTO fMRI scans, effects of motion differ from those observed in 2D EPI. Since most movements are corrected during acquisition with PRESTO, correction for motion artifacts by using motion parameters may have no beneficial effect on the data."*
+
+| PRESTO 장점 | 임상적 의미 |
+|------------|-----------|
+| **높은 시간 해상도** | Speech/Music 블록 전환(30초 간격)을 정확히 포착 |
+| **STC 불필요** | 3D acquisition이므로 slice timing correction 필요 없음 |
+| **Motion에 강함** | 3D 취득 특성상 움직임이 acquisition 중 자동 보정 → 임상 환자에게 유리 |
+
+**임상 맥락**: 이 데이터는 **간질 수술 전 언어 영역 맵핑**을 위해 촬영됨. 환자들(특히 소아)은 움직임이 많을 수 있으므로, motion에 강건한 PRESTO가 임상 환경에 적합.
+
+### 왜 Pippi 영화인가?
+
+원 논문에서 설명:
+
+> *"A 6.5-minute short movie, made of fragments from 'Pippi on the Run' (1970) was edited together to form a coherent plot with limited task duration. As a clinical task designed for language mapping, the movie consisted of 13 interleaved blocks of speech and music, 30 seconds each."*
+
+| 설계 요소 | 임상적 의도 |
+|----------|-----------|
+| **6.5분** | 임상 환경에서 환자가 견딜 수 있는 짧은 시간 |
+| **13 blocks** | Speech 7개 + Music 6개 (각 30초) → Language contrast |
+| **아동 영화** | 5세부터 55세까지 모든 환자가 이해 가능 |
+| **Speech vs Music** | 언어 영역 탐지를 위한 핵심 contrast |
+
+**핵심**: 이 데이터셋은 연구 목적으로 따로 촬영한 것이 아니라, **실제 임상 현장에서 간질 수술 계획을 위해 촬영한 데이터를 공개**한 것임.
+
 **BEACON 가치**:
 - **Temporal precision**: 매우 높은 시간적 해상도
 - **Event timing**: Speech/music block transition 정확한 탐지 가능
+- **Clinical translation**: 임상 데이터의 벤치마크 활용
 
 ### 구조적 영상 (T1w)
 
@@ -989,17 +1021,33 @@ task = SpeechMusicTimeseriesTask(
 | **Status** | 📦 필요 (30 fMRI subjects) |
 | **⚠️ PRESTO Support** | ⚠️ **PRESTO sequence 특수 처리 필요** |
 
-### PRESTO Sequence 주의사항
+### PRESTO Sequence 전처리 가이드 (원 논문 기반)
 
-**PRESTO Sequence 특징**:
-- **3D acquisition**: 표준 2D EPI와 다름
-- **Ultra-fast TR**: 0.608s (매우 빠름)
-- **fMRIPrep 호환성**: PRESTO sequence 지원 확인 필요
+원 논문 (Berezutskaya et al. 2022)에서 PRESTO 전처리에 대해 직접 언급:
 
-**⚠️ 해결 방법**:
-1. **fMRIPrep 버전 확인**: PRESTO 지원 여부 확인
-2. **Manual preprocessing**: 필요 시 수동 전처리
-3. **Custom pipeline**: PRESTO 전용 pipeline 사용
+> *"PRESTO is a 3D sequence and therefore **no slice timing correction is required** when processing these data."*
+>
+> *"Since most movements are corrected during acquisition with PRESTO, **correction for motion artifacts by using motion parameters may have no beneficial effect** on the data."*
+
+**PRESTO 전처리 핵심 포인트**:
+
+| 단계 | 2D EPI (일반) | 3D PRESTO (Pippi) |
+|------|--------------|-------------------|
+| **Slice Timing Correction** | ✅ 필요 | ❌ **불필요** (3D라서) |
+| **Motion Correction** | ✅ 필요 | ⚠️ 효과 제한적 (acquisition 중 보정됨) |
+| **SDC (Distortion Correction)** | ✅ 필요 | ✅ 필요 (PhaseEncodingDirection: j) |
+| **Registration** | ✅ 필요 | ✅ 필요 |
+
+**fMRIPrep 권장 옵션**:
+```bash
+--ignore slicetiming  # 3D acquisition이므로 STC 스킵
+--use-syn-sdc         # PhaseEncodingDirection 있음 (j, AP)
+```
+
+**⚠️ 주의사항**:
+- fMRIPrep은 주로 2D EPI에 최적화되어 있음
+- 3D PRESTO에 대한 공식 문서는 제한적
+- **1명 테스트 후** 전체 실행 권장
 
 ### fMRIPrep 스크립트 (예시)
 
@@ -1020,7 +1068,9 @@ FS_LICENSE="/scratch/connectome/kimbo/beacon-benchmark/license.txt"
 
 mkdir -p ${OUTPUT_DIR} ${WORK_DIR}
 
-# ⚠️ PRESTO sequence 호환성 확인 필요
+# PRESTO 3D sequence용 설정
+# --ignore slicetiming: 3D acquisition이므로 STC 불필요 (원 논문 권장)
+# --use-syn-sdc: PhaseEncodingDirection j (AP) 있음
 singularity run --cleanenv \
     -B ${BIDS_DIR}:/data:ro \
     -B ${OUTPUT_DIR}:/out \
@@ -1029,6 +1079,8 @@ singularity run --cleanenv \
     ${SINGULARITY_IMG} \
     /data /out participant \
     --output-spaces MNI152NLin2009cAsym:res-2 \
+    --ignore slicetiming \
+    --use-syn-sdc \
     --fs-no-reconall \
     --nprocs 32 \
     --omp-nthreads 8 \
@@ -1037,9 +1089,10 @@ singularity run --cleanenv \
     --skip_bids_validation
 ```
 
-**⚠️ 주의**: 
-- PRESTO sequence는 fMRIPrep에서 완전히 지원되지 않을 수 있음
-- PhaseEncodingDirection이 j (AP)로 확인됨 → SDC 가능
+**✅ PRESTO 전용 옵션 설명**:
+- `--ignore slicetiming`: 3D acquisition은 모든 voxel이 동시에 취득되므로 STC 불필요
+- `--use-syn-sdc`: Fieldmap-less SDC (PhaseEncodingDirection: j 확인됨)
+- Motion correction은 fMRIPrep이 수행하지만, 원 논문에 따르면 PRESTO 특성상 효과가 제한적일 수 있음
 
 ### 예상 시간
 
