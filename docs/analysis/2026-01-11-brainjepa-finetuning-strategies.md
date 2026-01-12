@@ -12,6 +12,23 @@
 
 ---
 
+## 목차
+
+1. [결과 요약](#1-결과-요약)
+   - [성능 테이블](#11-성능-테이블)
+   - [Overfitting 분석](#12-overfitting-분석)
+   - [클래스 분포](#13-클래스-분포)
+2. [실험 설정](#2-실험-설정)
+3. [Fine-tuning 전략](#3-fine-tuning-전략)
+4. [구현 세부사항](#4-구현-세부사항)
+5. [결과 분석](#5-결과-분석)
+6. [해석 및 시사점](#6-해석-및-시사점)
+7. [결론](#7-결론)
+8. [참고문헌](#참고문헌)
+9. [부록: 원본 결과](#부록-원본-결과)
+
+---
+
 ## 1. 결과 요약
 
 ### 1.1 성능 테이블
@@ -27,6 +44,44 @@
 *\*Scratch는 majority class(Male)만 예측하도록 수렴, epoch 21에서 early stop.*
 
 **핵심 결과**: FT > PCA Ridge > LP-FT > Scratch
+
+#### FT Confusion Matrix (Test Set, N=90)
+
+```
+                    Predicted
+                    Female(0)  Male(1)
+Actual Female(0)       18        18      | 36
+Actual Male(1)          9        45      | 54
+```
+
+| 메트릭 | 값 | 설명 |
+|--------|-----|------|
+| Recall (Female) | 50.0% | 36명 중 18명 정답 |
+| Recall (Male) | 83.3% | 54명 중 45명 정답 |
+| Precision (Female) | 66.7% | Female 예측 27개 중 18개 정답 |
+| Precision (Male) | 71.4% | Male 예측 63개 중 45개 정답 |
+
+*FT는 Male을 잘 맞추지만 (83%), Female은 절반만 맞춤 (50%).*
+
+#### Brain-JEPA 논문과의 비교 (참고용)
+
+| 설정 | Dataset | Metric | 성능 |
+|------|---------|--------|------|
+| **논문 (In-distribution)** | HCP-Aging | Accuracy | 81.5% |
+| **우리 (OOD)** | LePetitPrince | Accuracy | 70.0% |
+| | | Balanced Acc | 66.7% |
+
+**실험 조건의 차이:**
+- **논문**: UKB + HCP-Aging으로 pretrain → **HCP-Aging**에서 sex classification (동일 데이터셋)
+- **우리**: UKB + HCP-Aging으로 pretrain → **LePetitPrince**에서 sex classification (다른 데이터셋)
+
+**해석 (보류):**
+- 우리 실험은 resting-state → naturalistic fMRI로의 domain shift가 있는 OOD 세팅
+- In-dist 81% → OOD 70%로 약 11%p 하락은 domain shift를 고려하면 예상 범위 내일 수 있음
+- 단, 직접 비교는 어려움: 데이터셋 크기, 피험자 특성, metric 차이 등 교란 요인 존재
+- **추가 실험 없이 성능의 "좋고 나쁨"을 판단하기 어려움**
+
+*참고: HCP에서 sex classification은 일반적으로 85-92% accuracy 달성 ([Cerebral Cortex, 2020](https://academic.oup.com/cercor/article/30/2/824/5524764)). 단, 이는 in-distribution 세팅.*
 
 ### 1.2 Overfitting 분석
 
