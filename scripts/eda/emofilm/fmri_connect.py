@@ -146,12 +146,55 @@ def get_subjects() -> List[str]:
     return sorted(subjects)
 
 
+def find_film_session(subject: str, film: str) -> Optional[int]:
+    """Find which session a film is in for a given subject
+
+    Note: Emo-FilM uses a counterbalanced design where each subject
+    saw different films in different sessions.
+
+    Args:
+        subject: Subject ID (e.g., 'sub-S01')
+        film: Film name (e.g., 'BigBuckBunny')
+
+    Returns:
+        Session number (1-4) or None if not found
+    """
+    for session in [1, 2, 3, 4]:
+        func_dir = PREPROCESSING_DIR / subject / f"ses-{session}" / "func"
+        pattern = f"{subject}_ses-{session}_task-{film}_space-MNI_desc-ppres_bold.nii.gz"
+        if (func_dir / pattern).exists():
+            return session
+    return None
+
+
 def get_fmri_path(subject: str, session: int, film: str) -> Optional[Path]:
     """Get path to preprocessed fMRI file"""
     func_dir = PREPROCESSING_DIR / subject / f"ses-{session}" / "func"
     pattern = f"{subject}_ses-{session}_task-{film}_space-MNI_desc-ppres_bold.nii.gz"
     fpath = func_dir / pattern
     return fpath if fpath.exists() else None
+
+
+def get_fmri_path_auto(subject: str, film: str) -> Optional[Tuple[Path, int]]:
+    """Get path to preprocessed fMRI file, automatically finding the session
+
+    This handles the counterbalanced design where each subject saw
+    different films in different sessions.
+
+    Args:
+        subject: Subject ID (e.g., 'sub-S01')
+        film: Film name (e.g., 'BigBuckBunny')
+
+    Returns:
+        Tuple of (path, session) or None if not found
+    """
+    session = find_film_session(subject, film)
+    if session is None:
+        return None
+    fpath = get_fmri_path(subject, session, film)
+    if fpath is not None:
+        return (fpath, session)
+    return None
 
 
 def load_fmri(fpath: Path) -> Tuple[np.ndarray, np.ndarray]:
@@ -1079,23 +1122,34 @@ def analysis_isc_ceiling(subjects: List[str], film: str) -> Dict:
     Following Nastase et al., 2019:
     ceiling = sqrt(mean(ISC_pairwise))
 
+    Note: Uses get_fmri_path_auto to handle counterbalanced design
+    (different subjects have films in different sessions).
+
     Returns:
         Dict with ISC values and ceiling estimate
     """
-    session = FILM_INFO[film]['session']
+    import time
     all_data = []
 
-    for subject in subjects:
-        fpath = get_fmri_path(subject, session, film)
-        if fpath is None:
+    for i, subject in enumerate(subjects):
+        t0 = time.time()
+        print(f"      ISC: Loading [{i+1}/{len(subjects)}] {subject}...", flush=True)
+
+        # Use auto path finding to handle counterbalanced design
+        result = get_fmri_path_auto(subject, film)
+        if result is None:
+            print(f"      ISC: {subject} - file not found (no session)", flush=True)
             continue
+
+        fpath, session = result
         try:
             data, _ = load_fmri(fpath)
             # Convert to ROI-level for computational efficiency
             roi_data = compute_roi_timeseries(data)
             all_data.append(roi_data)
+            print(f"      ISC: {subject} (ses-{session}) loaded in {time.time()-t0:.1f}s", flush=True)
         except Exception as e:
-            print(f"Warning: Could not load {fpath}: {e}")
+            print(f"Warning: Could not load {fpath}: {e}", flush=True)
             continue
 
     if len(all_data) < 3:

@@ -35,6 +35,10 @@ import argparse
 import json
 from pathlib import Path
 from datetime import datetime
+import functools
+
+# Force unbuffered output for real-time logging in SLURM
+print = functools.partial(print, flush=True)
 
 sys.path.insert(0, '/scratch/connectome/kimbo/beacon-benchmark/scripts/eda/emofilm')
 
@@ -88,6 +92,9 @@ Temporal Alignment:
 
 def run_phase2(films=None, n_subjects=10, quick_test=False):
     """Run Phase 2: Core Analyses"""
+    import time
+    start_time = time.time()
+
     print("\n" + "=" * 80)
     print("PHASE 2: CORE ANALYSES")
     print("=" * 80)
@@ -103,6 +110,7 @@ def run_phase2(films=None, n_subjects=10, quick_test=False):
     subjects = get_subjects()[:n_subjects]
     print(f"Films: {films}")
     print(f"Subjects: {len(subjects)} (first {n_subjects})")
+    print(f"Setup time: {time.time() - start_time:.1f}s")
     print("-" * 80)
 
     all_results = {
@@ -118,18 +126,20 @@ def run_phase2(films=None, n_subjects=10, quick_test=False):
         'films': {}
     }
 
-    for film in films:
+    for film_idx, film in enumerate(films):
+        film_start = time.time()
         print(f"\n{'='*60}")
-        print(f"Processing: {film}")
+        print(f"Processing [{film_idx+1}/{len(films)}]: {film}")
         print(f"{'='*60}")
 
         film_results = {'film': film, 'session': FILM_INFO[film]['session']}
 
         # Load annotation
+        t0 = time.time()
         try:
             annotation = load_annotation(film)
             film_results['annotation_duration_sec'] = len(annotation)
-            print(f"  Annotation: {len(annotation)} seconds, {len(annotation.columns)} variables")
+            print(f"  Annotation: {len(annotation)} seconds, {len(annotation.columns)} variables ({time.time()-t0:.1f}s)")
         except Exception as e:
             print(f"  ERROR loading annotation: {e}")
             continue
@@ -145,6 +155,8 @@ def run_phase2(films=None, n_subjects=10, quick_test=False):
         film_results['fmri_file'] = str(fmri_path.name)
 
         # Load aligned fMRI
+        t0 = time.time()
+        print(f"  Loading fMRI for {subjects[0]}...")
         fmri_data, events_info = load_aligned_fmri(subjects[0], session, film)
         if fmri_data is None:
             print(f"  ERROR: Could not load aligned fMRI")
@@ -152,15 +164,19 @@ def run_phase2(films=None, n_subjects=10, quick_test=False):
 
         film_results['fmri_n_trs'] = fmri_data.shape[0]
         film_results['fmri_duration_sec'] = fmri_data.shape[0] * TR
-        print(f"  fMRI: {fmri_data.shape[0]} TRs ({fmri_data.shape[0] * TR:.1f}s)")
+        print(f"  fMRI: {fmri_data.shape[0]} TRs ({fmri_data.shape[0] * TR:.1f}s) [{time.time()-t0:.1f}s]")
 
         # Convert to ROI timeseries
+        t0 = time.time()
+        print(f"  Computing ROI timeseries...")
         fmri_roi = compute_roi_timeseries(fmri_data)
+        print(f"  ROI shape: {fmri_roi.shape} [{time.time()-t0:.1f}s]")
 
         # Resample annotation to TR
         annotation_tr = resample_annotation_to_tr(annotation, fmri_roi.shape[0])
 
         # ---- Analysis 1: Temporal Alignment (Lag Search) ----
+        t0 = time.time()
         print("\n  [1] Temporal Alignment (Lag Search)...")
         try:
             lag_results = analysis_temporal_alignment(annotation_tr, fmri_roi)
@@ -172,11 +188,16 @@ def run_phase2(films=None, n_subjects=10, quick_test=False):
                     'optimal_lag_sec': result['optimal_lag_sec'],
                     'max_correlation': result['max_correlation']
                 }
+            print(f"      [Completed in {time.time()-t0:.1f}s]")
         except Exception as e:
             print(f"      ERROR: {e}")
+            import traceback
+            traceback.print_exc()
 
         # ---- Analysis 2: ISC-based Noise Ceiling ----
+        t0 = time.time()
         print("\n  [2] ISC-based Noise Ceiling...")
+        print(f"      Loading {min(5, len(subjects))} subjects for ISC...")
         try:
             isc_result = analysis_isc_ceiling(subjects[:5], film)  # Use 5 subjects for speed
             if 'error' not in isc_result:
@@ -189,10 +210,14 @@ def run_phase2(films=None, n_subjects=10, quick_test=False):
                 }
             else:
                 print(f"      ERROR: {isc_result['error']}")
+            print(f"      [Completed in {time.time()-t0:.1f}s]")
         except Exception as e:
             print(f"      ERROR: {e}")
+            import traceback
+            traceback.print_exc()
 
         # ---- Analysis 3: fMRI-Annotation Correlation ----
+        t0 = time.time()
         print("\n  [3] fMRI-Annotation Correlation...")
         try:
             corr_results = analysis_fmri_annotation_correlation(annotation_tr, fmri_roi, lag_tr=3)
@@ -205,8 +230,13 @@ def run_phase2(films=None, n_subjects=10, quick_test=False):
                     'mean_r': result['mean_r'],
                     'max_r': result['max_r']
                 })
+            print(f"      [Completed in {time.time()-t0:.1f}s]")
         except Exception as e:
             print(f"      ERROR: {e}")
+            import traceback
+            traceback.print_exc()
+
+        print(f"\n  Film {film} total time: {time.time()-film_start:.1f}s")
 
         all_results['films'][film] = film_results
 

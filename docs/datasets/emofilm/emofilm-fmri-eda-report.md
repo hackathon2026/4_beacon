@@ -149,21 +149,91 @@ ppres shape:  (91, 109, 91, 528) ← MNI space
 
 ## Phase 2: Core Analyses
 
-*(Phase 2 실행 중 - 완료 시 업데이트 예정)*
+> **결과 파일**: `results/emofilm/phase2_results.json`
+> **분석 대상**: Quick test (2 films, 3 subjects)
+
+### 2.0 중요 발견: Counterbalanced Design
+
+**데이터 구조 분석에서 핵심 발견**:
+
+```
+Subject별 Session Mapping이 다름! (Counterbalanced Design)
+
+sub-S01: AfterTheRain → ses-2
+sub-S02: AfterTheRain → ses-1
+sub-S03: AfterTheRain → ses-3
+```
+
+이유: 영화 순서 효과를 통제하기 위해 각 피험자가 서로 다른 순서로 영화를 시청.
+
+**해결**: `get_fmri_path_auto()` 함수 구현 - 각 (subject, film) 쌍에 대해 자동으로 올바른 session 탐색.
 
 ### 2.1 Temporal Alignment (Lag Search)
-- 목적: fMRI와 annotation 간 optimal lag 탐색
-- 방법: Cross-correlation at different lags
-- 예상: 2-4 TRs (2.6-5.2초) lag
+
+fMRI와 annotation 간 optimal lag를 cross-correlation으로 탐색.
+
+**AfterTheRain 결과**:
+| Emotion | Optimal Lag (TR) | Optimal Lag (sec) | Max Correlation |
+|---------|------------------|-------------------|-----------------|
+| Good | 8 | 10.4 | 0.149 |
+| Anxiety | -13 | -16.9 | 0.154 |
+| Fear | -14 | -18.2 | 0.152 |
+| Happiness | -12 | -15.6 | 0.118 |
+| Calm | 5 | 6.5 | -0.079 |
+
+**BetweenViewings 결과** (⚠️ events.tsv 없음):
+| Emotion | Optimal Lag (TR) | Optimal Lag (sec) | Max Correlation |
+|---------|------------------|-------------------|-----------------|
+| Anxiety | 2 | 2.6 | -0.118 |
+| Fear | 4 | 5.2 | 0.068 |
+| Sad | 11 | 14.3 | 0.060 |
+| Calm | 15 | 19.5 | 0.061 |
+
+**해석**:
+- Lag 범위가 매우 넓음 (-15 ~ +15 TRs)
+- 음수 lag = annotation이 fMRI보다 먼저 (인지적 처리 후 뇌 반응 발생)
+- Correlation 값이 전반적으로 낮음 (max ~0.15) → 단일 ROI 평균의 한계
 
 ### 2.2 ISC-based Noise Ceiling
-- 목적: 예측 성능의 theoretical upper bound 추정
-- 방법: `ceiling = sqrt(mean(ISC_pairwise))`
-- 참고: Nastase et al., 2019
+
+Nastase et al., 2019 방법론: `ceiling = sqrt(mean(ISC_pairwise))`
+
+| Film | N Subjects | Mean ISC | Ceiling | 해석 |
+|------|------------|----------|---------|------|
+| **AfterTheRain** | 3 | 0.063 | **0.250** | 중간 수준 |
+| **BetweenViewings** | 3 | 0.022 | **0.149** | 낮음 (misalignment 영향?) |
+
+**BEACON 시사점**:
+- **Ceiling 0.25**: Emotion prediction 정확도의 이론적 상한선
+- AfterTheRain이 BetweenViewings보다 ISC 높음 → 더 consistent한 뇌 반응
+- BetweenViewings의 낮은 ISC는 temporal misalignment (events.tsv 없음) 때문일 가능성
 
 ### 2.3 fMRI-Annotation Correlation
-- 목적: 어떤 emotion이 fMRI와 가장 잘 상관하는지
-- 방법: Lag-corrected Pearson correlation
+
+각 emotion variable과 ROI 평균 fMRI 신호의 상관관계.
+
+**AfterTheRain Top-5**:
+| Emotion | Mean r | Max r |
+|---------|--------|-------|
+| Command | 0.081 | 0.307 |
+| Surprise | 0.068 | 0.295 |
+| Repeat | -0.057 | 0.320 |
+| Care | 0.053 | 0.293 |
+| Suddenly | 0.053 | 0.341 |
+
+**BetweenViewings Top-5**:
+| Emotion | Mean r | Max r |
+|---------|--------|-------|
+| Controlled | 0.061 | 0.249 |
+| Pride | 0.054 | 0.177 |
+| Anxiety | -0.053 | 0.152 |
+| Care | -0.051 | 0.151 |
+| Stomach | -0.048 | 0.229 |
+
+**해석**:
+- Mean r은 낮지만 (0.05-0.08), Max r은 0.3 이상 → 특정 ROI에서 강한 상관
+- Appraisal 관련 변수 (Command, Surprise, Controlled)가 상위에 위치
+- 이는 cognitive appraisal → brain response 경로를 시사
 
 ---
 
@@ -266,11 +336,48 @@ Neutral/Other: [Surprise, Regard]
 
 ---
 
+## 핵심 발견 요약 (EDA 전체)
+
+### 데이터 구조 발견
+1. **Temporal Mismatch 해결**: events.tsv를 사용하여 31.7% → 7.3% 오차로 개선
+2. **Counterbalanced Design 발견**: Subject별로 session mapping이 다름 → `get_fmri_path_auto()` 구현
+
+### fMRI-Annotation 연결
+| Metric | Value | 해석 |
+|--------|-------|------|
+| **ISC Ceiling** | 0.15-0.25 | Emotion prediction 상한선 |
+| **fMRI-Annotation r** | 0.05-0.08 (mean) | ROI 평균 기준, 낮은 상관 |
+| **Top Corr (max r)** | 0.30-0.34 | 특정 ROI에서 유의미한 상관 |
+
+### Annotation 특성
+| Metric | Value | 시사점 |
+|--------|-------|--------|
+| **Low-freq Ratio** | 97.7% | Emotion = Slow signal |
+| **Anxiety-Fear r** | 0.955 | Discrete emotion 분류 어려움 |
+| **권장 Grouping** | 4-class (Valence 기반) | 13-class는 비현실적 |
+
+---
+
 ## 다음 단계
 
-1. Phase 2 결과 통합
-2. ISC ceiling 기반 task 난이도 예측
-3. 최종 BEACON task 설계 권장사항
+### 완료됨
+- [x] Phase 1: Temporal alignment (events.tsv 기반)
+- [x] Phase 2: ISC ceiling 추정 (Quick test: 2 films)
+- [x] Phase 3: Annotation 구조 분석
+
+### 남은 작업
+1. **Phase 2 Full Run**: 모든 14 films, 5-10 subjects로 ISC 확장
+2. **BetweenViewings/Spaceman/ToClaireFromSonny**: events.tsv 문제 해결 또는 제외 결정
+3. **ROI-specific Analysis**: 전뇌 평균 대신 emotion-relevant ROI (amygdala, vmPFC 등) 분석
+4. **BEACON Task 설계 문서**: 이 EDA 결과를 바탕으로 Affective Task 구체화
+
+### BEACON Task 권장사항 (예비)
+
+| Task | Ceiling | 난이도 | 근거 |
+|------|---------|--------|------|
+| **Valence Tracking** | ~0.25 | Medium | ISC ceiling 기반 |
+| **4-class Emotion** | ~0.20 | Hard | Class confusion 고려 |
+| **Discrete 13-class** | <0.15 | Very Hard | 높은 inter-class correlation |
 
 ---
 
