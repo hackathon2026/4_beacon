@@ -6,7 +6,7 @@
 #SBATCH --nodelist=node2
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=64G
-#SBATCH --time=01:00:00
+#SBATCH --time=24:00:00
 
 echo "=========================================="
 echo "Emo-FilM Scalar Test: PCA Ridge + Sex"

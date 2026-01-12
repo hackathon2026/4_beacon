@@ -7,7 +7,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
-#SBATCH --time=01:00:00
+#SBATCH --time=24:00:00
 
 echo "=========================================="
 echo "Emo-FilM Timeseries Test: BrainJEPA + emotion_ts_good"
