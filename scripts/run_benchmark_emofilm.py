@@ -205,6 +205,10 @@ def generate_run_tags(config: Dict, wandb_config: Dict, phase: str = "full") -> 
     tags.append(config["dataset"])
     tags.append(config["task"])
 
+    # 9. Explicit model name (foundation model 간 구분)
+    model_name = config["model"].replace("brainjepa", "brain_jepa")
+    tags.append(f"model:{model_name}")
+
     return tags
 
 
@@ -469,6 +473,8 @@ def create_model(
     config: Dict,
     strategy: str = "scratch",
     data_dir: str = None,
+    output_len: int = None,  # For timeseries tasks
+    num_outputs: int = 1,     # For multi-target timeseries
 ):
     """Create model instance.
 
@@ -478,15 +484,24 @@ def create_model(
         config: Model configuration
         strategy: Training strategy ('scratch', 'ft', 'lpft')
         data_dir: Data directory for preprocessing
+        output_len: Target sequence length for timeseries tasks
+        num_outputs: Number of output features per timestep
 
     Returns:
         Model instance
     """
     is_classification = task_type in ["sex"]
+    is_timeseries = task_type.startswith("emotion_ts_")  # emotion_ts_good, emotion_ts_valence
     num_classes = 2 if task_type == "sex" else 1
 
     if model_name == "pca_ridge":
         from beacon.models.baselines import PCARidgeBaseline
+
+        if is_timeseries:
+            raise ValueError(
+                "PCA Ridge cannot do timeseries prediction. "
+                "Use BrainJEPA with task_type='timeseries' instead."
+            )
 
         return PCARidgeBaseline(**config)
 
@@ -507,9 +522,23 @@ def create_model(
             model_config["checkpoint_path"] = BRAINJEPA_CHECKPOINT
             model_config["freeze_encoder"] = True  # Will be unfrozen later
 
+        # Determine task type for model
+        if is_timeseries:
+            model_task_type = "timeseries"
+            if output_len is None:
+                raise ValueError("output_len is required for timeseries tasks")
+            model_config["output_len"] = output_len
+            model_config["num_classes"] = num_outputs  # Output features per timestep
+            model_config["seq2seq_wrapper"] = "cross_attention"
+        elif is_classification:
+            model_task_type = "classification"
+            model_config["num_classes"] = num_classes
+        else:
+            model_task_type = "regression"
+            model_config["num_classes"] = 1
+
         return BrainJEPAModel(
-            task_type="classification" if is_classification else "regression",
-            num_classes=num_classes,
+            task_type=model_task_type,
             auto_preprocess=True,
             data_dir=data_dir,
             **model_config,
@@ -746,6 +775,227 @@ def run_evaluation(
 
 
 # ============================================================
+# Timeseries Evaluation (Emotion Prediction)
+# ============================================================
+
+def run_timeseries_evaluation(
+    model_name: str,
+    task_type: str,
+    ds,  # EmoFilMDataset
+    affine: np.ndarray,
+    config: Dict,
+    strategy: str = "scratch",
+    data_dir: str = None,
+    hrf_method: str = "convolve",
+    hrf_model: str = "spm",
+    wandb_run=None,
+) -> Dict[str, Any]:
+    """Run timeseries evaluation for emotion prediction.
+
+    This uses EmotionTimeseriesTask for proper HRF correction and
+    TR-aligned target preparation.
+
+    Args:
+        model_name: Model name ('brainjepa')
+        task_type: Task type (e.g., 'emotion_ts_good')
+        ds: EmoFilMDataset instance with expand_films=True
+        affine: fMRI affine matrix
+        config: Model configuration
+        strategy: Training strategy ('scratch', 'ft', 'lpft')
+        data_dir: Data directory for preprocessing
+        hrf_method: HRF correction method ('shift', 'convolve', 'none')
+        hrf_model: HRF model for convolution ('spm', 'glover')
+        wandb_run: W&B run object
+
+    Returns:
+        Dict with evaluation results
+    """
+    from sklearn.model_selection import train_test_split
+    from beacon.tasks.emofilm_emotion import EmotionTimeseriesTask
+
+    # Parse target from task type
+    # e.g., 'emotion_ts_good' -> 'Good', 'emotion_ts_valence' -> 'Good'
+    target_map = {
+        "emotion_ts_good": "Good",
+        "emotion_ts_valence": "Good",  # Valence ~ Good in EDA
+        "emotion_ts_happiness": "Happiness",
+        "emotion_ts_alert": "Alert",
+        "emotion_ts_sad": "Sad",
+    }
+    target = target_map.get(task_type, "Good")
+
+    print(f"\n{'='*60}")
+    print(f"TIMESERIES EVALUATION: {model_name.upper()} - {target.upper()}")
+    print(f"{'='*60}")
+    print(f"  HRF Method: {hrf_method}")
+    print(f"  HRF Model: {hrf_model}")
+    print(f"  Strategy: {strategy}")
+
+    # Create task with HRF correction
+    task = EmotionTimeseriesTask(
+        dataset=ds,
+        target=target,
+        hrf_method=hrf_method,
+        hrf_model=hrf_model,
+        hrf_delay=5.0,
+        normalize_target=True,
+    )
+
+    # Prepare data
+    print("\nPreparing data with HRF correction...")
+    X_list, y_list, meta_list = task.prepare_data(return_metadata=True)
+
+    n_samples = len(X_list)
+    print(f"  Total samples: {n_samples}")
+
+    # Get sequence lengths (for model config)
+    output_lens = [y.shape[0] for y in y_list]
+    median_output_len = int(np.median(output_lens))
+    print(f"  Median output length: {median_output_len} TRs")
+
+    # Train/test split by sample index
+    indices = np.arange(n_samples)
+    train_idx, test_idx = train_test_split(
+        indices,
+        test_size=EVAL_CONFIG["test_size"],
+        random_state=EVAL_CONFIG["random_state"],
+    )
+
+    X_train = [X_list[i] for i in train_idx]
+    X_test = [X_list[i] for i in test_idx]
+    y_train = [y_list[i] for i in train_idx]
+    y_test = [y_list[i] for i in test_idx]
+    meta_train = [meta_list[i] for i in train_idx]
+    meta_test = [meta_list[i] for i in test_idx]
+
+    ids_train = [m.get('subject_id', f'sub-{i}') for i, m in enumerate(meta_train)]
+    ids_test = [m.get('subject_id', f'sub-{i}') for i, m in enumerate(meta_test)]
+
+    print(f"  Train: {len(X_train)}, Test: {len(X_test)}")
+
+    # Create timeseries model
+    if model_name == "pca_ridge":
+        raise ValueError(
+            "PCA Ridge cannot do timeseries prediction. "
+            "Use BrainJEPA with --task emotion_ts_* instead."
+        )
+
+    print("\nCreating model...")
+    model = create_model(
+        model_name=model_name,
+        task_type=task_type,  # Uses emotion_ts_* prefix
+        config=config,
+        strategy=strategy,
+        data_dir=data_dir,
+        output_len=median_output_len,
+        num_outputs=1,  # Single emotion target
+    )
+
+    # Training
+    print("\nTraining...")
+    start_time = time.time()
+
+    # For BrainJEPA with timeseries, we need to pass targets during fit
+    if hasattr(model, "auto_preprocess") and model.auto_preprocess:
+        # Timeseries mode requires y during training
+        model.fit(
+            X_train, y_train,
+            subject_ids=ids_train,
+            affine=affine,
+        )
+    else:
+        model.fit(X_train, y_train)
+
+    train_time = time.time() - start_time
+    print(f"  Training time: {train_time:.1f}s")
+
+    # Prediction
+    print("\nPredicting...")
+    if hasattr(model, "auto_preprocess") and model.auto_preprocess:
+        y_pred_list = model.predict(
+            X_test,
+            subject_ids=ids_test,
+            affine=affine,
+        )
+    else:
+        y_pred_list = model.predict(X_test)
+
+    # Ensure predictions are list
+    if isinstance(y_pred_list, np.ndarray) and y_pred_list.ndim == 2:
+        # Shape (n_samples, n_trs) -> list of (n_trs,)
+        y_pred_list = [y_pred_list[i] for i in range(len(y_pred_list))]
+    elif isinstance(y_pred_list, np.ndarray) and y_pred_list.ndim == 1:
+        # Single sample case
+        y_pred_list = [y_pred_list]
+
+    # Pad/truncate predictions to match targets
+    aligned_preds = []
+    aligned_targets = []
+    for pred, targ in zip(y_pred_list, y_test):
+        min_len = min(len(pred), len(targ))
+        aligned_preds.append(pred[:min_len])
+        aligned_targets.append(targ[:min_len])
+
+    # Concatenate for pooled evaluation
+    all_pred = np.concatenate(aligned_preds)
+    all_targ = np.concatenate(aligned_targets)
+
+    print(f"  Total timepoints: {len(all_pred)}")
+
+    # Evaluate with enhanced metrics
+    test_metrics = task.evaluate(
+        all_pred, all_targ,
+        segment_wise=True,
+        segment_length=50,  # ~65 seconds per segment
+    )
+
+    # Log to W&B
+    log_metrics(wandb_run, test_metrics, prefix="test/")
+    log_metrics(wandb_run, {"train_time": train_time}, prefix="")
+
+    # Per-sample metrics
+    sample_corrs = []
+    for pred, targ in zip(aligned_preds, aligned_targets):
+        if len(pred) > 10 and np.std(pred) > 1e-8 and np.std(targ) > 1e-8:
+            r = np.corrcoef(pred, targ)[0, 1]
+            if not np.isnan(r):
+                sample_corrs.append(r)
+
+    if sample_corrs:
+        test_metrics["sample_corr_mean"] = float(np.mean(sample_corrs))
+        test_metrics["sample_corr_std"] = float(np.std(sample_corrs))
+        test_metrics["sample_corr_median"] = float(np.median(sample_corrs))
+        log_metrics(wandb_run, {
+            "sample_corr_mean": test_metrics["sample_corr_mean"],
+            "sample_corr_std": test_metrics["sample_corr_std"],
+        }, prefix="test/")
+
+    # Summary
+    print(f"\n{'='*60}")
+    print("RESULTS")
+    print(f"{'='*60}")
+    print(f"  Pooled Correlation: {test_metrics['correlation']:.4f}")
+    print(f"  R²: {test_metrics['r_squared']:.4f}")
+    if 'segment_corr' in test_metrics:
+        print(f"  Segment Corr (50 TRs): {test_metrics['segment_corr']:.4f} ± {test_metrics['segment_corr_std']:.4f}")
+    if 'sample_corr_mean' in test_metrics:
+        print(f"  Sample Corr: {test_metrics['sample_corr_mean']:.4f} ± {test_metrics['sample_corr_std']:.4f}")
+    print(f"  MSE: {test_metrics['mse']:.4f}")
+    print(f"  MAE: {test_metrics['mae']:.4f}")
+
+    return {
+        "test_metrics": test_metrics,
+        "n_train": len(X_train),
+        "n_test": len(X_test),
+        "train_time": train_time,
+        "output_len": median_output_len,
+        "hrf_method": hrf_method,
+        "hrf_model": hrf_model,
+        "target": target,
+    }
+
+
+# ============================================================
 # Main
 # ============================================================
 
@@ -760,8 +1010,15 @@ def main():
     parser.add_argument(
         "--task",
         required=True,
-        choices=["sex", "age", "emotion_good", "emotion_valence", "emotion_happiness"],
-        help="Task to run",
+        choices=[
+            "sex", "age",
+            # Scalar emotion (deprecated - uses mean)
+            "emotion_good", "emotion_valence", "emotion_happiness",
+            # Timeseries emotion (recommended - TR-level prediction)
+            "emotion_ts_good", "emotion_ts_valence", "emotion_ts_happiness",
+            "emotion_ts_alert", "emotion_ts_sad",
+        ],
+        help="Task to run. Use 'emotion_ts_*' for true timeseries prediction.",
     )
     parser.add_argument(
         "--strategy",
@@ -823,33 +1080,59 @@ def main():
     print(f"Strategy: {args.strategy}")
     print(f"Config: {config}")
 
+    # Check if this is a timeseries task
+    is_timeseries_task = args.task.startswith("emotion_ts_")
+
     # Load data
     X_raw, y, subject_ids, films, affine, data_dir, ds = load_emofilm_dataset(args.task)
 
-    # For emotion tasks, load targets
-    if args.task.startswith("emotion_"):
-        target = args.task.replace("emotion_", "").capitalize()
-        if target == "Valence":
-            target = "Good"  # Use Good as proxy for valence
-        print(f"\nLoading emotion targets: {target}")
-        y_emotion = load_emotion_targets(ds, films, target, X_raw)
-        # For now, use mean emotion as scalar target
-        y = np.array([np.mean(ye) for ye in y_emotion])
-        print(f"  Mean emotion range: [{y.min():.3f}, {y.max():.3f}]")
+    if is_timeseries_task:
+        # Run timeseries evaluation (true Seq2Seq prediction)
+        if args.model == "pca_ridge":
+            print("ERROR: PCA Ridge cannot do timeseries prediction.")
+            print("       Use 'emotion_good' for scalar or 'brainjepa' for timeseries.")
+            sys.exit(1)
 
-    # Run evaluation
-    results = run_evaluation(
-        model_name=args.model,
-        task_type=args.task,
-        X_raw=X_raw,
-        y=y,
-        subject_ids=subject_ids,
-        affine=affine,
-        config=config,
-        strategy=args.strategy,
-        data_dir=data_dir,
-        wandb_run=wandb_run,
-    )
+        results = run_timeseries_evaluation(
+            model_name=args.model,
+            task_type=args.task,
+            ds=ds,
+            affine=affine,
+            config=config,
+            strategy=args.strategy,
+            data_dir=data_dir,
+            hrf_method="convolve",
+            hrf_model="spm",
+            wandb_run=wandb_run,
+        )
+    else:
+        # Scalar tasks (sex, age, emotion_* with mean aggregation)
+        if args.task.startswith("emotion_"):
+            # Deprecated: uses mean of emotion as scalar target
+            print("\nWARNING: Using mean emotion as scalar target (deprecated).")
+            print("         Use 'emotion_ts_*' tasks for true timeseries prediction.")
+            target = args.task.replace("emotion_", "").capitalize()
+            if target == "Valence":
+                target = "Good"  # Use Good as proxy for valence
+            print(f"\nLoading emotion targets: {target}")
+            y_emotion = load_emotion_targets(ds, films, target, X_raw)
+            # Use mean emotion as scalar target
+            y = np.array([np.mean(ye) for ye in y_emotion])
+            print(f"  Mean emotion range: [{y.min():.3f}, {y.max():.3f}]")
+
+        # Run scalar evaluation
+        results = run_evaluation(
+            model_name=args.model,
+            task_type=args.task,
+            X_raw=X_raw,
+            y=y,
+            subject_ids=subject_ids,
+            affine=affine,
+            config=config,
+            strategy=args.strategy,
+            data_dir=data_dir,
+            wandb_run=wandb_run,
+        )
 
     # Save results
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -865,13 +1148,24 @@ def main():
         "task": args.task,
         "strategy": args.strategy,
         "test_metrics": results["test_metrics"],
-        "cv_metrics": results["cv_metrics"],
-        "cv_std": results["cv_std"],
         "n_train": results["n_train"],
         "n_test": results["n_test"],
         "train_time_seconds": results["train_time"],
         "config": config,
     }
+
+    # Add CV metrics for scalar tasks
+    if "cv_metrics" in results:
+        result_data["cv_metrics"] = results["cv_metrics"]
+        result_data["cv_std"] = results["cv_std"]
+
+    # Add timeseries-specific info
+    if is_timeseries_task:
+        result_data["task_type"] = "timeseries"
+        result_data["output_len"] = results.get("output_len")
+        result_data["hrf_method"] = results.get("hrf_method")
+        result_data["hrf_model"] = results.get("hrf_model")
+        result_data["target_emotion"] = results.get("target")
 
     with open(yaml_path, "w") as f:
         yaml.dump(result_data, f, default_flow_style=False)

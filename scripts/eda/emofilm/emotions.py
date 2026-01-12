@@ -10,8 +10,8 @@ Emo-FilM Emotion Annotation EDA (Exploratory Data Analysis)
 5. Timeseries prediction을 위한 전처리 요구사항 파악
 
 Usage:
-    python scripts/eda_emofilm_emotions.py
-    python scripts/eda_emofilm_emotions.py --output-dir docs/datasets/emofilm/eda_results
+    python scripts/eda/emofilm/emotions.py
+    python scripts/eda/emofilm/emotions.py --output-dir docs/datasets/emofilm/eda_results
 """
 
 import argparse

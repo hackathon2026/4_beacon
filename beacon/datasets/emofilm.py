@@ -377,40 +377,79 @@ class EmoFilMDataset(BaseDataset):
         film: str,
         target: str,
         n_trs: Optional[int] = None,
-    ) -> np.ndarray:
+        pre_rest_seconds: float = 94.0,
+        return_indices: bool = False,
+    ) -> Union[np.ndarray, Tuple[np.ndarray, int, int]]:
         """Get emotion annotation aligned to fMRI TRs.
 
-        Annotation is at 1Hz, fMRI is at TR=1.3s.
-        We resample annotation to match fMRI timepoints.
+        IMPORTANT: Emo-FilM fMRI includes pre/post rest periods that are NOT
+        annotated. Based on events files analysis:
+        - Pre-rest: ~94 seconds (72 TRs at TR=1.3s)
+        - Film: variable duration (annotation length)
+        - Post-rest: ~90 seconds
+
+        This function aligns annotation to the film portion of the fMRI,
+        accounting for the pre-rest offset.
 
         Args:
             film: Film name
             target: Emotion variable name
             n_trs: Number of TRs in fMRI (if None, return full annotation)
+            pre_rest_seconds: Duration of pre-rest period in seconds (default: 94s)
+            return_indices: If True, also return (start_tr, end_tr) indices
 
         Returns:
-            Aligned annotation values, shape (n_trs,) or (n_trs, n_vars)
+            If return_indices=False:
+                Aligned annotation values for film TRs only, shape (n_film_trs,)
+            If return_indices=True:
+                Tuple of (aligned, start_tr, end_tr) where:
+                - aligned: annotation values, shape (n_film_trs,)
+                - start_tr: First TR with valid annotation
+                - end_tr: Last TR with valid annotation (exclusive)
         """
         ann = self.load_annotation(target, film=film)
         values = ann['value']
+        ann_duration = len(values)  # seconds (1Hz sampling)
 
         if n_trs is None:
+            if return_indices:
+                return values, 0, len(values)
             return values
 
-        # Annotation is 1Hz, fMRI is TR=1.3s
-        # Resample to match fMRI timepoints
-        ann_times = np.arange(len(values))  # 0, 1, 2, ... seconds
-        tr_times = np.arange(n_trs) * self.TR  # 0, 1.3, 2.6, ... seconds
+        # Calculate TR indices for film period
+        # Film starts after pre_rest_seconds
+        start_tr = int(np.ceil(pre_rest_seconds / self.TR))
+        film_end_seconds = pre_rest_seconds + ann_duration
+        end_tr = min(n_trs, int(np.floor(film_end_seconds / self.TR)))
 
-        # Interpolate
+        # Number of TRs in film portion
+        n_film_trs = end_tr - start_tr
+
+        if n_film_trs <= 0:
+            raise ValueError(
+                f"No valid TRs for film {film}: n_trs={n_trs}, "
+                f"pre_rest={pre_rest_seconds}s, ann_duration={ann_duration}s"
+            )
+
+        # fMRI time points relative to film start (annotation time 0)
+        # TR `start_tr` corresponds to annotation time 0
+        film_tr_times = np.arange(n_film_trs) * self.TR  # 0, 1.3, 2.6, ...
+
+        # Annotation time points (1Hz)
+        ann_times = np.arange(ann_duration)  # 0, 1, 2, ... seconds
+
+        # Interpolate annotation to TR timepoints
+        # np.interp handles boundary correctly (clips to edge values)
         if values.ndim == 1:
-            aligned = np.interp(tr_times, ann_times, values)
+            aligned = np.interp(film_tr_times, ann_times, values)
         else:
             # Multi-target
-            aligned = np.zeros((n_trs, values.shape[1]))
+            aligned = np.zeros((n_film_trs, values.shape[1]))
             for i in range(values.shape[1]):
-                aligned[:, i] = np.interp(tr_times, ann_times, values[:, i])
+                aligned[:, i] = np.interp(film_tr_times, ann_times, values[:, i])
 
+        if return_indices:
+            return aligned, start_tr, end_tr
         return aligned
 
     @property
