@@ -238,6 +238,10 @@ def get_events_path(subject: str, session: int, film: str) -> Optional[Path]:
     - Film period (onset, duration) <- This is what we need!
     - Post-rest period (onset, duration)
 
+    Note: Due to a data issue, sub-S01 is missing events.tsv for
+    BetweenViewings, Spaceman, and ToClaireFromSonny. In this case,
+    we fall back to another subject's events file (timing is identical).
+
     Args:
         subject: Subject ID (e.g., 'sub-S01')
         session: Session number (1-4)
@@ -246,10 +250,25 @@ def get_events_path(subject: str, session: int, film: str) -> Optional[Path]:
     Returns:
         Path to events.tsv or None if not found
     """
+    # First try the requested subject
     func_dir = BRAIN_DATA_DIR / subject / f"ses-{session}" / "func"
     pattern = f"{subject}_ses-{session}_task-scan_acq-{film}_events.tsv"
     fpath = func_dir / pattern
-    return fpath if fpath.exists() else None
+    if fpath.exists():
+        return fpath
+
+    # Fallback: Try to find events.tsv from any other subject
+    # (timing is identical across subjects for the same film)
+    # This handles sub-S01 missing events for BetweenViewings, Spaceman, ToClaireFromSonny
+    import glob
+    search_pattern = str(BRAIN_DATA_DIR / "sub-*" / "ses-*" / "func" / f"*task-scan_acq-{film}_events.tsv")
+    matches = glob.glob(search_pattern)
+    if matches:
+        fallback_path = Path(matches[0])
+        print(f"    Note: Using fallback events.tsv from {fallback_path.parent.parent.parent.name}", flush=True)
+        return fallback_path
+
+    return None
 
 
 def load_events(subject: str, session: int, film: str) -> Optional[Dict]:

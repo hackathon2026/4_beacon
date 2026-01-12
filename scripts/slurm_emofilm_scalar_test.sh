@@ -3,7 +3,7 @@
 #SBATCH --output=/scratch/connectome/kimbo/beacon-benchmark/logs/slurm_%j_emofilm_sex_pca.out
 #SBATCH --error=/scratch/connectome/kimbo/beacon-benchmark/logs/slurm_%j_emofilm_sex_pca.err
 #SBATCH --partition=debug
-#SBATCH --nodelist=node2
+#SBATCH --nodelist=node3
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=64G
 #SBATCH --time=24:00:00
