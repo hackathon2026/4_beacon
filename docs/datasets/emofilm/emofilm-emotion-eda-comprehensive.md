@@ -48,30 +48,151 @@ Emo-FilM의 emotion annotation은 Scherer의 CPM 이론에 기반한 5개 compon
 | **Physiological** | 7 | 생리적 반응 | Alert, AtEase, Muscle, Heartrate, Stomach |
 | **Discrete Emotion** | 13 | 범주적 감정 | Anger, Happiness, Fear, Sad, Surprise |
 
-### 1.3 변수 전체 목록
+### 1.3 측정 방법론 (GRID Instrument 기반)
+
+#### 측정 도구: CoreGRID Instrument
+Emo-FilM의 50개 annotation item은 Geneva Emotion Research Group이 개발한 **CoreGRID instrument**에서 유래했습니다. GRID는 Scherer의 CPM 이론을 조작화한 도구로, 원본은 142개 feature를 포함하며, CoreGRID는 68개로 축소된 버전입니다.
+
+- **원출처**: Fontaine, J.R.J., Scherer, K.R., & Soriano, C. (2013). *Components of Emotional Meaning: A Sourcebook*. Oxford University Press.
+- **이론적 기반**: Component Process Model (Scherer, 1984, 2009)
+
+#### Annotation 절차
 
 ```
-Appraisal (10):
-  Standards, PleasantSelf, SocialNorms, PleasantOther, GoalsOther,
-  Controlled, Predictable, Suddenly, Agent, Urgency
-
-Motor Expression (5):
-  Lips, Tears, Eyebrows, Smile, Frown
-
-Motivation (10):
-  Stop, Undo, Repeat, Oppose, Attention,
-  Tackle, Command, Support, Move, Care
-
-Feeling (5):
-  Bad, Good, Calm, Strong, IntenseEmotion
-
-Physiological (7):
-  Alert, AtEase, Muscle, Heartrate, Throat, Stomach, Warm
-
-Discrete Emotion (13):
-  Anger, Guilt, WarmHeartedness, Disgust, Happiness, Fear,
-  Regard, Anxiety, Satisfaction, Pride, Surprise, Love, Sad
+┌──────────────────────────────────────────────────────────────┐
+│                    CARMA Software 기반 연속 평정                │
+├──────────────────────────────────────────────────────────────┤
+│                                                              │
+│   ┌────────────────────────────────────────────┐            │
+│   │          [영화 재생 화면]                    │            │
+│   │                                            │            │
+│   │      Sintel, Big Buck Bunny, etc.          │            │
+│   └────────────────────────────────────────────┘            │
+│                                                              │
+│   Pleasant ──────────────┬──────────────── (High)           │
+│                          │                                   │
+│                          ▼  ← 마우스로 슬라이더 조작          │
+│                          │                                   │
+│   Unpleasant ────────────┴──────────────── (Low)            │
+│                                                              │
+│   → 1초마다 슬라이더 위치 기록 (1 Hz sampling)                │
+└──────────────────────────────────────────────────────────────┘
 ```
+
+**핵심 포인트:**
+1. **1회 시청 = 1개 item만 평가**: 참가자는 한 번 영화를 볼 때 하나의 item만 rating
+2. **반복 시청**: 동일 영화를 최대 6회 시청하며 다른 items 평가
+3. **평가 대상**: "영화에서 관찰된 감정"이 아니라 **"내가 느끼는 감정"** (자기 보고)
+4. **Scale**: 0-100 연속 척도 (양 극단에 verbal anchor)
+5. **Consensus**: 3-4명 annotators의 평균 → z-score 정규화
+
+### 1.4 변수별 측정 내용 상세
+
+#### Appraisal (인지적 평가) - 10 items
+
+자극/사건에 대한 인지적 평가 과정을 측정합니다.
+
+| 변수명 | 추정 측정 내용 | 양 극단 |
+|--------|---------------|---------|
+| **Standards** | "이 사건이 도덕적/윤리적 기준에 위배된다" | 위배됨 ↔ 부합함 |
+| **PleasantSelf** | "이 사건이 나에게 즐거운가" | 불쾌함 ↔ 즐거움 |
+| **SocialNorms** | "이 사건이 사회적 규범에 위배된다" | 위배됨 ↔ 부합함 |
+| **PleasantOther** | "이 사건이 (영화 속) 타인에게 즐거운가" | 불쾌함 ↔ 즐거움 |
+| **GoalsOther** | "이 사건이 타인의 목표 달성에 도움이 되는가" | 방해됨 ↔ 도움됨 |
+| **Controlled** | "상황을 내가 통제할 수 있다고 느끼는가" | 통제불가 ↔ 통제가능 |
+| **Predictable** | "이 사건이 예측 가능했는가" | 예측불가 ↔ 예측가능 |
+| **Suddenly** | "이 사건이 갑자기 발생했는가" | 점진적 ↔ 갑작스러움 |
+| **Agent** | "누군가/무언가가 이 사건의 원인인가" | 원인없음 ↔ 원인있음 |
+| **Urgency** | "행동해야 할 긴급함을 느끼는가" | 여유있음 ↔ 긴급함 |
+
+#### Motor Expression (표현 반응) - 5 items
+
+자신의 얼굴/신체 표현 반응을 측정합니다.
+
+| 변수명 | 측정 내용 | 해석 |
+|--------|----------|------|
+| **Lips** | "입술을 꽉 다물었다" | 긴장, 참음, 불쾌 표현 |
+| **Tears** | "눈에 눈물이 고였다 / 울었다" | 슬픔, 감동, 기쁨의 눈물 |
+| **Eyebrows** | "눈썹을 치켜올리거나 찌푸렸다" | 놀람, 의심, 집중 표현 |
+| **Smile** | "미소 지었다" | 긍정적 감정, 행복 표현 |
+| **Frown** | "찡그렸다" | 부정적 감정, 불쾌 표현 |
+
+> **제외된 items**: Jaw (r=-0.01), EyesOpen (r=0.06) - 낮은 inter-rater agreement로 제외
+
+#### Motivation (행동 경향성) - 10 items
+
+특정 행동을 하고 싶은 욕구/충동을 측정합니다.
+
+| 변수명 | 측정 내용 | 이론적 의미 |
+|--------|----------|------------|
+| **Stop** | "일어나는 일을 멈추고 싶었다" | 회피/저지 경향 |
+| **Undo** | "일어난 일을 되돌리고 싶었다" | 후회, 복구 욕구 |
+| **Repeat** | "이 경험을 반복하고 싶었다" | 접근 경향, 쾌락 추구 |
+| **Oppose** | "반대하거나 저항하고 싶었다" | 대항 경향 |
+| **Attention** | "더 주의를 기울이고 싶었다" | 관심, 호기심 |
+| **Tackle** | "문제에 대처하고 싶었다" | 문제 해결 경향 |
+| **Command** | "지시하거나 통제하고 싶었다" | 지배 경향 |
+| **Support** | "지지하거나 도와주고 싶었다" | 친사회적 경향 |
+| **Move** | "움직이거나 행동하고 싶었다" | 활성화, 행동 욕구 |
+| **Care** | "돌봐주고 싶었다" | 보살핌, 공감 |
+
+#### Feeling (주관적 느낌) - 5 items
+
+전반적인 주관적 감정 경험을 측정합니다.
+
+| 변수명 | 측정 내용 | 차원적 의미 |
+|--------|----------|------------|
+| **Bad** | "기분이 나빴다" | Valence (부정) |
+| **Good** | "기분이 좋았다" | Valence (긍정) |
+| **Calm** | "차분함을 느꼈다" | Arousal (낮음) |
+| **Strong** | "강한 느낌이 들었다" | Dominance/Power |
+| **IntenseEmotion** | "강렬한 감정을 느꼈다" | Arousal (높음) |
+
+#### Physiological (생리적 반응) - 7 items
+
+신체 내부의 생리적 변화 인식을 측정합니다 (자기 보고).
+
+| 변수명 | 측정 내용 | 관련 감정 |
+|--------|----------|----------|
+| **Alert** | "각성/주의가 높아졌다" | 놀람, 공포, 흥분 |
+| **AtEase** | "편안함/이완을 느꼈다" | 평온, 만족 |
+| **Muscle** | "근육이 긴장되었다" | 공포, 분노, 긴장 |
+| **Heartrate** | "심장이 빨리 뛰었다" | 공포, 흥분, 놀람 |
+| **Throat** | "목이 메었다 (목에 뭔가 걸린 느낌)" | 슬픔, 감동 |
+| **Stomach** | "속이 뒤틀리거나 나비가 날아다니는 느낌" | 불안, 긴장, 설렘 |
+| **Warm** | "따뜻함을 느꼈다" | 사랑, 행복, 안정 |
+
+> **제외된 item**: Breathing (r=0.14) - 낮은 inter-rater agreement로 제외
+
+#### Discrete Emotion (범주적 감정) - 13 items
+
+전통적인 감정 범주의 강도를 측정합니다.
+
+| 변수명 | 한국어 | 핵심 특징 |
+|--------|--------|----------|
+| **Anger** | 분노 | 목표 방해, 불공정 지각 |
+| **Guilt** | 죄책감 | 자기 귀인, 도덕적 위반 |
+| **WarmHeartedness** | 따뜻함/온정 | 친밀감, 연민 |
+| **Disgust** | 혐오 | 오염 회피, 도덕적 위반 |
+| **Happiness** | 행복 | 목표 달성, 긍정적 사건 |
+| **Fear** | 공포 | 위협 지각, 대처 불확실 |
+| **Regard** | 존경/경의 | 타인 긍정 평가 |
+| **Anxiety** | 불안 | 불확실성, 위협 예상 |
+| **Satisfaction** | 만족 | 목표 달성, 기대 충족 |
+| **Pride** | 자부심 | 자기 귀인, 성취 |
+| **Surprise** | 놀람 | 예상치 못한 사건 |
+| **Love** | 사랑 | 강한 애착, 친밀감 |
+| **Sad** | 슬픔 | 상실, 무력감 |
+
+### 1.5 측정의 한계 및 주의점
+
+| 한계 | 설명 | 영향 |
+|------|------|------|
+| **자기 보고** | 실제 생리 반응이 아닌 지각된 반응 | Heartrate ≠ 실제 심박수 |
+| **Dual-task** | 영화 시청 + rating 동시 수행 | 몰입 방해 가능 |
+| **반복 시청** | 같은 영화 최대 6회 시청 | Habituation 효과 |
+| **개인차** | 3-4명 평균 = 개인 variability 손실 | 개인 특성 반영 안됨 |
+| **문화 특이성** | Swiss/European 참가자 | 문화권 일반화 제한 |
 
 ---
 
