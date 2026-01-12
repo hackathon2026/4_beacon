@@ -108,6 +108,12 @@ DATASET_CONFIGS = {
         "id": "Sherlock",
         "tasks": ["arousal"],  # No demographics, arousal annotation
     },
+    "emofilm": {
+        "data_dir": "/storage/bigdata/Emo-FilM/brain_data",
+        "id": "Emo-FilM",
+        "tasks": ["sex", "age", "emotion_good", "emotion_valence"],
+        "annotation_dir": "/storage/bigdata/Emo-FilM/annotations/derivatives",
+    },
 }
 
 # Default dataset (for backwards compatibility)
@@ -240,6 +246,13 @@ def load_dataset(dataset_name: str = "lepetitprince", task: str = "sex", expand_
         from beacon.datasets import SherlockDataset
         print(f"Loading Sherlock dataset from {data_dir}...")
         ds = SherlockDataset(data_dir=data_dir)
+    elif dataset_name == "emofilm":
+        from beacon.datasets import EmoFilMDataset
+        print(f"Loading Emo-FilM dataset from {data_dir}...")
+        # For emotion tasks, expand_films is important to have enough samples
+        expand_films = task.startswith("emotion_") or expand_runs
+        ds = EmoFilMDataset(data_dir=data_dir, expand_films=expand_films)
+        print(f"  expand_films={expand_films}: {len(ds)} (subject, film) samples")
     else:
         raise ValueError(f"Unknown dataset: {dataset_name}")
 
@@ -253,6 +266,9 @@ def load_dataset(dataset_name: str = "lepetitprince", task: str = "sex", expand_
     if dataset_name == "song":
         # SONG has session structure: ses-01, ses-02
         func_dir = Path(data_dir) / 'derivatives' / subj_id0 / 'ses-01' / 'func'
+    elif dataset_name == "emofilm":
+        # Emo-FilM has session structure: ses-1, ses-2, ses-3, ses-4
+        func_dir = Path(data_dir) / 'derivatives' / 'preprocessing' / subj_id0 / 'ses-1' / 'func'
     else:
         # Others: derivatives/sub-XX/func
         func_dir = Path(data_dir) / 'derivatives' / subj_id0 / 'func'
@@ -270,7 +286,7 @@ def load_dataset(dataset_name: str = "lepetitprince", task: str = "sex", expand_
     subject_ids = []
 
     # For datasets without demographics, load all subjects
-    require_demographics = dataset_name in ["lepetitprince", "song", "narratives"]
+    require_demographics = dataset_name in ["lepetitprince", "song", "narratives", "emofilm"]
     # For story task, we don't require demographics - classify by story content
     if task == "story":
         require_demographics = False

@@ -1,0 +1,122 @@
+# Emo-FilM Dataset Configuration
+# OpenNeuro ds004892 - Multi-film emotion annotation dataset
+
+dataset:
+  name: "Emo-FilM"
+  openneuro_id: "ds004892"
+
+  # Data paths
+  data_dir: "/storage/bigdata/Emo-FilM/brain_data"
+  annotation_dir: "/storage/bigdata/Emo-FilM/annotations/derivatives"
+
+  # Technical parameters
+  tr: 1.3  # seconds
+  n_subjects: 30
+  n_sessions: 4
+  space: "MNI"  # MNI or orig
+
+  # Demographics
+  sex_distribution:
+    female: 18
+    male: 12
+
+  # Films (14 total, excluding Rest)
+  films:
+    - AfterTheRain
+    - BetweenViewings
+    - BigBuckBunny
+    - Chatter
+    - FirstBite
+    - LessonLearned
+    - Payload
+    - Sintel
+    - Spaceman
+    - Superhero
+    - TearsOfSteel
+    - TheSecretNumber
+    - ToClaireFromSonny
+    - YouAgain
+
+# Emotion annotation (CPM - Component Process Model)
+annotation:
+  n_variables: 50
+  sampling_frequency: 1.0  # Hz
+
+  # Domain-representative emotions for benchmark
+  benchmark_emotions:
+    - PleasantSelf   # Appraisal
+    - Smile          # Motor Expression
+    - Attention      # Motivation
+    - Good           # Feeling (Valence)
+    - Alert          # Physiological
+    - Happiness      # Discrete Emotion
+
+  # All 6 CPM domains
+  domains:
+    Appraisal:
+      - Standards
+      - PleasantSelf
+      - SocialNorms
+      - PleasantOther
+      - GoalsOther
+      - Controlled
+      - Predictable
+      - Suddenly
+      - Agent
+      - Urgency
+    MotorExpression:
+      - Lips
+      - Tears
+      - Eyebrows
+      - Smile
+      - Frown
+    Motivation:
+      - Stop
+      - Undo
+      - Repeat
+      - Oppose
+      - Attention
+      - Tackle
+      - Command
+      - Support
+      - Move
+      - Care
+    Feeling:
+      - Bad
+      - Good
+      - Calm
+      - Strong
+      - IntenseEmotion
+    Physiological:
+      - Alert
+      - AtEase
+      - Muscle
+      - Heartrate
+      - Throat
+      - Stomach
+      - Warm
+    DiscreteEmotion:
+      - Anger
+      - Guilt
+      - WarmHeartedness
+      - Disgust
+      - Happiness
+      - Fear
+      - Regard
+      - Anxiety
+      - Satisfaction
+      - Pride
+      - Surprise
+      - Love
+      - Sad
+
+# Supported tasks
+tasks:
+  scalar:
+    - sex        # Binary classification
+    - age        # Regression
+  timeseries:
+    - emotion_good       # Good regression (easiest)
+    - emotion_valence    # PC1 (Valence) regression
+    - emotion_arousal    # PC2 (Arousal) regression
+    - emotion_4class     # Happy/Sad/Fear/Anger classification

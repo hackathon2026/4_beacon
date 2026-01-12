@@ -47,6 +47,9 @@ results/
 .claude/
 !.claude/commands/
 
+# Sensitive config files
+configs/wandb.yaml
+
 # Cache (preprocessed tensors)
 .cache/
 
