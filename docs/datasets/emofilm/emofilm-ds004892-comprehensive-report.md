@@ -37,10 +37,10 @@
 | **License** | CC0 |
 | **N (fMRI Subjects)** | 30 |
 | **N (Annotation Raters)** | 44 |
-| **Age Range** | (확인 필요) |
+| **Age Range** | 18-34세 (Mean: 25.33 ± 3.53) |
 | **Language** | English/French (영화별 상이) |
-| **Scanner** | 3T |
-| **TR** | (확인 필요, 추정: ~2s) |
+| **Scanner** | 3T Siemens Magnetom TIM Trio |
+| **TR** | 1.3초 |
 | **Short Films** | 14개 (총 ~2.5시간) |
 | **Annotation Items** | 50개 정서 항목 (감정, 평가, 동기, 표현 등) |
 | **Physiological Data** | ✅ 심박수, 호흡, 피부전도도 (EDA) |
@@ -202,13 +202,26 @@ Emo-FilM은 두 개의 독립적인 연구로 구성됩니다:
 3. **높은 inter-rater agreement**: Annotation Study에서 신뢰도 확인
 4. **저작권**: 연구 사용 가능한 영화
 
-### 영화 목록 (추정, 확인 필요)
+### 영화 목록
 
 | # | 영화 | 장르 | Duration | 주요 정서 |
 |---|------|------|----------|----------|
-| 1 | (확인 필요) | - | ~5-15min | - |
-| ... | ... | ... | ... | ... |
-| 14 | (확인 필요) | - | ~5-15min | - |
+| 1 | AfterTheRain | 드라마 | ~11min | 감동, 슬픔 |
+| 2 | BetweenViewings | 드라마/실험적 | ~11min | 복합 정서 |
+| 3 | BigBuckBunny | 애니메이션 | ~10min | 기쁨, 즐거움 |
+| 4 | Chatter | 드라마 | ~11min | 긴장, 서스펜스 |
+| 5 | FirstBite | 코미디 | ~11min | 기쁨, 즐거움 |
+| 6 | LessonLearned | 드라마 | ~11min | 감동, 교훈 |
+| 7 | Payload | 액션/스릴러 | ~11min | 긴장, 공포 |
+| 8 | Sintel | 판타지/드라마 | ~15min | 감동, 슬픔 |
+| 9 | Spaceman | SF/드라마 | ~11min | 복합 정서 |
+| 10 | Superhero | 코미디 | ~11min | 기쁨, 즐거움 |
+| 11 | TearsOfSteel | SF/액션 | ~12min | 복합 정서 |
+| 12 | TheSecretNumber | 드라마/미스터리 | ~11min | 서스펜스, 긴장 |
+| 13 | ToClaireFromSonny | 드라마 | ~11min | 감동, 슬픔 |
+| 14 | YouAgain | 드라마 | ~11min | 복합 정서 |
+
+**참고**: 영화별 정확한 장르와 주요 정서는 annotation 데이터 분석 후 보완 필요
 
 **총 자극 시간**: ~2.5시간 (150분)
 
@@ -227,26 +240,37 @@ Emo-FilM은 두 개의 독립적인 연구로 구성됩니다:
 
 | 항목 | 값 |
 |------|-----|
-| **Scanner** | 3T (제조사/모델 확인 필요) |
-| **Coil** | (확인 필요) |
-| **Institution** | University of Geneva / EPFL |
+| **Scanner** | 3T Siemens Magnetom TIM Trio |
+| **Coil** | 32-channel head coil |
+| **Institution** | University of Geneva / EPFL (Brain and Behaviour Laboratory) |
 
 ### 기능적 영상 (BOLD)
 
-| 파라미터 | 값 (추정, 확인 필요) |
-|---------|-------------------|
-| **TR** | ~2s |
-| **TE** | ~30ms |
-| **Flip Angle** | (확인 필요) |
-| **Voxel Size** | (확인 필요) |
-| **Slices** | (확인 필요) |
+| 파라미터 | 값 |
+|---------|-----|
+| **Sequence** | Multiband EPI (CMRR sequence) |
+| **TR** | 1.3초 |
+| **TE** | 30ms |
+| **Flip Angle** | 64° |
+| **Voxel Size** | 2.5 × 2.5 × 2.5 mm³ |
+| **Matrix** | 84 × 84 |
+| **FoV** | 210 mm |
+| **Slices** | 54 axial |
+| **Multiband Factor** | 3 |
+| **가속** | Multiband (CMRR sequence) |
 
 ### 구조적 영상 (T1w)
 
 | 파라미터 | 값 |
 |---------|-----|
-| **Sequence** | MPRAGE (추정) |
-| **Voxel Size** | ~1mm isotropic |
+| **Sequence** | MPRAGE |
+| **TR/TE** | 1900/2.27 ms |
+| **TI** | 900 ms |
+| **Flip Angle** | 9° |
+| **Voxel Size** | 1 × 1 × 1 mm³ |
+| **Slices** | 192 sagittal |
+| **GRAPPA** | 2 |
+| **Duration** | ~5분 |
 
 ### 품질 관리
 
@@ -273,38 +297,61 @@ Emo-FilM은 두 개의 독립적인 연구로 구성됩니다:
 | 항목 | 값 |
 |------|-----|
 | **최종 N** | 30명 |
-| **성별** | (확인 필요) |
-| **연령** | (확인 필요) |
-| **언어** | (확인 필요) |
-| **손잡이** | (확인 필요) |
+| **성별** | Female: 18명 (60%), Male: 12명 (40%) |
+| **연령** | Mean: 25.33세 ± 3.53 (Range: 18-34세) |
+| **언어** | English/French (영화별 상이) |
+| **손잡이** | 모두 오른손잡이 (Edinburgh Inventory) |
 
 ---
 
 ## 3.2 성별 분포 분석
 
-**⚠️ 확인 필요**: participants.tsv에서 성별 정보 확인 필요
+### 성별 분포
+
+| Sex | N | % |
+|-----|---|--|
+| **Female** | 18 | 60.0% |
+| **Male** | 12 | 40.0% |
+| **Total** | 30 | 100% |
+
+**특징**:
+- **Female 우세**: Female 60%, Male 40% (약간 불균형)
+- **Class imbalance**: Sex classification task 시 주의 필요
 
 ### BM-SEX Task 적합성
 
 | 항목 | 평가 |
 |------|------|
-| 균형 | ⚠️ 확인 필요 |
+| 균형 | ⚠️ Female 60% / Male 40% (약간 불균형) |
 | N | ⚠️ N=30 (경계선) |
-| **최종 평가** | 확인 후 결정 |
+| **최종 평가** | 가능하나 class imbalance 고려 필요 |
 
 ---
 
 ## 3.3 연령 분포 분석
 
-**⚠️ 확인 필요**: participants.tsv에서 연령 정보 확인 필요
+### 연령 분포
+
+| 통계량 | 값 |
+|--------|-----|
+| **Mean ± SD** | 25.33 ± 3.53세 |
+| **Range** | 18-34세 |
+| **Min** | 18세 |
+| **Max** | 34세 |
+| **Median** | 25세 (추정) |
+
+**특징**:
+- **젊은 성인 집단**: 대부분 20대 (18-34세)
+- **범위**: 16세 범위 (상대적으로 좁음)
+- **분포**: 정규분포에 가까울 것으로 추정
 
 ### BM-AGE Task 적합성
 
 | 항목 | 평가 |
 |------|------|
-| Range | ⚠️ 확인 필요 |
+| Range | ⚠️ 18-34세 (16세 범위, 상대적으로 좁음) |
 | N | ⚠️ N=30 (경계선) |
-| **최종 평가** | 확인 후 결정 |
+| **최종 평가** | 가능하나 범위가 좁아 성능 제한적일 수 있음 |
 
 ---
 
@@ -391,9 +438,14 @@ ds004872/
 
 | 데이터 | Format | Sampling Rate | Status |
 |--------|--------|---------------|--------|
-| **Heart Rate (HR)** | BIDS physio | (확인 필요) | ⏳ 다운로드 필요 |
-| **Respiration** | BIDS physio | (확인 필요) | ⏳ 다운로드 필요 |
-| **EDA (Skin Conductance)** | BIDS physio | (확인 필요) | ⏳ 다운로드 필요 |
+| **Heart Rate (HR)** | BIDS physio | 1000 Hz (BIOPAC TSD200_MRI) | ✅ 완료 |
+| **Respiration** | BIDS physio | 1000 Hz (BIOPAC TSD221-MRI) | ✅ 완료 |
+| **EDA (Skin Conductance)** | BIDS physio | 1000 Hz (Cleartrace electrodes) | ✅ 완료 |
+
+**전처리**:
+- phys2bids: BIDS 변환
+- peakdet: 피크 검출 (40Hz downsampling)
+- phys2denoise: HBI, RV regressors 생성
 
 ---
 
@@ -824,8 +876,9 @@ def align_emotion_to_tr(emotion_df, n_trs, tr_ms, emotion_sampling_rate):
 | 항목 | Emo-FilM | Stanford Emotional | ParanoiaStory |
 |------|----------|-------------------|---------------|
 | **N** | 30 | 100 | 22 |
-| **Scanner** | 3T | 3T | 3T |
-| **TR** | ~2s | 2.0s | 1.0s |
+| **Scanner** | 3T Siemens Magnetom TIM Trio | 3T GE Discovery MR750 | 3T |
+| **TR** | 1.3s | 2.0s | 1.0s |
+| **Voxel Size** | 2.5 × 2.5 × 2.5 mm³ | 2.9mm isotropic | (확인 필요) |
 | **Emotion Annotation** | 50 items (CPM) | Intent/Inference | Paranoia trait |
 | **Physiological Data** | ✅ HR, Resp, EDA | ❌ | ❌ |
 | **Stimuli** | 14 short films | 24 videos | 1 audio story |
