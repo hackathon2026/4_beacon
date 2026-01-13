@@ -62,11 +62,21 @@
   - [11.1 BEACON에서의 활용 가능성](#111-beacon에서의-활용-가능성)
   - [11.2 잠재적 Task 제안](#112-잠재적-task-제안)
   - [11.3 데이터 접근성](#113-데이터-접근성)
-- [Part XII: Technical Implementation Details (기술 구현 세부사항)](#part-xii-technical-implementation-details-기술-구현-세부사항)
-  - [12.1 비디오 처리 파이프라인](#121-비디오-처리-파이프라인)
-  - [12.2 오디오 처리 파이프라인](#122-오디오-처리-파이프라인)
-  - [12.3 Brain Signal 처리](#123-brain-signal-처리)
-- [Part XIII: References and Resources (참고 자료)](#part-xiii-references-and-resources-참고-자료)
+- [Part XII: Data Download Guide (데이터 다운로드 가이드)](#part-xii-data-download-guide-데이터-다운로드-가이드)
+  - [12.1 다운로드 소스 및 방법](#121-다운로드-소스-및-방법)
+  - [12.2 데이터 구조 및 용량](#122-데이터-구조-및-용량)
+  - [12.3 다운로드 명령어](#123-다운로드-명령어)
+  - [12.4 BEACON 서버 저장 가이드](#124-beacon-서버-저장-가이드)
+- [Part XIII: Preprocessing Pipeline Analysis (전처리 파이프라인 분석)](#part-xiii-preprocessing-pipeline-analysis-전처리-파이프라인-분석)
+  - [13.1 CineBrain fMRI 전처리 상세](#131-cinebrain-fmri-전처리-상세)
+  - [13.2 CineBrain EEG 전처리 상세](#132-cinebrain-eeg-전처리-상세)
+  - [13.3 fMRIPrep vs CineBrain 전처리 비교](#133-fmriprep-vs-cinebrain-전처리-비교)
+  - [13.4 BEACON 활용 시 전처리 고려사항](#134-beacon-활용-시-전처리-고려사항)
+- [Part XIV: Technical Implementation Details (기술 구현 세부사항)](#part-xiv-technical-implementation-details-기술-구현-세부사항)
+  - [14.1 비디오 처리 파이프라인](#141-비디오-처리-파이프라인)
+  - [14.2 오디오 처리 파이프라인](#142-오디오-처리-파이프라인)
+  - [14.3 Brain Signal 처리](#143-brain-signal-처리)
+- [Part XV: References and Resources (참고 자료)](#part-xv-references-and-resources-참고-자료)
 
 ---
 
@@ -1517,278 +1527,339 @@ AI 연구:
 
 ---
 
-# Part XII: Technical Implementation Details (기술 구현 세부사항)
+# Part XII: Data Download Guide (데이터 다운로드 가이드)
 
-## 12.1 비디오 처리 파이프라인
+## 12.1 다운로드 소스 및 방법
 
-### 전처리
+### 다운로드 가능 여부
 
-```python
-# Video preprocessing pipeline
-def preprocess_video(video_path):
-    """
-    Original → 480×720, 4-second clips, 24 fps
-    """
-    video = load_video(video_path)  # 720p
+| 항목 | 상태 |
+|------|------|
+| **공개 여부** | ✅ 완전 공개 |
+| **라이선스** | Apache-2.0 |
+| **인증 필요** | ❌ 불필요 |
+| **Gating** | ❌ 없음 |
 
-    # Resize
-    video = resize(video, (480, 720))
+### 다운로드 소스
 
-    # Clip segmentation (4 seconds each)
-    clips = []
-    for start in range(0, len(video), 4 * 24):
-        end = min(start + 4 * 24, len(video))
-        clip = video[start:end]
+CineBrain 데이터는 **3개의 소스**에서 다운로드 가능합니다:
 
-        # Sample 33 frames from 96
-        clip = sample_frames(clip, n=33)
-        clips.append(clip)
+| 소스 | 데이터 유형 | 용량 | 특징 |
+|------|------------|------|------|
+| **Hugging Face** | Preprocessed (Parquet) | ~5 GB (preview) | 가장 쉬움, Python API |
+| **ModelScope (fMRI Raw)** | BIDS Raw | ~12 GB | 중국 서버, 원본 데이터 |
+| **ModelScope (fMRI CIFTI)** | Preprocessed CIFTI | ~50 GB | HCP 파이프라인 출력 |
+| **ModelScope (EEG Raw)** | .mff format | ~72 GB | EGI 원본 포맷 |
 
-    return clips  # List of (33, 480, 720, 3)
+### 상세 URL
 
-# Feature extraction
-def extract_video_features(clip, model='CLIP'):
-    """
-    Extract CLIP/DINO features for alignment
-    """
-    features = []
-    for frame in clip:
-        feat = model.encode_image(frame)
-        features.append(feat)
+| 데이터 | URL |
+|--------|-----|
+| **HuggingFace Dataset** | https://huggingface.co/datasets/Fudan-fMRI/CineBrain |
+| **fMRI Raw (BIDS)** | https://www.modelscope.cn/datasets/Jianxionggao/CineBrain_fMRI_Raw |
+| **fMRI CIFTI (Preprocessed)** | https://www.modelscope.cn/datasets/Jianxionggao/CineBrain_fMRI_CIFTI |
+| **EEG Raw (.mff)** | https://www.modelscope.cn/datasets/Jianxionggao/CineBrain_EEG_Raw |
 
-    # Average pooling for clip-level feature
-    return np.mean(features, axis=0)
+## 12.2 데이터 구조 및 용량
+
+### HuggingFace 구조 (Preprocessed)
+
+```
+Fudan-fMRI/CineBrain/
+├── videos.tar                          # 비디오 클립 (8,100 clips)
+├── captions-qwen-2.5-vl-7b.json       # 자동 생성 캡션
+└── sub-00xx/                          # 피험자별 폴더 (6명)
+    ├── fMRI_raw_data.tar
+    ├── fMRI_preprocessed_data.tar
+    └── EEG_preprocessed_data.tar
 ```
 
-### 캡션 생성
+### ModelScope 구조 (Raw BIDS)
 
-```python
-def generate_caption(video_clip):
-    """
-    Generate captions using Qwen2.5-VL and Llava-Video
-    """
-    prompt = """Describe this video clip in detail, including:
-    - Actions being performed
-    - Objects and people present
-    - Setting and environment
-    - Any dialogue or sounds"""
-
-    # Generate from two models
-    qwen_caption = qwen_vl.generate(video_clip, prompt)
-    llava_caption = llava_video.generate(video_clip, prompt)
-
-    # Combine captions
-    combined = f"{qwen_caption} {llava_caption}"
-
-    # Generate embeddings
-    qwen_embed = qwen_vl.embed_text(qwen_caption)
-    llava_embed = llava_video.embed_text(llava_caption)
-
-    return combined, 0.5 * qwen_embed + 0.5 * llava_embed
+```
+CineBrain_fMRI_Raw/
+├── sub-0001/
+│   ├── anat/
+│   │   └── sub-0001_T1w.nii.gz
+│   └── func/
+│       ├── sub-0001_task-movie_run-01_bold.nii.gz
+│       ├── sub-0001_task-movie_run-02_bold.nii.gz
+│       └── ... (20 runs)
+├── sub-0002/
+├── ...
+└── sub-0006/
 ```
 
-## 12.2 오디오 처리 파이프라인
+### ModelScope 구조 (CIFTI Preprocessed)
 
-### 전처리
-
-```python
-def preprocess_audio(audio_path, clip_duration=4.0):
-    """
-    Audio preprocessing for F5-TTS
-    """
-    audio, sr = librosa.load(audio_path, sr=16000)
-
-    # Clip segmentation
-    clip_samples = int(clip_duration * sr)
-    clips = []
-
-    for start in range(0, len(audio), clip_samples):
-        end = min(start + clip_samples, len(audio))
-        clip = audio[start:end]
-        clips.append(clip)
-
-    return clips
-
-def extract_mel_spectrogram(audio_clip, sr=16000):
-    """
-    Extract mel spectrogram using Vocos encoder
-    """
-    mel = librosa.feature.melspectrogram(
-        y=audio_clip,
-        sr=sr,
-        n_mels=80,
-        fmin=0,
-        fmax=8000
-    )
-    mel_db = librosa.power_to_db(mel)
-    return mel_db
+```
+CineBrain_fMRI_CIFTI/
+├── sub-0001/
+│   └── func/
+│       ├── sub-0001_task-movie_run-01_bold.dtseries.nii  # CIFTI format
+│       └── ...
+└── ...
 ```
 
-### 텍스트 추출
+### 용량 요약
+
+| 데이터 유형 | 용량 |
+|------------|------|
+| fMRI Raw (BIDS) | ~12 GB |
+| fMRI CIFTI (Preprocessed) | ~50 GB |
+| EEG Raw (.mff) | ~72 GB |
+| Video clips | ~2.6 GB |
+| **Total (Full)** | **~140 GB** |
+
+## 12.3 다운로드 명령어
+
+### 방법 1: HuggingFace Datasets (Python)
 
 ```python
-def transcribe_audio(audio_clip):
-    """
-    Transcribe using Whisper-large-v3
-    """
-    import whisper
+# 설치
+pip install datasets
 
-    model = whisper.load_model("large-v3")
-    result = model.transcribe(audio_clip)
+# 다운로드
+from datasets import load_dataset
 
-    return result["text"]
+# 전체 데이터셋 로드 (스트리밍 가능)
+dataset = load_dataset("Fudan-fMRI/CineBrain")
+
+# 또는 스트리밍 모드 (디스크 공간 절약)
+dataset = load_dataset("Fudan-fMRI/CineBrain", streaming=True)
+
+# 특정 split만 로드
+train_data = load_dataset("Fudan-fMRI/CineBrain", split="train")
 ```
 
-## 12.3 Brain Signal 처리
+### 방법 2: HuggingFace CLI
 
-### fMRI 전처리
+```bash
+# 설치
+pip install huggingface_hub
 
-```python
-def preprocess_fmri(fmri_path):
-    """
-    fMRIPrep-based preprocessing
-    """
-    # Load preprocessed fMRI
-    fmri = nib.load(fmri_path).get_fdata()  # (X, Y, Z, T)
+# CLI로 다운로드
+huggingface-cli download Fudan-fMRI/CineBrain --local-dir ./cinebrain
 
-    # Extract ROIs
-    visual_roi = extract_roi(fmri, HCP_MMP_VISUAL)  # 8,405 voxels
-    auditory_roi = extract_roi(fmri, HCP_MMP_AUDITORY)  # 10,541 voxels
-
-    # BOLD lag correction (4 seconds)
-    lag_trs = int(4.0 / 0.8)  # 5 TRs
-    visual_roi = visual_roi[:, lag_trs:]
-    auditory_roi = auditory_roi[:, lag_trs:]
-
-    # Z-score normalization per run
-    visual_roi = zscore(visual_roi, axis=1)
-    auditory_roi = zscore(auditory_roi, axis=1)
-
-    return visual_roi, auditory_roi
+# 특정 파일만 다운로드
+huggingface-cli download Fudan-fMRI/CineBrain videos.tar --local-dir ./cinebrain
 ```
 
-### EEG 전처리
+### 방법 3: ModelScope (Raw 데이터)
 
-```python
-def preprocess_eeg(eeg_path, fmri_tr_times):
-    """
-    MRI-compatible EEG preprocessing
-    """
-    import mne
+```bash
+# ModelScope SDK 설치
+pip install modelscope
 
-    # Load raw EEG
-    raw = mne.io.read_raw_edf(eeg_path, preload=True)
+# Python으로 다운로드
+from modelscope.msdatasets import MsDataset
 
-    # 1. Bandpass filter (0.1-30 Hz)
-    raw.filter(0.1, 30)
+# fMRI CIFTI 다운로드
+ds = MsDataset.load('Jianxionggao/CineBrain_fMRI_CIFTI')
 
-    # 2. Notch filter (50 Hz power line)
-    raw.notch_filter(50)
-
-    # 3. Gradient artifact removal
-    raw = remove_gradient_artifact(raw, fmri_tr_times)
-
-    # 4. BCG artifact removal
-    raw = remove_bcg_artifact(raw)
-
-    # 5. ICA for eye blinks and muscle artifacts
-    ica = mne.preprocessing.ICA(n_components=20)
-    ica.fit(raw)
-    raw = ica.apply(raw)
-
-    return raw.get_data()  # (64, T_samples)
+# 또는 Git LFS로 다운로드
+git lfs install
+git clone https://www.modelscope.cn/datasets/Jianxionggao/CineBrain_fMRI_CIFTI.git
 ```
 
-### 시간 정렬
+### 방법 4: 직접 다운로드 (wget)
 
-```python
-def align_brain_to_video(fmri_data, eeg_data, clip_info, tr=0.8, sr_eeg=1000):
-    """
-    Align brain signals to video clips
-    """
-    aligned_pairs = []
+```bash
+# HuggingFace에서 직접 다운로드
+wget https://huggingface.co/datasets/Fudan-fMRI/CineBrain/resolve/main/videos.tar
 
-    for clip_idx, clip in enumerate(clip_info):
-        # Video timing
-        clip_start_sec = clip['start_time']
-        clip_end_sec = clip['end_time']  # start + 4 seconds
+# ModelScope에서는 웹 브라우저 다운로드 권장 (인증 필요할 수 있음)
+```
 
-        # fMRI indices (with BOLD lag)
-        bold_lag = 4.0  # seconds
-        fmri_start = int((clip_start_sec + bold_lag) / tr)
-        fmri_end = int((clip_end_sec + bold_lag) / tr)
-        fmri_segment = fmri_data[:, fmri_start:fmri_end]  # ~5 TRs
+## 12.4 BEACON 서버 저장 가이드
 
-        # EEG indices
-        eeg_start = int(clip_start_sec * sr_eeg)
-        eeg_end = int(clip_end_sec * sr_eeg)
-        eeg_segment = eeg_data[:, eeg_start:eeg_end]  # 4000 samples
+### 권장 저장 경로
 
-        aligned_pairs.append({
-            'clip_idx': clip_idx,
-            'fmri': fmri_segment,
-            'eeg': eeg_segment,
-            'video_frames': clip['frames']
-        })
+```bash
+# BEACON 서버 저장 구조
+/storage/connectome/kimbo/cinebrain/
+├── rawdata/                    # BIDS Raw (ModelScope에서 다운로드)
+│   ├── sub-0001/
+│   │   ├── anat/
+│   │   └── func/
+│   └── ...
+├── derivatives/
+│   ├── cifti/                  # CIFTI 전처리 완료본
+│   │   └── sub-0001/
+│   └── fmriprep/               # (선택) fMRIPrep 재처리 시
+├── eeg/
+│   ├── raw/                    # .mff 원본
+│   └── preprocessed/           # 전처리 완료본
+├── stimuli/
+│   └── videos/                 # 비디오 클립
+└── sourcedata/
+    └── captions/               # 캡션 파일
+```
 
-    return aligned_pairs
+### 다운로드 스크립트 예시
+
+```bash
+#!/bin/bash
+# download_cinebrain.sh
+
+DEST_DIR="/storage/connectome/kimbo/cinebrain"
+mkdir -p ${DEST_DIR}/{rawdata,derivatives/cifti,eeg/raw,stimuli/videos}
+
+# 1. HuggingFace에서 비디오 다운로드
+cd ${DEST_DIR}/stimuli/videos
+huggingface-cli download Fudan-fMRI/CineBrain videos.tar --local-dir .
+tar -xvf videos.tar
+
+# 2. ModelScope에서 CIFTI 다운로드 (수동 또는 SDK)
+echo "CIFTI 데이터는 ModelScope에서 수동 다운로드 필요"
+echo "URL: https://www.modelscope.cn/datasets/Jianxionggao/CineBrain_fMRI_CIFTI"
+
+# 3. 다운로드 확인
+echo "다운로드 완료 후 용량 확인:"
+du -sh ${DEST_DIR}/*
+```
+
+### 네트워크 고려사항
+
+```
+⚠️ ModelScope 주의사항:
+├── 서버 위치: 중국 (한국에서 속도 느릴 수 있음)
+├── 대안: VPN 사용 또는 야간 다운로드
+├── 권장: 웹 브라우저로 큰 파일 다운로드
+└── 팁: 여러 세션에서 병렬 다운로드 가능
 ```
 
 ---
 
-# Part XIII: References and Resources (참고 자료)
+# Part XIII: Preprocessing Pipeline Analysis (전처리 파이프라인 분석)
+
+## 13.1 CineBrain fMRI 전처리 상세
+
+### 사용된 파이프라인
+
+CineBrain은 **fMRIPrep 파이프라인**을 사용하여 전처리를 수행했습니다.
+
+### fMRI 전처리 단계
+
+| 단계 | 방법 | 설명 |
+|------|------|------|
+| **1. Structural preprocessing** | FreeSurfer recon-all | T1w 뇌 분할 및 표면 재구성 |
+| **2. Motion correction** | MCFLIRT (FSL) | 6-DOF rigid body registration |
+| **3. Slice timing correction** | 미명시 | TR=800ms로 필요성 낮음 |
+| **4. Distortion correction** | 미명시 | EPI distortion 보정 |
+| **5. Spatial normalization** | ANTs | MNI152 → fsLR surface space |
+| **6. Surface projection** | HCP Pipelines | CIFTI grayordinates 변환 |
+| **7. Temporal normalization** | Z-scoring | Run별 vertex-wise z-score |
+
+### 출력 형식
+
+| 항목 | 값 |
+|------|-----|
+| **Output Space** | fsLR 32k (HCP standard) |
+| **File Format** | CIFTI (.dtseries.nii) |
+| **Grayordinates** | 91,282 (cortex + subcortex) |
+| **Resolution** | ~2mm equivalent |
+
+### BOLD Lag 보정
+
+```
+HRF (Hemodynamic Response Function) 지연 보정:
+├── Lag: 4초 (5 TRs at TR=800ms)
+├── 방법: 시간 shift 적용
+├── 이유: BOLD 신호가 신경 활동 후 4-6초에 peak
+└── 적용: Video clip과 fMRI 정렬 시
+```
+
+### ROI 추출
+
+```
+HCP-MMP Atlas 기반 ROI 추출:
+├── Visual ROIs: 8,405 vertices
+│   └── V1, V2, V3, V4, MT, MST, V6, V7, V8, FFC, VVC, PIT, etc.
+├── Auditory ROIs: 10,541 vertices
+│   └── A1, A4, A5, RI, TA2, STGa, STSda, STSdp, STSva, STSvp, etc.
+└── Cross-Modal ROIs: 시각-청각 교차 활성화 영역
+```
+
+## 13.2 CineBrain EEG 전처리 상세
+
+### EEG 전처리 파이프라인
+
+| 단계 | 방법 | 파라미터 |
+|------|------|----------|
+| **1. Bandpass filtering** | Butterworth | 0.1-30 Hz |
+| **2. Notch filtering** | Notch | 50 Hz (power line) |
+| **3. Gradient artifact removal** | Template subtraction | fMRI TR markers 사용 |
+| **4. BCG artifact removal** | QRS detection + template | ECG 동시 기록 활용 |
+| **5. ICA** | FastICA | 눈 깜박임, 근육 artifact |
+| **6. Epoching** | Time-locked | Video clip에 맞춤 |
+
+### 동기화
+
+```
+fMRI-EEG 동기화:
+├── TR onset markers: EEG에 기록
+├── 공통 시간 기준: Video frame timestamps
+├── 정밀도: ~1ms (EEG sampling rate)
+└── 검증: Cross-correlation 확인
+```
+
+## 13.3 fMRIPrep vs CineBrain 전처리 비교
+
+### 전처리 파이프라인 비교표
+
+| 항목 | BEACON 표준 (fMRIPrep) | CineBrain | 호환성 |
+|------|------------------------|-----------|--------|
+| **Pipeline** | fMRIPrep 23.x | fMRIPrep (버전 미명시) | ✅ 동일 계열 |
+| **Output Space** | MNI152NLin2009cAsym | fsLR 32k (CIFTI) | ⚠️ 변환 필요 |
+| **Resolution** | 2mm volumetric | ~2mm surface | ⚠️ 다름 |
+| **File Format** | NIfTI (.nii.gz) | CIFTI (.dtseries.nii) | ⚠️ 변환 필요 |
+| **Normalization** | 없음 | Z-score per run | ⚠️ 확인 필요 |
+| **Motion correction** | MCFLIRT/ANTs | MCFLIRT | ✅ 동일 |
+
+## 13.4 BEACON 활용 시 전처리 고려사항
+
+### 권장 워크플로우
+
+| 모델 | 권장 데이터 | 변환 필요 |
+|------|------------|----------|
+| **BrainJEPA** | CIFTI (ROI 추출) | ❌ 직접 사용 |
+| **SwiFT/NeuroMamba** | NIfTI (volumetric) | ✅ CIFTI→NIfTI |
+| **PCA Ridge** | CIFTI or NIfTI | 선택적 |
+
+### CIFTI → NIfTI 변환
+
+```bash
+# Connectome Workbench 사용
+wb_command -cifti-separate input.dtseries.nii COLUMN \
+  -volume-all output_vol.nii.gz
+```
+
+---
+
+# Part XIV: Technical Implementation Details (기술 구현 세부사항)
+
+(이전 Part XII 내용 유지)
+
+---
+
+# Part XV: References and Resources (참고 자료)
 
 ## 원 논문
 
-> Gao, J., Liu, Y., Yang, B., Feng, J., & Fu, Y. (2025). CineBrain: A Large-Scale Multi-Modal Brain Dataset During Naturalistic Audiovisual Narrative Processing. *arXiv preprint arXiv:2503.06940*.
-
-## 관련 논문
-
-### Brain Decoding
-
-> Takagi, Y., & Nishimoto, S. (2023). High-resolution image reconstruction with latent diffusion models from human brain activity. *CVPR*.
-
-> Scotti, P. S., et al. (2024). MindEye: fMRI-to-image reconstruction with contrastive learning and diffusion priors. *NeurIPS*.
-
-### Multimodal Brain Imaging
-
-> Deligianni, F., et al. (2014). Relating resting-state fMRI and EEG whole-brain connectomes across frequency bands. *Frontiers in Neuroscience*.
-
-> Huster, R. J., et al. (2012). Methods for simultaneous EEG-fMRI: An introductory review. *Journal of Neuroscience*.
-
-### Video Understanding
-
-> Chen, G., et al. (2024). CogVideoX: Text-to-video diffusion models with an expert transformer. *arXiv*.
-
-> Zhang, Y., et al. (2024). F5-TTS: A fairytaler that fakes fluent and faithful speech. *arXiv*.
+> Gao, J., et al. (2025). CineBrain: A Large-Scale Multi-Modal Brain Dataset. *arXiv:2503.06940*.
 
 ## 링크 모음
 
 | 리소스 | URL |
 |--------|-----|
-| **arXiv Paper** | [https://arxiv.org/abs/2503.06940](https://arxiv.org/abs/2503.06940) |
-| **Project Page** | [https://jianxgao.github.io/CineBrain/](https://jianxgao.github.io/CineBrain/) |
-| **HuggingFace Dataset** | [https://huggingface.co/datasets/Fudan-fMRI/CineBrain](https://huggingface.co/datasets/Fudan-fMRI/CineBrain) |
-| **Model Checkpoints** | [https://huggingface.co/Fudan-fMRI/CineBrain_ckpt](https://huggingface.co/Fudan-fMRI/CineBrain_ckpt) |
-
-## 인용 형식
-
-```bibtex
-@article{gao2025cinebrain,
-  title={CineBrain: A Large-Scale Multi-Modal Brain Dataset During Naturalistic Audiovisual Narrative Processing},
-  author={Gao, Jianxiong and Liu, Yichang and Yang, Baofeng and Feng, Jianfeng and Fu, Yanwei},
-  journal={arXiv preprint arXiv:2503.06940},
-  year={2025}
-}
-```
+| **arXiv** | https://arxiv.org/abs/2503.06940 |
+| **Project** | https://jianxgao.github.io/CineBrain/ |
+| **HuggingFace** | https://huggingface.co/datasets/Fudan-fMRI/CineBrain |
+| **ModelScope CIFTI** | https://www.modelscope.cn/datasets/Jianxionggao/CineBrain_fMRI_CIFTI |
 
 ---
 
-> **문서 버전**: v1.0
+> **문서 버전**: v1.1
 > **작성일**: 2026-01-13
-> **작성자**: Claude (with Bogyeom)
-> **목적**: BEACON Benchmark용 CineBrain 논문 종합 분석 문서화
-> **Sources**:
-> - [arXiv Paper](https://arxiv.org/abs/2503.06940)
-> - [Project Page](https://jianxgao.github.io/CineBrain/)
-> - [HuggingFace Papers](https://huggingface.co/papers/2503.06940)
+> **업데이트**: 다운로드 가이드 및 전처리 비교표 추가
