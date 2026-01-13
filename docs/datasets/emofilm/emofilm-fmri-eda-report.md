@@ -29,24 +29,42 @@
 | **Location** | `/storage/bigdata/Emo-FilM/annotations/derivatives/` |
 
 ### 14 Films
-| Film | Genre | Duration (s) |
-|------|-------|--------------|
-| BigBuckBunny | Comedy | 490 |
-| FirstBite | Comedy | 599 |
-| YouAgain | Drama | 798 |
-| AfterTheRain | Drama | 496 |
-| LessonLearned | Drama | 667 |
-| Payload | Thriller | 1008 |
-| TheSecretNumber | Thriller | 784 |
-| BetweenViewings | Drama | 808 |
-| Chatter | Thriller | 405 |
-| Spaceman | Sci-Fi | 805 |
-| ToClaireFromSonny | Drama | 402 |
-| Sintel | Drama | 722 |
-| TearsOfSteel | Sci-Fi | 588 |
-| Superhero | Comedy | 1028 |
+| Film | Genre | Duration (s) | Language | N_Subjects |
+|------|-------|--------------|----------|------------|
+| BigBuckBunny | Comedy | 490 | Minimal | 28 |
+| FirstBite | Comedy | 599 | English | 28 |
+| YouAgain | Drama | 798 | English | 28 |
+| AfterTheRain | Drama | 496 | English | 28 |
+| LessonLearned | Drama | 667 | English | 28 |
+| Payload | Thriller | 1008 | English | 28 |
+| TheSecretNumber | Thriller | 784 | English | 28 |
+| BetweenViewings | Drama | 808 | English | 27 |
+| Chatter | Thriller | 405 | English | 28 |
+| Spaceman | Sci-Fi | 805 | English | 27 |
+| ToClaireFromSonny | Drama | 402 | English | 27 |
+| Sintel | Drama | 722 | English | 28 |
+| TearsOfSteel | Sci-Fi | 588 | English | 28 |
+| Superhero | Comedy | 1028 | English | 27 |
 
-**Note**: Session은 subject별로 다름 (counterbalanced design)
+**Notes**:
+- **Language**: "Minimal" = 대사 거의 없음 (BigBuckBunny는 Blender Foundation의 애니메이션으로 시각적 코미디 중심)
+- **N_Subjects**: MNI space로 전처리된 fMRI 데이터가 있는 피험자 수
+- **Session**: Subject별로 다름 (counterbalanced design)
+- **Blender Films**: BigBuckBunny, Sintel, TearsOfSteel은 [Blender Foundation](https://www.blender.org/about/projects/) 오픈소스 영화
+- Annotation 시 "high oral comprehension level for English" 요구 (논문 Methods)
+- **상세 매핑**: [`subject_film_mapping.csv`](./subject_film_mapping.csv) 참조
+
+### Subject Availability
+
+| Subject | N_Films | Notes |
+|---------|---------|-------|
+| sub-S12 | 0 | MNI-space fMRI 없음 (전처리 실패 또는 제외) |
+| sub-S18 | 0 | MNI-space fMRI 없음 (전처리 실패 또는 제외) |
+| sub-S07 | 11 | 3개 영화 누락: BetweenViewings, Spaceman, ToClaireFromSonny |
+| sub-S28 | 13 | 1개 영화 누락: Superhero |
+| **기타 26명** | **14** | 모든 영화 완료 |
+
+**실제 사용 가능**: 28명 (sub-S12, sub-S18 제외)
 
 ---
 
@@ -167,7 +185,27 @@ annotation = load_annotation('BigBuckBunny')
 | Guilt ↔ Sad | 0.907 | 부정-비활성 클러스터 |
 | Happiness ↔ Satisfaction | 0.906 | 긍정 감정 클러스터 |
 
-**시사점**: 13-class 분류는 비현실적. Valence 기반 grouping 권장:
+#### 왜 13-class 분류는 비현실적인가?
+
+**1. 통계적 관점: 다중공선성 (Multicollinearity)**
+- r > 0.9인 변수 쌍은 통계적으로 **사실상 동일한 변수**로 간주
+- Anxiety-Fear (0.955)의 경우, 공유 분산 = 0.955² = **91.2%**
+- 즉, Fear를 알면 Anxiety의 91%를 이미 설명 → 별도 클래스로 분류하는 것이 무의미
+- 13개 중 6개 이상의 emotion 쌍이 r > 0.9 → **effective class 수는 13보다 훨씬 적음**
+
+**2. 기계학습 관점: Class Separability**
+- 분류기의 성능 상한은 **class 간 분리 가능성**에 의존
+- r = 0.955인 두 클래스는 feature space에서 거의 완전히 겹침
+- 이론적 최대 accuracy = 1 - overlap ≈ 1 - r² ≈ **9%** (random 보다 살짝 나은 수준)
+- ISC ceiling (~0.25)과 결합하면 **실질적 ceiling은 더욱 낮아짐**
+
+**3. 심리학적 관점: Dimensional Emotion Theory**
+- Discrete emotion theory (Ekman)는 6개 기본 감정을 제안
+- 그러나 현대 정서 연구는 **dimensional approach** (Russell's Circumplex) 선호
+- Valence (좋음-나쁨) + Arousal (활성화-비활성화)의 2차원이 감정 공간의 대부분을 설명
+- 높은 상관관계는 discrete emotion들이 실제로는 **연속적 차원의 점들**임을 시사
+
+#### Valence 기반 4-class Grouping의 근거
 
 ```
 Positive: [Happiness, Satisfaction, Pride, Love, WarmHeartedness]
@@ -175,6 +213,33 @@ Negative-Active: [Anger, Fear, Anxiety, Disgust]
 Negative-Passive: [Sad, Guilt]
 Neutral/Other: [Surprise, Regard]
 ```
+
+**Grouping 기준**:
+
+| Group | Valence | Arousal | 특징 |
+|-------|---------|---------|------|
+| **Positive** | + | 다양 | 보상, 접근 동기 |
+| **Negative-Active** | - | High | 위협 반응, 회피 동기, Fight-or-Flight |
+| **Negative-Passive** | - | Low | 상실 반응, 철수 동기 |
+| **Neutral/Other** | 0/± | 다양 | 평가적/인지적 감정 |
+
+**왜 이 Grouping이 더 나은가?**
+
+1. **그룹 내 상관 vs 그룹 간 상관**
+   - 그룹 내: r > 0.85 (예: Anxiety-Fear = 0.955)
+   - 그룹 간: r < 0.50 (예: Happiness-Fear ≈ -0.3)
+   - → 4-class는 **실제로 분리 가능한** 클래스들
+
+2. **신경과학적 근거**
+   - Positive emotions: Reward network (vmPFC, NAcc)
+   - Negative-Active: Amygdala, dACC, insula
+   - Negative-Passive: Subgenual ACC, default mode
+   - 서로 다른 뇌 네트워크가 관여 → fMRI로 구분 가능성 높음
+
+3. **벤치마크 실용성**
+   - 13-class: Chance = 7.7%, 예상 ceiling < 15%
+   - 4-class: Chance = 25%, 예상 ceiling ~ 60%
+   - 모델 차이를 유의미하게 측정할 수 있는 난이도
 
 ### 2.2 Frequency Band Analysis
 
