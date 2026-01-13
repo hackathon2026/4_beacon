@@ -1,7 +1,31 @@
 # BEACON Dataset Priority
 
 > 데이터셋 우선순위 평가 및 NeurIPS v1.0 추천
-> Last Updated: 2025-01-11
+> Last Updated: 2025-01-13
+
+---
+
+## Table of Contents
+
+1. [평가 프레임워크](#1-평가-프레임워크)
+   - [1.1 평가 기준 (5 Tiers)](#11-평가-기준-5-tiers)
+   - [1.2 Tier별 세부 점수](#12-tier별-세부-점수)
+   - [1.3 Individual Annotation의 중요성](#13-individual-annotation의-중요성)
+2. [NeurIPS v1.0 추천 (5개 데이터셋)](#2-neurips-v10-추천-5개-데이터셋)
+   - [2.1 선정 결과](#21-선정-결과)
+   - [2.2 Task Coverage Matrix](#22-task-coverage-matrix)
+   - [2.3 Task 상세 정의](#23-task-상세-정의)
+   - [2.4 Target Annotation 측정 상세](#24-target-annotation-측정-상세)
+   - [2.5 Individual vs External Annotation 요약](#25-individual-vs-external-annotation-요약)
+3. [PRD 질문 커버리지](#3-prd-질문-커버리지)
+   - [3.1 Q1: Input Representation Trade-off](#31-q1-input-representation-trade-off-roi-vs-voxel)
+   - [3.2 Q2: Architecture-Cognition Mapping](#32-q2-architecture-cognition-mapping)
+   - [3.3 Q3: Temporal Dynamics Capture](#33-q3-temporal-dynamics-capture-)
+   - [3.4 Q4: Generalization Patterns](#34-q4-generalization-patterns)
+   - [3.5 Q5: Failure Mode Taxonomy](#35-q5-failure-mode-taxonomy)
+4. [종합: 이 5개 데이터셋으로 할 수 있는 것](#4-종합-이-5개-데이터셋으로-할-수-있는-것)
+5. [세부 데이터셋 평가 결과](#5-세부-데이터셋-평가-결과)
+6. [대안 및 확장](#6-대안-및-확장)
 
 ---
 
