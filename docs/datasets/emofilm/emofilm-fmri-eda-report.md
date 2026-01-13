@@ -56,15 +56,52 @@
 
 ### Subject Availability
 
-| Subject | N_Films | Notes |
-|---------|---------|-------|
-| sub-S12 | 0 | MNI-space fMRI 없음 (전처리 실패 또는 제외) |
-| sub-S18 | 0 | MNI-space fMRI 없음 (전처리 실패 또는 제외) |
-| sub-S07 | 11 | 3개 영화 누락: BetweenViewings, Spaceman, ToClaireFromSonny |
-| sub-S28 | 13 | 1개 영화 누락: Superhero |
-| **기타 26명** | **14** | 모든 영화 완료 |
+> **중요**: Emotion timeseries prediction을 위해서는 **fMRI (MNI)** + **events.tsv** (temporal alignment용) 둘 다 필요
 
-**실제 사용 가능**: 28명 (sub-S12, sub-S18 제외)
+#### 데이터 완전성 기준
+
+| 요구사항 | 용도 |
+|---------|------|
+| **fMRI (MNI space)** | 뇌 활동 데이터 (input) |
+| **events.tsv** | Film portion 추출을 위한 timing 정보 (rest 제거) |
+
+#### Subject별 현황
+
+| Subject | fMRI | fMRI+events | Missing events.tsv | 분류 |
+|---------|------|-------------|-------------------|------|
+| sub-S02~S06, S08~S11, S13~S17, S19~S27, S29~S30 | 14 | 14 | - | **SAFE** |
+| sub-S01 | 14 | 11 | BetweenViewings, Spaceman, ToClaireFromSonny | USABLE* |
+| sub-S28 | 13 | 13 | - (Superhero fMRI 자체 없음) | PARTIAL |
+| sub-S07 | 11 | 11 | - (3개 영화 fMRI 자체 없음) | PARTIAL |
+| sub-S12 | 0 | 0 | - | EXCLUDED |
+| sub-S18 | 0 | 0 | - | EXCLUDED |
+
+**분류 설명:**
+- **SAFE** (25명): 14개 영화 모두 fMRI + events.tsv 완비 → **권장**
+- **USABLE*** (1명): fMRI는 있으나 일부 events.tsv 누락 → fallback 로직으로 사용 가능 (Section 1.3 참조)
+- **PARTIAL** (2명): 일부 영화 fMRI 자체 누락 → 해당 영화 제외 시 사용 가능
+- **EXCLUDED** (2명): 데이터 없음 → 사용 불가
+
+#### 권장 Subject Selection
+
+```python
+# 가장 보수적 (SAFE only): 25명
+SAFE_SUBJECTS = [
+    "sub-S02", "sub-S03", "sub-S04", "sub-S05", "sub-S06",
+    "sub-S08", "sub-S09", "sub-S10", "sub-S11", "sub-S13",
+    "sub-S14", "sub-S15", "sub-S16", "sub-S17", "sub-S19",
+    "sub-S20", "sub-S21", "sub-S22", "sub-S23", "sub-S24",
+    "sub-S25", "sub-S26", "sub-S27", "sub-S29", "sub-S30"
+]
+
+# fallback 허용 시: 26명 (sub-S01 추가)
+USABLE_SUBJECTS = SAFE_SUBJECTS + ["sub-S01"]
+
+# 제외 대상
+EXCLUDED_SUBJECTS = ["sub-S07", "sub-S12", "sub-S18", "sub-S28"]
+```
+
+**Note**: sub-S07, sub-S28은 일부 영화만 사용하면 분석 가능하지만, cross-film 분석 시 문제가 될 수 있으므로 기본적으로 제외 권장
 
 ---
 
