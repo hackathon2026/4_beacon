@@ -137,6 +137,155 @@ Narrative           -                   -                    ✅ Event boundary
 
 ---
 
+### 2.4 Target Annotation 측정 상세
+
+각 도메인 결정 Task의 annotation이 **Individual Level로 측정되었는지**, **어떻게 수집되었는지** 상세.
+
+> 📋 전체 annotation 출처 목록: [DATASETS-ANNOTATION.md](./DATASETS-ANNOTATION.md)
+
+---
+
+#### T5: Engagement Tracking (SONG)
+
+| 항목 | 값 |
+|------|-----|
+| **Individual Level?** | ✅ **Yes** |
+| **측정 시점** | POST-SCAN (영상 재시청하며 평가) |
+| **측정 방법** | 영상 시청 중 버튼으로 연속 평가 (1-9 Likert scale) |
+| **시간 해상도** | 1 Hz (TR에 맞춤) |
+| **데이터 구조** | `(TRs, Subjects)` - e.g., sitcomep1: (1476, 27) |
+| **HRF 보정** | `engagement_conv` 제공 (HRF convolved + z-normalized) |
+| **출처 파일** | `neuraldynamics/behavior/sitcomep1_beh.mat` 등 |
+| **논문** | [Song et al. 2023 eLife](https://elifesciences.org/articles/85487) |
+
+**측정 과정**:
+1. fMRI 피험자 27명이 스캐너에서 영상 시청
+2. 스캔 후 같은 영상을 다시 보면서 "지금 얼마나 몰입되어 있는가?" 연속 평가
+3. 버튼으로 1-9점 입력, TR(1초) 단위로 기록
+
+**왜 Individual이 중요한가**: 같은 장면에서 피험자마다 다른 engagement → **개인차 예측** 가능
+
+---
+
+#### T6: Physio Prediction (Emo-FiLM)
+
+| 항목 | 값 |
+|------|-----|
+| **Individual Level?** | ✅ **Yes** |
+| **측정 시점** | IN-SCANNER (fMRI와 동시 측정) |
+| **측정 방법** | BIOPAC 생리측정 장비로 동시 수집 |
+| **시간 해상도** | 1000 Hz (fMRI보다 훨씬 고해상도) |
+| **측정 변수** | HR (심박수), Respiration (호흡), EDA (피부전도) |
+| **데이터 구조** | `(Timepoints, Subjects)` per film |
+| **출처 파일** | OpenNeuro ds004892 `derivatives/physio/` |
+| **논문** | [Morgenroth et al. 2025 Sci Data](https://www.nature.com/articles/s41597-025-04803-5) |
+
+**측정 과정**:
+1. fMRI 스캔 중 BIOPAC으로 생리 신호 동시 기록
+2. 30명 × 14개 영화 = 최대 420 recordings
+3. 생리 신호를 TR 단위로 다운샘플링하여 fMRI와 정렬
+
+**왜 Individual이 중요한가**: 같은 영화 장면에서 피험자마다 다른 생리 반응 → **Objective + Individual** 측정
+
+**⚠️ 주의**: 50개 CPM emotion 항목은 **External** (별도 annotator 44명, fMRI 피험자 아님)
+
+---
+
+#### T7: Event Boundary (Sherlock, Mr. Bean)
+
+##### Sherlock
+
+| 항목 | 값 |
+|------|-----|
+| **Individual Level?** | ❌ **No** (Stimulus-level) |
+| **측정 방법** | 연구자 1명이 narrative shift 기준으로 수동 segmentation |
+| **시간 해상도** | TR 단위 |
+| **Event 수** | 50개 (Part1: 27, Part2: 23) |
+| **데이터 구조** | Scene onset/offset 테이블 (모든 피험자에 동일 적용) |
+| **출처 파일** | OpenNeuro ds001132 `README` |
+| **논문** | [Chen et al. 2017 Nature Neuroscience](https://www.nature.com/articles/nn.4450) |
+
+**측정 과정**:
+1. 독립적인 coder가 영화를 보고 "narrative shift" 기준으로 scene 경계 정의
+2. 모든 fMRI 피험자(16명)에게 동일한 annotation 적용
+
+**한계**: 피험자 개인의 event perception이 아닌 **외부 정의된 경계** → stimulus-driven prediction만 가능
+
+##### Mr. Bean
+
+| 항목 | 값 |
+|------|-----|
+| **Individual Level?** | ❌ **No** (Event boundary는 Stimulus-level) |
+| **측정 방법** | Pre-defined narrative structure + LLM 기반 refinement |
+| **Event 수** | 46개 sub-events |
+| **출처 파일** | `NarrativePuzzle/utils/event_structure.csv` |
+| **논문** | [Park et al. 2025 Commun Biol](https://www.nature.com/articles/s42003-025-08377-1) |
+
+**그러나 Mr. Bean의 핵심 Individual Annotation은 별도**:
+
+| Annotation | Individual? | 측정 방법 |
+|------------|-------------|----------|
+| **Content Score** | ✅ Yes | POST-SCAN recall vs 영화 annotation의 semantic similarity (LDA) |
+| **Ordering Score** | ✅ Yes | POST-SCAN recall의 temporal order vs 원래 순서 correlation |
+
+**측정 과정** (Content/Ordering):
+1. fMRI 피험자 65명이 scrambled 영화 시청
+2. 스캔 후 자유 회상 (free recall, 한국어)
+3. LDA topic model로 recall-movie semantic similarity 계산 → Content Score
+4. Recall 순서와 원래 순서의 상관 계산 → Ordering Score
+
+---
+
+#### T8: Emotion Peak (Emo-FiLM)
+
+| 항목 | 값 |
+|------|-----|
+| **Individual Level?** | ✅ **Yes** (Physio 기반) |
+| **측정 방법** | 생리 신호 (HR, EDA 등)의 급격한 변화 시점 탐지 |
+| **탐지 기준** | Derivative > 2 SD (threshold-based) |
+| **출처** | Physio timeseries에서 파생 |
+
+**측정 과정**:
+1. Individual physio timeseries에서 derivative 계산
+2. 급격한 변화 (2 SD 이상) 시점을 emotion peak로 정의
+
+---
+
+#### Narratives: Demographic + Comprehension
+
+| Annotation | Individual? | 측정 방법 | 출처 |
+|------------|-------------|----------|------|
+| **Sex** | ✅ Yes | 피험자 본인 제공 | `participants.tsv` |
+| **Age** | ✅ Yes | 피험자 본인 제공 | `participants.tsv` |
+| **Comprehension** | ✅ Yes | POST-SCAN quiz 응답 | `participants.tsv` |
+| **Story ID** | 📊 Stimulus-level | 실험 설계 (27개 스토리) | 실험 구조 |
+| **Surprisal** | 🤖 Automated | GPT-2로 word별 surprisal 계산 | 자동 추출 |
+| **Word timestamps** | 🤖 Automated | Gentle forced aligner | 자동 추출 |
+
+**Comprehension 측정 과정**:
+1. 스토리 청취 후 이해도 quiz 응답 (스토리별 상이)
+2. 정확도 0-1 범위로 정규화
+3. 340/769 scans에서만 측정됨 (일부 스토리는 quiz 없음)
+
+---
+
+### 2.5 Individual vs External Annotation 요약
+
+| Dataset | 도메인 결정 Task | Individual? | 측정 시점 | 과학적 가치 |
+|---------|-----------------|-------------|----------|-------------|
+| **SONG** | Engagement | ✅ Yes | POST-SCAN 연속 평가 | ⭐⭐⭐ 개인차 예측 가능 |
+| **Emo-FiLM** | Physio (HR/Resp/EDA) | ✅ Yes | IN-SCANNER 동시 측정 | ⭐⭐⭐ Objective + Individual |
+| **Mr. Bean** | Content/Ordering Score | ✅ Yes | POST-SCAN recall | ⭐⭐⭐ Memory 개인차 |
+| **Narratives** | Comprehension | ✅ Yes | POST-SCAN quiz | ⭐⭐⭐ 이해도 개인차 |
+| **Sherlock** | Event Boundary | ❌ No | External coder | ⭐ Stimulus-driven만 |
+| **Sherlock** | Arousal | ⚠️ External | 별도 rater 120명 평균 | ⭐⭐ Group-avg |
+
+**핵심 구분**:
+- **Individual annotation** → 뇌에서 **개인차** 예측 가능 (subject-level prediction)
+- **External/Stimulus-level** → 뇌에서 **공통 자극 반응** 예측만 가능 (stimulus-driven)
+
+---
+
 ## 3. PRD 질문 커버리지
 
 ### 3.1 Q1: Input Representation Trade-off (ROI vs Voxel)
