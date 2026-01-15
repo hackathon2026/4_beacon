@@ -1,10 +1,14 @@
 # BEACON: Product Requirements Document
 
 > **BEACON**: Benchmark for Ecological Assessment of Cognitive/Neural function
-> 버전: 3.0
-> 최종 수정: 2025-01-10
+> 버전: 3.1
+> 최종 수정: 2026-01-15
 > 상태: Major Revision
 > 운영 모드: **랩 내부 연구용** (CLI 기반, 서버 없음)
+>
+> **Related Docs**:
+> - [Task Validation Framework](docs/TASK-VALIDATION-FRAMEWORK.md) - Task 선택 기준
+> - [Naturalistic Neuroscience Guide](docs/literature/NATURALISTIC-NEUROSCIENCE-GUIDE.md) - 문헌 근거
 
 ---
 
@@ -60,7 +64,7 @@ BEACON은 Brain Foundation Model을 단순히 **순위 매기는** 벤치마크�
 | 동일 테스트셋으로 공정 비교 | 공정한 비교 불가 |
 | 2020년 AlphaFold2 혁명 | ??? |
 
-### 1.2 문제점 (6가지)
+### 1.2 문제점 (7가지)
 
 | # | 문제 | 현재 상황 | 영향 |
 |---|------|-----------|------|
@@ -70,6 +74,23 @@ BEACON은 Brain Foundation Model을 단순히 **순위 매기는** 벤치마크�
 | 4 | **Input 가이드 없음** | ROI vs Voxel 언제 쓰는지 모름 | 비효율적 연구 |
 | 5 | **Architecture 이해 부족** | 어떤 구조가 어떤 기능에 적합한지 모름 | 맹목적 모델 선택 |
 | 6 | **재현성 위기** | 각 논문마다 다른 전처리 | 결과 재현 어려움 |
+| **7** | **⭐ Naturalistic 고유 가치 미활용** | Sex/Age (temporal mean)만 평가 | Rest에서도 가능한 task → naturalistic 의미 없음 |
+
+### 1.2.1 ⭐ 핵심 문제: Naturalistic의 고유 가치
+
+> **문헌 근거**: [Naturalistic Neuroscience Guide - Part 0](docs/literature/NATURALISTIC-NEUROSCIENCE-GUIDE.md#part-0-naturalistic의-고유-가치-positive-case)
+
+**Naturalistic fMRI가 Resting-state보다 나은 점** ([Finn & Bandettini 2021](https://doi.org/10.1016/j.neuroimage.2021.117963)):
+- Movie FC가 Rest FC보다 cognition/emotion 예측 더 잘함
+- 이유: **Temporal dynamics**, **stimulus-locked processing**
+
+**문제**: 현재 대부분의 벤치마크는 Sex/Age prediction (temporal mean) 위주
+- Temporal mean = 시간 정보 버림 = Rest에서도 동등하게 가능
+- → **Naturalistic paradigm의 고유 가치를 활용하지 않음**
+
+**BEACON의 차별화**:
+- **Naturalistic-Specific tasks** 우선: Event boundary, Arousal tracking, Memory encoding 등
+- **Naturalistic-Neutral tasks** (Sex/Age)는 baseline으로만 사용
 
 ### 1.3 기존 벤치마크의 한계
 

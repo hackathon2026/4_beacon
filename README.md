@@ -19,6 +19,7 @@ A standardized benchmark for evaluating Brain Foundation Models on naturalistic 
 - [Tasks](#tasks)
 - [Datasets](#datasets)
 - [Project Structure](#project-structure)
+- [Documentation](#documentation)
 - [Development](#development)
 - [SLURM Job Submission](#slurm-job-submission)
 - [Roadmap](#roadmap)
@@ -407,6 +408,52 @@ configs/
 results/                # Output files (eval.yaml)
 logs/                   # SLURM job logs
 ```
+
+---
+
+## Documentation
+
+BEACON maintains structured documentation for different purposes. Refer to the appropriate file based on your needs.
+
+### Documentation Hierarchy
+
+| File | Purpose | When to Read |
+|------|---------|--------------|
+| **`prd.md`** | Project direction, scope, problem statement | Understanding project goals |
+| **`CLAUDE.md`** | Development guide (commands, environments, conventions) | Day-to-day development |
+| **`DATASETS.md`** | Dataset technical specs (N, TR, paths, annotations) | Dataset-specific information |
+| **`TASKS.md`** | Task scientific rationale (Why, How, Metrics) | Understanding task design |
+
+### Scientific Foundation
+
+| File | Purpose | When to Read |
+|------|---------|--------------|
+| **`docs/TASK-VALIDATION-FRAMEWORK.md`** | Tier system for task selection (validated vs exploratory) | Justifying dataset-task choices |
+| **`docs/literature/NATURALISTIC-NEUROSCIENCE-GUIDE.md`** | Literature review of naturalistic fMRI paradigm | Scientific background, paper writing |
+
+### Dataset Configs (Source of Truth)
+
+Each dataset has a YAML config file in `configs/datasets/` containing:
+- Core metadata (N, TR, scanner)
+- Task validation status (Tier 0-3)
+- Key papers and DOIs
+- Stimulus and annotation details
+
+```bash
+# Example: Check HCP 7T Movie dataset info
+cat configs/datasets/hcp-7t-movie.yaml
+```
+
+### Key Concepts
+
+**Naturalistic-Specific vs Naturalistic-Neutral Tasks:**
+
+| Type | Definition | Examples |
+|------|------------|----------|
+| **Naturalistic-Specific** | Leverages temporal dynamics unique to naturalistic paradigm | Event boundary, Arousal tracking, Memory encoding |
+| **Naturalistic-Neutral** | Uses temporal mean (equivalent to resting-state) | Sex, Age classification |
+
+> BEACON prioritizes Naturalistic-Specific tasks (Tier 0) as primary benchmarks, with Naturalistic-Neutral tasks serving as baselines.
 
 ---
 

@@ -1,0 +1,94 @@
+# ParanoiaStory Dataset Metadata
+# Source of Truth for BEACON documentation
+# Last Updated: 2026-01-15
+
+id: ds001338
+name: "ParanoiaStory"
+short_name: "ParanoiaStory"
+modality: "Audio"
+rest: false
+
+# Core Metadata
+n: 22
+n_note: "22 healthy subjects with trait paranoia variation"
+tr: 1.5
+scanner: "3T"
+voxel_size: "3mm isotropic"
+
+# Classification
+domains:
+  - Social
+  - Emotion
+functions:
+  - "Paranoia processing"
+  - "Social cognition"
+  - "Narrative comprehension"
+
+# Status
+status: needs_download
+status_note: "OpenNeuro에서 다운로드 필요"
+
+# Paths
+path: "/storage/connectome/kimbo/ds001338/"
+path_deriv: "/storage/connectome/kimbo/ds001338/derivatives/"
+
+# Size
+size_raw: "~10G"
+size_deriv: "TBD"
+
+# References
+doi: "10.18112/openneuro.ds001338"
+key_papers:
+  # Original validation paper (Tier 0)
+  - title: "Idiosyncratic patterns of representational similarity in prefrontal cortex predict individual differences in paranoia"
+    authors: "Finn et al."
+    year: 2018
+    journal: "Nature Communications"
+    doi: "10.1038/s41467-018-04387-2"
+    type: "validation"
+    note: "PLSR individual-level prediction validated (61.5% variance explained)"
+
+# Task Validation (2026-01-15) - TIER 0
+task_validation:
+  tier: 0
+  tier_note: "Individual-level prediction validated by Finn 2018 (PLSR)"
+  naturalistic_specific: true
+  validated_tasks:
+    - name: "Trait Paranoia"
+      tier: 0
+      paper: "Finn et al. 2018 Nat Comm"
+      effect_size: "61.5% variance explained"
+      method: "PLSR"
+      note: "Brain activity during paranoia-inducing story predicts trait paranoia"
+
+# Stimulus
+stimulus:
+  type: "audio narrative"
+  content: "Ambiguous story designed to elicit paranoia variation"
+  duration: "~22 minutes"
+
+# Annotations
+annotations:
+  - name: "Trait Paranoia"
+    source: "individual (post-scan questionnaire)"
+    resolution: "subject-level"
+    note: "Green et al. Paranoid Thoughts Scale"
+
+# Unique aspects
+unique:
+  - "BEACON 내 유일한 paranoia 측정 데이터셋"
+  - "Finn 2018에서 개인 수준 예측 검증 (Tier 0)"
+  - "Social cognition + emotion 교차 도메인"
+  - "Ambiguous narrative → 개인차 유발"
+
+# BEACON Tasks
+tasks:
+  - "BM-PARANOIA"  # Primary (Tier 0)
+  - "BM-SEX"
+  - "BM-AGE"
+
+# Notes
+notes:
+  - "Finn 2018에서 PLSR로 61.5% variance 예측 - Tier 0 검증"
+  - "N=22로 작지만 검증된 효과"
+  - "다운로드 후 fMRIPrep 필요"

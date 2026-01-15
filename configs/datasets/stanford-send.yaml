@@ -1,0 +1,108 @@
+# Stanford Emotional Narratives Dataset (SEND) Metadata
+# Source of Truth for BEACON documentation
+# Last Updated: 2026-01-15
+
+id: ds006111
+name: "Stanford Emotional Narratives"
+short_name: "Stanford SEND"
+modality: "AV"
+rest: false
+
+# Core Metadata
+n: 100
+n_note: "100 participants viewing emotional narratives"
+tr: 2.0
+scanner: "3T"
+voxel_size: "3mm isotropic"
+
+# Classification
+domains:
+  - Emotion
+  - Social
+functions:
+  - "Emotion perception"
+  - "Empathic accuracy"
+  - "Affective processing"
+
+# Status
+status: needs_download
+status_note: "OpenNeuro에서 다운로드 필요"
+
+# Paths
+path: "/storage/connectome/kimbo/ds006111/"
+path_deriv: "/storage/connectome/kimbo/ds006111/derivatives/"
+
+# Size
+size_raw: "~50G"
+size_deriv: "TBD"
+
+# References
+doi: "10.18112/openneuro.ds006111"
+key_papers:
+  # Original validation paper (Tier 0)
+  - title: "Modeling Emotion in Complex Stories: The Stanford Emotional Narratives Dataset"
+    authors: "Ong et al."
+    year: 2019
+    journal: "IEEE Transactions on Affective Computing"
+    doi: "10.1109/TAFFC.2019.2955949"
+    type: "validation"
+    note: "DMN predicts emotional valence, empathic accuracy correlation"
+  # Dataset paper
+  - title: "The Stanford Emotional Narratives Dataset"
+    authors: "Ong et al."
+    year: 2021
+    journal: "OpenNeuro"
+    type: "dataset"
+
+# Task Validation (2026-01-15) - TIER 0
+task_validation:
+  tier: 0
+  tier_note: "Individual-level prediction validated by Ong 2019/2021"
+  naturalistic_specific: true
+  validated_tasks:
+    - name: "Emotional Valence"
+      tier: 0
+      paper: "Ong et al. 2019 IEEE TAFFC"
+      effect_size: "Significant"
+      method: "Multivariate prediction"
+      note: "DMN provides most accurate emotion prediction"
+    - name: "Empathic Accuracy"
+      tier: 0
+      paper: "Ong et al. 2019"
+      effect_size: "Significant correlation"
+      note: "Intent/inference model correspondence increases with empathic accuracy"
+
+# Stimulus
+stimulus:
+  type: "emotional video narratives"
+  content: "Autobiographical emotional stories"
+  duration: "Variable (multiple clips)"
+
+# Annotations
+annotations:
+  - name: "Emotional Valence"
+    source: "continuous rating"
+    resolution: "TR-level"
+  - name: "Empathic Accuracy"
+    source: "individual"
+    resolution: "trial-level"
+
+# Unique aspects
+unique:
+  - "BEACON 내 유일한 empathic accuracy 측정"
+  - "DMN-emotion 관계 검증됨"
+  - "N=100으로 적절한 샘플 크기"
+  - "Autobiographical emotional content"
+
+# BEACON Tasks
+tasks:
+  - "BM-EMOTION-VALENCE"  # Primary (Tier 0)
+  - "BM-EMPATHY"  # Primary (Tier 0)
+  - "BM-SEX"
+  - "BM-AGE"
+
+# Notes
+notes:
+  - "Ong 2019에서 개인 수준 예측 검증 - Tier 0"
+  - "DMN이 emotion prediction에 핵심 역할"
+  - "다운로드 후 fMRIPrep 필요"

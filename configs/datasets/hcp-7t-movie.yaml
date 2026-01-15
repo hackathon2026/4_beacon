@@ -1,0 +1,150 @@
+# HCP 7T Movie Dataset Metadata
+# Source of Truth for BEACON documentation
+# Last Updated: 2026-01-15
+
+id: hcp_7t_movie
+name: "HCP 7T Movie"
+short_name: "HCP 7T"
+modality: "AV"
+rest: true
+
+# Core Metadata
+n: 176
+n_note: "176 subjects with complete movie-watching data (184 total 7T scanned)"
+tr: 1.0
+scanner: "7T Siemens Magnetom"
+voxel_size: "1.6mm isotropic"
+
+# Classification
+domains:
+  - Vision
+  - Cognition
+functions:
+  - "Visual processing"
+  - "Fluid intelligence prediction"
+  - "Personality prediction"
+
+# Status
+status: external
+status_note: "ConnectomeDB 접근 필요 (별도 등록)"
+
+# Paths
+path: "ConnectomeDB"
+path_deriv: "HCP Minimal Preprocessing + ICA-FIX"
+
+# Size
+size_raw: "~2TB (전체)"
+size_deriv: "included"
+
+# References
+doi: "10.1016/j.neuroimage.2013.05.041"
+key_papers:
+  # Original HCP paper
+  - title: "The WU-Minn Human Connectome Project: An overview"
+    authors: "Van Essen et al."
+    year: 2013
+    journal: "NeuroImage"
+    doi: "10.1016/j.neuroimage.2013.05.041"
+    type: "dataset"
+  # Validation paper (Tier 0)
+  - title: "Movie-watching outperforms rest for functional connectivity-based prediction of behavior"
+    authors: "Finn & Bandettini"
+    year: 2021
+    journal: "NeuroImage"
+    doi: "10.1016/j.neuroimage.2021.117963"
+    type: "validation"
+    note: "Movie FC > Rest FC for cognition prediction (r=0.41)"
+  # ISC paper
+  - title: "Idiosyncratic patterns of representational similarity in prefrontal cortex predict individual differences"
+    authors: "Finn et al."
+    year: 2018
+    journal: "Nature Communications"
+    doi: "10.1038/s41467-018-04387-2"
+    type: "derivative"
+  # Brain age
+  - title: "Prediction of individual brain age using movie and resting-state fMRI"
+    authors: "Xu et al."
+    year: 2024
+    journal: "Cerebral Cortex"
+    doi: "10.1093/cercor/bhad407"
+    type: "derivative"
+  # Open preprocessing
+  - title: "Open and reproducible neuroimaging: From study inception to publication"
+    authors: "Esteban et al."
+    year: 2025
+    journal: "Scientific Data"
+    doi: "10.1038/s41597-025-05049-x"
+    type: "derivative"
+
+# Task Validation (2026-01-15) - TIER 0
+task_validation:
+  tier: 0
+  tier_note: "Individual-level cognition prediction validated by Finn 2021"
+  naturalistic_specific: true
+  validated_tasks:
+    - name: "Fluid Cognition"
+      tier: 0
+      paper: "Finn & Bandettini 2021 NeuroImage"
+      effect_size: "r=0.41"
+      method: "CPM"
+      note: "Movie FC outperforms Rest FC"
+    - name: "Emotion Composite"
+      tier: 0
+      paper: "Finn & Bandettini 2021"
+      effect_size: "Significant"
+      note: "Movie FC better than Rest for emotion traits"
+
+# Stimulus
+stimulus:
+  type: "movie clips"
+  content: "Creative Commons (CC) + Hollywood (HO) clips"
+  duration: "~1 hour (4 runs × 12-14 min)"
+  sessions:
+    - "MOVIE1, MOVIE2 (Session 1)"
+    - "MOVIE3, MOVIE4 (Session 4)"
+    - "REST1, REST4 (comparison)"
+
+# Annotations (HCP Behavioral)
+annotations:
+  - name: "Fluid Intelligence (PMAT24)"
+    source: "HCP Behavioral"
+    resolution: "subject-level"
+  - name: "Processing Speed"
+    source: "HCP Behavioral"
+    resolution: "subject-level"
+  - name: "NEO-FFI Personality"
+    source: "HCP Behavioral"
+    resolution: "subject-level"
+  - name: "ASR Emotion"
+    source: "HCP Behavioral"
+    resolution: "subject-level"
+
+# Unique aspects
+unique:
+  - "7T Ultra-high field (1.6mm voxel) - BEACON 내 최고 해상도"
+  - "N=176 - 대규모 샘플"
+  - "Movie > Rest 예측 성능 검증됨 (Finn 2021)"
+  - "HCP Behavioral 수백 개 측정치 활용 가능"
+  - "3T-7T paired data"
+  - "완전 전처리 (HCP Pipeline + ICA-FIX)"
+
+# BEACON Tasks
+tasks:
+  - "BM-COGNITION-FLUID"  # Primary (Tier 0)
+  - "BM-PERSONALITY"
+  - "BM-SEX"
+  - "BM-AGE"
+
+# Data Access
+data_access:
+  url: "https://db.humanconnectome.org/"
+  registration: "Required (free)"
+  restricted_data: "Age 등 일부 데이터 추가 동의 필요"
+  download: "Aspera Connect 권장"
+
+# Notes
+notes:
+  - "Finn 2021에서 Movie FC > Rest FC 검증 - Tier 0"
+  - "ConnectomeDB 등록 필요"
+  - "데이터 용량 큼 (수 TB)"
+  - "연령 범위 좁음 (22-35) → BM-AGE는 어려움"

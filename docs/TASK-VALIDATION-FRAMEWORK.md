@@ -1,8 +1,9 @@
 # Task Validation Framework for BEACON
 
 > **목적**: 각 벤치마크 Task가 과학적으로 타당한지 검증하는 프레임워크
-> **핵심 원칙**: "Published & Validated" - 선행연구에서 확립된 task를 우선
+> **핵심 원칙**: "Naturalistic-Specific & Validated" - naturalistic의 고유 가치를 활용하는 검증된 task를 우선
 > **Last Updated**: 2026-01-15
+> **Related**: [Naturalistic Neuroscience Guide](literature/NATURALISTIC-NEUROSCIENCE-GUIDE.md) - 문헌 근거
 
 ---
 
@@ -14,6 +15,7 @@
 2. **Validation 기준**: 해당 논문 또는 후속 연구에서 벤치마크로서 검증된 task여야 함
 3. **논리적 근거**: 왜 이 데이터로 이 task를 예측하는지 설명 가능해야 함
 4. **GLM 검증**: 선행연구에서 확립되지 않은 task는 GLM으로 association 확인 필요
+5. **⭐ Naturalistic 고유 가치**: Sex/Age (temporal mean)는 naturalistic의 고유 가치를 활용하지 않음
 
 ### 핵심 질문
 
@@ -22,20 +24,44 @@
 - **Q2**: 후속 연구에서 재현되었는가?
 - **Q3**: Brain signal과 target annotation 간 association이 확인되었는가?
 - **Q4**: 이 task의 과학적/임상적 의미는 무엇인가?
+- **Q5 (NEW)**: 이 task가 **naturalistic의 고유 가치**(temporal dynamics, stimulus-locked processing)를 활용하는가?
+
+### Naturalistic-Specific vs Naturalistic-Neutral
+
+> 문헌 근거: [Naturalistic Neuroscience Guide - Part 0](literature/NATURALISTIC-NEUROSCIENCE-GUIDE.md#part-0-naturalistic의-고유-가치-positive-case)
+
+| 분류 | 정의 | 예시 | BEACON 우선순위 |
+|------|------|------|----------------|
+| **Naturalistic-Specific** | 시간 구조/dynamics를 활용하는 예측 | Event boundary, Arousal tracking, Memory encoding | ⭐ **Core** |
+| **Naturalistic-Neutral** | Temporal mean 사용, Rest에서도 동등 | Sex, Age (temporal mean) | Baseline only |
+
+**핵심 원칙**: Naturalistic-Specific tasks가 벤치마크의 **핵심 기여**
 
 ---
 
 ## 2. Task Validation Tiers
 
-### Tier 정의
+### Tier 정의 (Updated)
 
-| Tier | 이름 | 정의 | 신뢰도 | 예시 |
-|------|------|------|--------|------|
-| **Tier 0** | Published & Validated | 원 논문에서 **직접** brain-behavior 관계 검증 | ⭐⭐⭐⭐⭐ | SONG engagement (Song 2023) |
-| **Tier 1** | Replicated | 후속 연구에서 재현 또는 확장 | ⭐⭐⭐⭐ | Sherlock event boundary (Baldassano 2017) |
-| **Tier 2** | GLM-Validated | BEACON 팀이 GLM으로 association 확인 | ⭐⭐⭐ | (우리가 검증 필요) |
-| **Tier 3** | Theoretically Motivated | 이론적 근거는 있으나 실험적 검증 없음 | ⭐⭐ | Sex/Age prediction |
-| **Tier 4** | Exploratory | 탐색적, 검증 필요 | ⭐ | (주의 필요) |
+| Tier | 이름 | 정의 | Naturalistic-Specific? | 신뢰도 | 예시 |
+|------|------|------|----------------------|--------|------|
+| **Tier 0** | Validated & Naturalistic-Specific | 개인 수준 예측 검증 + 시간 구조 활용 | ✅ Yes | ⭐⭐⭐⭐⭐ | Mr. Bean Content, Sherlock Event, HCP Cognition |
+| **Tier 1** | Replicated | 후속 연구에서 재현 또는 확장 | ✅ Yes | ⭐⭐⭐⭐ | ParanoiaStory Paranoia |
+| **Tier 2** | GLM-Validated | BEACON 팀이 GLM으로 association 확인 | ✅ Yes | ⭐⭐⭐ | (우리가 검증 필요) |
+| **Tier 3** | Baseline (Naturalistic-Neutral) | 검증됨 but 시간 구조 미활용 | ❌ No | ⭐⭐ | Sex/Age (temporal mean) |
+| **Tier 4** | Exploratory | 탐색적, 검증 필요 | ? | ⭐ | (주의 필요) |
+
+### ⚠️ 중요 변경: Sex/Age의 재분류
+
+**이전**: Tier 3 (Theoretically Motivated)
+**현재**: Tier 3 (Baseline, Naturalistic-Neutral)
+
+**이유**:
+- Sex/Age prediction은 temporal mean 사용 → **시간 구조 정보 미활용**
+- Resting-state에서도 동등하게 가능 → **naturalistic의 고유 가치 없음**
+- 여전히 baseline으로 사용 가능하지만, **BEACON의 핵심 기여가 아님**
+
+> 문헌 근거: [Finn & Bandettini 2021](https://doi.org/10.1016/j.neuroimage.2021.117963) - Movie의 장점은 dynamic FC에 있음
 
 ### Tier별 사용 가이드
 
@@ -283,13 +309,43 @@ rois = ["Amygdala", "Insula", "ACC"]  # Emotion 관련 예시
 
 ## 6. 종합 결과 요약
 
-### Tier 0-1 Tasks (NeurIPS v1.0 사용 가능)
+### Tier 0-1 Tasks (NeurIPS v1.0 사용 가능) - EXPANDED
 
-| Dataset | Task | Tier | 근거 |
-|---------|------|------|------|
-| **Mr. Bean** | Content Score | **Tier 0** | CPM 개인 예측 검증 (r=0.45) |
-| **Mr. Bean** | Ordering Score | **Tier 0** | CPM 개인 예측 검증 (r=0.40) |
-| **Sherlock** | Event Boundary | **Tier 0** | Baldassano 2017 HMM 검증 |
+| Dataset | Task | Tier | Naturalistic-Specific | 근거 | Effect Size |
+|---------|------|------|----------------------|------|-------------|
+| **Mr. Bean** | Content Score | **Tier 0** | ✅ | CPM 개인 예측 검증 | r=0.45 |
+| **Mr. Bean** | Ordering Score | **Tier 0** | ✅ | CPM 개인 예측 검증 | r=0.40 |
+| **Sherlock** | Event Boundary | **Tier 0** | ✅ | Baldassano 2017 HMM 검증 | Significant |
+| **HCP 7T Movie** | Fluid Cognition | **Tier 0** | ✅ | Finn 2021 CPM | r=0.41 |
+| **ParanoiaStory** | Trait Paranoia | **Tier 0** | ✅ | Finn 2018 PLSR | 61.5% variance |
+| **Stanford SEND** | Emotional Valence | **Tier 0** | ✅ | Ong 2021 DMN prediction | Significant |
+| **Love Playlist** | Memory Recall | **Tier 0** | ✅ | Kwon 2025 HC prediction | Significant |
+
+### 새로 추가된 Tier 0 데이터셋 상세
+
+#### HCP 7T Movie (N=176)
+- **논문**: [Finn & Bandettini 2021 NeuroImage](https://doi.org/10.1016/j.neuroimage.2021.117963)
+- **Task**: Fluid Cognition prediction from movie-watching FC
+- **핵심**: Movie FC > Rest FC for cognition prediction
+- **Effect Size**: r=0.41
+
+#### ParanoiaStory (ds001338, N=22)
+- **논문**: [Finn et al. 2018 Nature Communications](https://doi.org/10.1038/s41467-018-04387-2)
+- **Task**: Trait paranoia prediction from brain activity during paranoia-inducing story
+- **핵심**: PLSR로 개인 수준 paranoia 예측
+- **Effect Size**: 61.5% variance explained
+
+#### Stanford SEND (ds006111, N=100)
+- **논문**: [Ong et al. 2021 IEEE TAFFC](https://doi.org/10.1109/TAFFC.2019.2955949)
+- **Task**: Emotional valence prediction from observer brain activity
+- **핵심**: DMN이 emotion prediction에 가장 기여
+- **Effect Size**: Significant correlation with empathic accuracy
+
+#### Love Playlist (ds005468)
+- **논문**: [Kwon et al. 2025 Nature Communications](https://doi.org/10.1038/s41467-025-55833-x)
+- **Task**: Memory recall prediction from hippocampal activity
+- **핵심**: Hippocampal novelty subspaces predict subsequent recall
+- **Effect Size**: Significant prediction
 
 ### Tier 2 Tasks (GLM 검증 필요)
 

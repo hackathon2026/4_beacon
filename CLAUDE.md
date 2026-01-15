@@ -113,6 +113,35 @@ configs/
 results/                       # YAML output files
 ```
 
+## Documentation Structure (IMPORTANT for Team)
+
+문서가 어디에 있는지 혼란을 줄이기 위한 가이드:
+
+### 문서 역할 분리
+
+| 파일 | 역할 | 언제 참조? |
+|------|------|-----------|
+| **`prd.md`** | 프로젝트 전체 방향, 요약 | 프로젝트 목표/방향 확인 |
+| **`docs/TASK-VALIDATION-FRAMEWORK.md`** | Task 선택 기준, Tier 시스템 | 어떤 task를 왜 선택했는지 |
+| **`docs/literature/NATURALISTIC-NEUROSCIENCE-GUIDE.md`** | 문헌 근거, 이론적 배경 | 과학적 정당화 필요시 |
+| **`configs/datasets/*.yaml`** | 데이터셋별 SSOT (Single Source of Truth) | 데이터셋 정보 확인 |
+| **`DATASETS-*.md`** | 도메인별 데이터셋 요약 | 도메인별 개요 |
+
+### 핵심 원칙
+
+1. **YAML = Single Source of Truth**: 데이터셋 정보는 `configs/datasets/*.yaml`이 정답
+2. **Tier 0 = Naturalistic-Specific + Validated**: Task 선택 기준은 `TASK-VALIDATION-FRAMEWORK.md`
+3. **문헌 근거**: 과학적 정당화는 `NATURALISTIC-NEUROSCIENCE-GUIDE.md`
+
+### 새로운 내용 추가시
+
+| 추가할 내용 | 어디에? |
+|------------|--------|
+| 새 데이터셋 정보 | `configs/datasets/NEW.yaml` 생성 |
+| Task 검증 결과 | `docs/TASK-VALIDATION-FRAMEWORK.md` |
+| 문헌 리뷰 | `docs/literature/NATURALISTIC-NEUROSCIENCE-GUIDE.md` |
+| 도메인별 요약 | `DATASETS-XX-domain.md` |
+
 ## Component Responsibilities
 
 | Component | Role | Example |
