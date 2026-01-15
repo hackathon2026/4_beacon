@@ -53,6 +53,22 @@ key_papers:
     journal: "Chapter in Cognition and Emotion"
     type: "theory"
 
+# Task Validation (2026-01-15)
+task_validation:
+  tier: 3
+  tier_note: "Data descriptor only (2025) - no brain-behavior validation"
+  validated_tasks: []
+  proposed_tasks:
+    - name: "CPM 50-item Emotion"
+      tier: 3
+      note: "44 external raters, 검증 없음"
+    - name: "Valence/Arousal"
+      tier: 3
+      note: "기본 정서 차원, GLM 검증 필요"
+    - name: "Sex/Age"
+      tier: 3
+      note: "Demographics baseline"
+
 # Films (14 total)
 films:
   - AfterTheRain

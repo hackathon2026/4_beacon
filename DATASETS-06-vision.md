@@ -32,6 +32,8 @@
 - [Van Essen et al. (2013) *NeuroImage*](https://doi.org/10.1016/j.neuroimage.2013.05.041) — HCP overview
 - [Glasser et al. (2013) *NeuroImage*](https://doi.org/10.1016/j.neuroimage.2013.04.127) — Minimal preprocessing
 - [Finn et al. (2018) *Nat Commun*](https://doi.org/10.1038/s41467-018-04387-2) — Movie-watching ISC
+- [Finn et al. (2021) *PNAS*](https://doi.org/10.1073/pnas.2024250118) — Movie-watching predicts cognition (r=0.41, **Tier 0**)
+- [Esteban et al. (2025) *Sci Data*](https://doi.org/10.1038/s41597-025-05049-x) — Open HCP preprocessing
 
 **Data Access**:
 - **ConnectomeDB**: https://db.humanconnectome.org/

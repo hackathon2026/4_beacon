@@ -1,0 +1,118 @@
+# Mr. Bean Dataset Metadata
+# Source of Truth for BEACON documentation
+# Last Updated: 2026-01-15
+
+id: ds005215
+name: "Mr. Bean"
+short_name: "Mr. Bean"
+modality: "Visual"
+rest: false
+
+# Core Metadata
+n: 53
+n_note: "53 subjects (scrambled movie viewing)"
+tr: 1.0
+scanner: "3T"
+voxel_size: "2mm isotropic"
+
+# Classification
+domains:
+  - Memory
+  - Narrative
+functions:
+  - "Temporal sequencing"
+  - "Hippocampal memory"
+  - "Narrative comprehension"
+
+# Status
+status: ready
+status_note: "fMRIPrep 완료"
+
+# Paths
+path: "/storage/connectome/kimbo/Mr_Bean/"
+path_deriv: "/storage/connectome/kimbo/Mr_Bean/derivatives/"
+
+# Size
+size_raw: "192G"
+size_deriv: "145G"
+
+# References
+doi: "10.18112/openneuro.ds005215"
+key_papers:
+  # Original validation paper (Tier 0)
+  - title: "Idiosyncratic patterns of representational similarity in prefrontal cortex predict individual differences in narrative interpretation"
+    authors: "Finn et al."
+    year: 2018
+    journal: "Nature Communications"
+    doi: "10.1038/s41467-018-04387-2"
+    type: "validation"
+    note: "CPM individual-level prediction validated (r=0.45 content, r=0.40 ordering)"
+  # 2025 derivative
+  - title: "Hippocampal Systems for Event Encoding and Sequencing during Ongoing Comprehension"
+    authors: "Park et al."
+    year: 2025
+    journal: "Communications Biology"
+    doi: "10.1038/s42003-025-08377-1"
+    type: "derivative"
+    note: "NarrativePuzzle - LLM-based event sequencing"
+  # Related cognitive dynamics paper
+  - title: "Cognitive and Neural State Dynamics of Narrative Comprehension"
+    authors: "Jang et al."
+    year: 2021
+    journal: "Journal of Neuroscience"
+    doi: "10.1523/JNEUROSCI.0347-21.2021"
+    type: "derivative"
+
+# Task Validation (2026-01-15) - BEST VALIDATED
+task_validation:
+  tier: 0
+  tier_note: "CPM individual-level prediction validated by Finn 2018"
+  validated_tasks:
+    - name: "Content Score"
+      tier: 0
+      paper: "Finn et al. 2018 Nature Comm"
+      effect_size: "r=0.45"
+      note: "HC-PMC connectivity predicts content recall"
+    - name: "Ordering Score"
+      tier: 0
+      paper: "Finn et al. 2018 Nature Comm"
+      effect_size: "r=0.40"
+      note: "HC-vmPFC connectivity predicts temporal ordering"
+  proposed_tasks:
+    - name: "Sex/Age"
+      tier: 3
+      note: "Demographics baseline"
+
+# Annotations
+annotations:
+  - name: "Content Score"
+    source: "individual (post-scan recall)"
+    resolution: "subject-level"
+    note: "LDA similarity between recall and movie"
+  - name: "Ordering Score"
+    source: "individual (post-scan recall)"
+    resolution: "subject-level"
+    note: "Temporal order correlation"
+  - name: "Event structure"
+    source: "46 sub-events"
+    resolution: "event-level"
+
+# Unique aspects
+unique:
+  - "BEACON 내 유일하게 CPM으로 개인 수준 예측 검증됨"
+  - "Scrambled movie paradigm (temporal sequencing)"
+  - "Hippocampal memory + prefrontal integration"
+  - "Park 2025 NarrativePuzzle 최신 연구"
+
+# BEACON Tasks
+tasks:
+  - "BM-CONTENT"  # Primary (Tier 0)
+  - "BM-ORDERING"  # Primary (Tier 0)
+  - "BM-SEX"
+  - "BM-AGE"
+
+# Notes
+notes:
+  - "Finn 2018에서 CPM validation 완료 - BEACON 내 가장 강력한 검증"
+  - "Park 2025 NarrativePuzzle로 LLM 기반 분석 확장"
+  - "46개 event structure 정의됨"

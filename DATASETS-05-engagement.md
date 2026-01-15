@@ -22,6 +22,8 @@
 
 **Key Papers**:
 - [Song et al. (2023) *eLife*](https://doi.org/10.7554/eLife.85487) — Neural dynamics in shared state space
+- [Song, Finn & Rosenberg (2021) *PNAS*](https://doi.org/10.1073/pnas.2021905118) — Neural signatures of attentional engagement
+- [Ke et al. (2025) *PLOS Comp Biol*](https://doi.org/10.1371/journal.pcbi.1012994) — Arousal prediction from dynamic FC
 
 **Annotations**: Engagement ratings (HRF convolved), RTV, HMM states, trait scores
 

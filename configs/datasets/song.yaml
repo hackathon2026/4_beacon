@@ -1,0 +1,122 @@
+# SONG Dataset Metadata
+# Source of Truth for BEACON documentation
+# Last Updated: 2026-01-15
+
+id: ds004592
+name: "SONG"
+short_name: "SONG"
+modality: "AV+Lang"
+rest: true
+
+# Core Metadata
+n: 27
+n_note: "27 subjects across multiple conditions"
+tr: 1.0
+scanner: "3T"
+voxel_size: "2mm isotropic"
+
+# Classification
+domains:
+  - Engagement
+  - Emotion
+functions:
+  - "Attention dynamics"
+  - "State space modeling"
+  - "Engagement tracking"
+
+# Status
+status: ready
+status_note: "전처리 완료"
+
+# Paths
+path: "/storage/connectome/kimbo/ds004592/"
+path_deriv: "/storage/connectome/kimbo/ds004592/derivatives/"
+
+# Size
+size_raw: "565G"
+size_deriv: "~500G"
+
+# References
+doi: "10.18112/openneuro.ds004592"
+key_papers:
+  # Dataset paper
+  - title: "Large-scale neural dynamics in a shared low-dimensional state space reflect cognitive and attentional dynamics"
+    authors: "Song et al."
+    year: 2023
+    journal: "eLife"
+    doi: "10.7554/eLife.85487"
+    type: "dataset"
+  # Earlier foundational paper
+  - title: "Neural signatures of attentional engagement during narratives and its consequences for event memory"
+    authors: "Song, Finn & Rosenberg"
+    year: 2021
+    journal: "PNAS"
+    doi: "10.1073/pnas.2021905118"
+    type: "derivative"
+  # 2025 derivative - arousal prediction
+  - title: "Dynamic brain connectivity predicts emotional arousal during naturalistic movie-watching"
+    authors: "Ke et al."
+    year: 2025
+    journal: "PLOS Computational Biology"
+    doi: "10.1371/journal.pcbi.1012994"
+    type: "derivative"
+    note: "Arousal prediction from dynamic FC"
+
+# Task Validation (2026-01-15)
+task_validation:
+  tier: 2
+  tier_note: "Group-level validation only - individual prediction NOT validated"
+  validated_tasks: []
+  proposed_tasks:
+    - name: "Engagement"
+      tier: 2
+      note: "Group ISC만 검증됨, 개인 수준 예측 없음"
+    - name: "HMM State"
+      tier: 2
+      note: "집단 평균에서 검증됨"
+    - name: "Sex/Age"
+      tier: 3
+      note: "Demographics baseline"
+
+# Annotations
+annotations:
+  - name: "Engagement ratings"
+    source: "individual (post-scan)"
+    resolution: "continuous (1Hz)"
+    note: "27명 전원 개별 annotation"
+  - name: "RTV (Reaction Time Variability)"
+    source: "individual (in-scanner)"
+    resolution: "trial-level"
+    note: "gradCPT task during scan"
+
+# Conditions
+conditions:
+  - name: "Resting state"
+    runs: 2
+  - name: "gradCPT (face)"
+    runs: 1
+  - name: "gradCPT (scene)"
+    runs: 1
+  - name: "Sitcom watching"
+    runs: 2
+  - name: "Documentary watching"
+    runs: 1
+
+# Unique aspects
+unique:
+  - "Individual engagement annotation (27명 전원)"
+  - "Multiple conditions (rest, task, movie)"
+  - "State space modeling (PCA + HMM)"
+  - "Fast TR (1.0s)"
+
+# BEACON Tasks
+tasks:
+  - "BM-ENGAGEMENT"
+  - "BM-SEX"
+  - "BM-AGE"
+
+# Notes
+notes:
+  - "원 논문에서 집단 수준 분석만 수행됨"
+  - "개인 수준 engagement 예측은 GLM 검증 필요"
+  - "Ke 2025에서 arousal prediction 수행 (다른 데이터셋 포함)"

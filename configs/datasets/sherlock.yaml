@@ -72,6 +72,42 @@ key_papers:
     doi: "10.1371/journal.pcbi.1012994"
     type: "derivative"
     note: "External arousal/valence annotation"
+  # 2024-2025 papers
+  - title: "Event Integration and Temporal Differentiation: How Hierarchical Knowledge Emerges in Hippocampal Subfields"
+    authors: "Multiple authors"
+    year: 2024
+    journal: "Journal of Neuroscience"
+    doi: "10.1523/JNEUROSCI.0627-23.2023"
+    type: "derivative"
+  - title: "Temporal dedifferentiation of neural states with age during naturalistic viewing"
+    authors: "Multiple authors"
+    year: 2025
+    journal: "Communications Biology"
+    doi: "10.1038/s42003-025-08792-4"
+    type: "derivative"
+  - title: "T-PHATE: Revealing neurocognitive patterns through manifold learning of dynamic brain data"
+    authors: "Multiple authors"
+    year: 2025
+    journal: "Nature Computational Science"
+    type: "derivative"
+    note: "Manifold learning for event segmentation"
+
+# Task Validation (2026-01-15)
+task_validation:
+  tier: 0
+  tier_note: "Event boundary validated by Baldassano 2017"
+  validated_tasks:
+    - name: "Event Boundary"
+      tier: 0
+      paper: "Baldassano et al. 2017 Neuron"
+      note: "HMM event segmentation validated"
+  proposed_tasks:
+    - name: "Arousal"
+      tier: 2
+      note: "External annotation (Ke 2025), GLM 검증 필요"
+    - name: "Valence"
+      tier: 4
+      note: "Cross-movie generalization 실패 (Ke 2025)"
 
 # Annotations
 annotations:

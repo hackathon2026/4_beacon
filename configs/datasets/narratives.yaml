@@ -77,6 +77,33 @@ key_papers:
     journal: "Nature Communications"
     doi: "10.1038/s41467-024-52312-x"
     type: "derivative"
+  # 2025 papers
+  - title: "Predicting the next sentence (not word) in large language models"
+    authors: "Hahamy et al."
+    year: 2025
+    journal: "Science Advances"
+    doi: "10.1126/sciadv.adn7744"
+    type: "derivative"
+  - title: "Explanations of Deep Language Models Explain Language Representations in the Brain"
+    authors: "Multiple authors"
+    year: 2025
+    journal: "arXiv"
+    doi: "10.48550/arXiv.2502.14671"
+    type: "derivative"
+    note: "LLM explainability for brain encoding"
+
+# Task Validation (2026-01-15)
+task_validation:
+  tier: 3
+  tier_note: "Data descriptor only - no individual-level prediction validated"
+  validated_tasks: []
+  proposed_tasks:
+    - name: "Comprehension"
+      tier: 3
+      note: "340/891 scans만 보유, 예측 검증 없음"
+    - name: "Sex/Age"
+      tier: 3
+      note: "Demographics baseline"
 
 # Annotations
 annotations:
