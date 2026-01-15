@@ -129,89 +129,255 @@ rois = ["Amygdala", "Insula", "ACC"]  # Emotion 관련 예시
 
 ---
 
-## 5. SONG 예시 분석
+## 5. 데이터셋별 상세 분석 결과
 
-### SONG (ds004592)
+> **분석 완료일**: 2026-01-15
+> **분석 방법**: 원 논문 + 후속 연구 조사, 개인 수준(individual-level) 예측 검증 여부 확인
 
-**원 논문**: Song et al. (2023) eLife - "Large-scale neural dynamics in a shared low-dimensional state space reflect cognitive and attentional dynamics"
+---
+
+### 5.1 Mr. Bean (ds005071) ⭐ BEST VALIDATION
+
+**원 논문**: Finn et al. (2018) Nature Communications - "Idiosyncratic patterns of representational similarity in prefrontal cortex predict individual differences in narrative interpretation"
+
+#### Validated Tasks (Tier 0)
+
+| Task | Tier | 검증 논문 | 핵심 발견 | Effect Size |
+|------|------|----------|----------|-------------|
+| **Content Score** | **Tier 0** | Finn 2018 | CPM으로 HC-PMC similarity → Content prediction | **r=0.45** (p<0.05) |
+| **Ordering Score** | **Tier 0** | Finn 2018 | CPM으로 HC-vmPFC similarity → Ordering prediction | **r=0.40** (p<0.05) |
+
+#### 검증 상세
+
+**핵심**: 논문에서 **CPM(Connectome-based Predictive Modeling)**으로 개인 수준 예측 직접 검증
+
+> "We used a cross-validation approach to ask whether intersubject similarity in PMC-hippocampal and vmPFC-hippocampal connectivity patterns could predict narrative interpretation scores."
+
+- **Leave-one-out cross-validation** 사용
+- **Individual-level prediction** 명시적 수행
+- **Permutation test**로 통계적 유의성 확인
+
+#### 1순위 Task
+
+- **Primary**: Content Score + Ordering Score (Tier 0)
+- **이유**: BEACON 내 유일하게 CPM으로 개인 수준 예측 검증된 task
+
+---
+
+### 5.2 Sherlock (ds001132)
+
+**원 논문**: Chen et al. (2017) Nature Neuroscience - "Shared memories reveal shared structure in neural activity across individuals"
 
 #### Validated Tasks (Tier 0-1)
 
 | Task | Tier | 검증 논문 | 핵심 발견 | Effect Size |
 |------|------|----------|----------|-------------|
-| **Engagement Prediction** | **Tier 0** | Song 2023 | PCA 기반 state space에서 engagement rating 예측 가능 | ISC r=0.55 (sitcom) |
-| **HMM State Classification** | Tier 0 | Song 2023 | 6-state HMM으로 attentional state 분류 | Accuracy: ~70% |
-| **RTV (Reaction Time Variability)** | Tier 0 | Song 2023 | gradCPT 중 in-scanner RTV와 brain state 연관 | Significant |
+| **Event Boundary** | **Tier 0** | Baldassano 2017 Neuron | HMM으로 event boundary 검출, 행동과 일치 | Significant |
 
-#### 의문점: gradCPT 예측
+#### External Annotation Tasks (Tier 2)
 
-**Q**: "gradCPT에서의 brain signal로 engagement를 예측하는 것이 의미있는가?"
+| Task | Tier | 검증 논문 | 이론적 근거 | GLM 검증 필요 |
+|------|------|----------|------------|--------------|
+| Arousal | Tier 2 | Ke et al. 2025 | External raters, Sherlock 데이터 사용 | **✅ 필요** |
+| Valence | Tier 4 | Ke 2025 (실패) | **Cross-movie generalization 실패** | ❌ 제외 권장 |
 
-**A (Song 2023 논문 기반)**:
-- gradCPT는 sustained attention task
-- 영화 시청 중 engagement와 gradCPT 성능이 **동일한 neural state space**에서 설명됨
-- 즉, **cross-task generalization** 검증에 사용 가능
+#### 핵심 발견
 
-**그러나 주의점**:
-- gradCPT → Engagement 직접 예측은 원 논문에서 수행 안 함
-- 이건 **Tier 2 (GLM 검증 필요)**
+- **Event Boundary**: Baldassano et al. (2017)에서 HMM 기반 event segmentation 검증
+- **Arousal**: Ke et al. (2025) PLOS Comp Bio에서 외부 평가자로 annotation 후 예측
+- **Valence**: 영화 간 일반화 실패 → BEACON에서 제외 고려
 
 #### 1순위 Task
 
-- **Primary**: Engagement Prediction (Tier 0)
-- **이유**: 원 논문의 핵심 contribution, 27명 전원 individual annotation 있음, ISC로 검증됨
-
-#### Proposed but Needs Validation
-
-| Task | Tier | 이론적 근거 | GLM 검증 필요 |
-|------|------|------------|--------------|
-| Sex Classification | Tier 3 | Demographics baseline | X (표준 task) |
-| Age Regression | Tier 3 | Demographics baseline | X (표준 task) |
-| gradCPT → Engagement | Tier 2 | Same state space (Song 2023) | **✅ 필요** |
+- **Primary**: Event Boundary (Tier 0)
+- **이유**: 후속 연구에서 명확히 검증됨
 
 ---
 
-## 6. GLM 검증 우선순위
+### 5.3 SONG (ds004592) ⚠️ 수정됨
+
+**원 논문**: Song et al. (2023) eLife - "Large-scale neural dynamics in a shared low-dimensional state space reflect cognitive and attentional dynamics"
+
+#### ❌ Tier 0 해당 없음 (수정)
+
+**중요**: 이전 분석에서 Tier 0로 분류했으나, 재검토 결과 **개인 수준 예측이 수행되지 않음**
+
+**원 논문 방법론 재확인**:
+- PCA로 집단 수준 state space 구축 → **group-level analysis**
+- HMM으로 attentional state 분류 → **집단 평균에 대한 분석**
+- ISC로 engagement 상관 확인 → **집단 간 일관성 확인**
+
+> ❌ "27명 전원에서 개인별 engagement 예측" → **실제로는 집단 평균 분석**
+
+#### Proposed Tasks (모두 Tier 2-3)
+
+| Task | Tier | 이론적 근거 | GLM 검증 필요 |
+|------|------|------------|--------------|
+| Engagement (Group ISC) | Tier 2 | 집단 수준에서 검증됨 | GLM 후 개인 수준 검증 |
+| HMM State | Tier 2 | 집단 평균에서 검증됨 | GLM 후 개인 수준 검증 |
+| Sex/Age | Tier 3 | Demographics baseline | X (표준 task) |
+
+#### 1순위 Task
+
+- **Primary**: 없음 (Tier 0-1)
+- **Fallback**: Engagement prediction (Tier 2로 GLM 검증 후 사용)
+
+---
+
+### 5.4 Emo-FilM (ds004892) ⚠️ Data Descriptor Only
+
+**원 논문**: Morgenroth et al. (2025) Scientific Data - "Emo-FilM: A multimodal affective neuroscience dataset"
+
+#### ❌ Tier 0 해당 없음
+
+**핵심**: 논문이 **순수 데이터 기술자(data descriptor)**로, brain-behavior 분석 없음
+
+> "We describe Emo-FilM, a multimodal dataset for studying emotion perception..."
+> ❌ No brain-behavior correlation analysis performed
+> ❌ No individual-level prediction validated
+
+#### Proposed Tasks (모두 Tier 3-4)
+
+| Task | Tier | 이론적 근거 | GLM 검증 필요 |
+|------|------|------------|--------------|
+| CPM 50-item Emotion | Tier 3 | CPM 이론 기반 | **✅ 필요** |
+| Valence/Arousal | Tier 3 | 기본 정서 차원 | **✅ 필요** |
+| Sex/Age | Tier 3 | Demographics baseline | X (표준 task) |
+
+#### 1순위 Task
+
+- **Primary**: 없음 (Tier 0-1)
+- **Fallback**: Valence/Arousal (Tier 2로 GLM 검증 후 사용)
+- **강점**: 44명 independent raters로 inter-rater reliability 높음
+
+---
+
+### 5.5 Narratives (ds002345) ⚠️ Data Descriptor Only
+
+**원 논문**: Nastase et al. (2021) Scientific Data - "The 'Narratives' fMRI dataset for evaluating models of naturalistic language comprehension"
+
+#### ❌ Tier 0 해당 없음
+
+**핵심**: 논문이 **순수 데이터 기술자(data descriptor)**로, 예측 분석 없음
+
+원 논문 분석:
+- ISC 계산 → **품질 검증(QC)** 용도로만 사용
+- Comprehension score 수집 → 문서화만, **예측 분석 없음**
+
+> "Comprehension scores...are reported in the participants.tsv file"
+> ❌ No predictive modeling performed
+
+#### Proposed Tasks (모두 Tier 3-4)
+
+| Task | Tier | 이론적 근거 | GLM 검증 필요 |
+|------|------|------------|--------------|
+| Comprehension | Tier 3 | 340/891 scans만 보유 | **✅ 필요** |
+| Sex/Age | Tier 3 | Demographics baseline | X (표준 task) |
+
+#### 1순위 Task
+
+- **Primary**: 없음 (Tier 0-1)
+- **강점**: 가장 큰 데이터셋 (345명), 다양한 후속 연구 활용
+
+---
+
+## 6. 종합 결과 요약
+
+### Tier 0-1 Tasks (NeurIPS v1.0 사용 가능)
+
+| Dataset | Task | Tier | 근거 |
+|---------|------|------|------|
+| **Mr. Bean** | Content Score | **Tier 0** | CPM 개인 예측 검증 (r=0.45) |
+| **Mr. Bean** | Ordering Score | **Tier 0** | CPM 개인 예측 검증 (r=0.40) |
+| **Sherlock** | Event Boundary | **Tier 0** | Baldassano 2017 HMM 검증 |
+
+### Tier 2 Tasks (GLM 검증 필요)
+
+| Dataset | Task | 현재 상태 | 검증 후 예상 Tier |
+|---------|------|----------|------------------|
+| **Sherlock** | Arousal | External annotation (Ke 2025) | Tier 1-2 |
+| **SONG** | Engagement | 집단 수준만 검증 | Tier 1-2 |
+| **Emo-FilM** | Emotion (CPM) | 검증 없음 | Tier 2 |
+| **Narratives** | Comprehension | 검증 없음 | Tier 2 |
+
+### Tier 3 Tasks (Baseline용)
+
+모든 데이터셋: **Sex Classification**, **Age Regression**
+- 표준 demographics task로 모델 비교 baseline
+- 도메인 특화 task는 아님
+
+---
+
+## 7. GLM 검증 우선순위 (수정됨)
 
 ### High Priority (NeurIPS v1.0 필수)
 
-| Dataset | Task | 이유 |
-|---------|------|------|
-| **SONG** | gradCPT → Engagement | Cross-task claim의 근거 |
-| **Emo-FiLM** | CPM Emotion (External) | External annotation 사용 정당화 |
-| **Sherlock** | Arousal (Ke et al.) | External annotation 사용 정당화 |
+| Dataset | Task | 이유 | 예상 난이도 |
+|---------|------|------|------------|
+| **SONG** | Engagement | 집단 → 개인 수준 검증 필요 | Medium |
+| **Sherlock** | Arousal | External annotation 정당화 | Easy |
+| **Emo-FilM** | Valence/Arousal | 44 raters agreement 활용 | Medium |
 
 ### Medium Priority
 
 | Dataset | Task | 이유 |
 |---------|------|------|
-| Narratives | Comprehension | 부분적으로만 측정됨 (340/769) |
-| Mr. Bean | Content Score | LDA similarity 기반, 검증 필요 |
+| **Narratives** | Comprehension | 부분적 데이터 (340/891) |
 
 ---
 
-## 7. Implementation Checklist
+## 8. Implementation Checklist (업데이트)
 
-### Phase 1: 문헌 검토 (이번 주)
-- [ ] 각 데이터셋 원 논문 재검토
-- [ ] Tier 0-1 task 목록 확정
-- [ ] 각 task의 effect size 기록
+### Phase 1: 문헌 검토 ✅ 완료
+- [x] 각 데이터셋 원 논문 재검토
+- [x] Tier 0-1 task 목록 확정
+- [x] 각 task의 effect size 기록
 
-### Phase 2: GLM 검증 (다음 주)
-- [ ] Tier 2 task 대상 GLM 수행
-- [ ] 유의미한 ROI/voxel 보고
-- [ ] Validation 결과 문서화
+**결과**:
+- Tier 0: Mr. Bean (Content, Ordering), Sherlock (Event Boundary)
+- 나머지: 모두 Tier 2+ (검증 필요)
+
+### Phase 2: GLM 검증
+- [ ] SONG Engagement: 개인 수준 예측 검증
+- [ ] Sherlock Arousal: Ke annotation과 brain association
+- [ ] Emo-FilM: CPM dimension별 brain correlation
 
 ### Phase 3: Priority 재평가
-- [ ] Tier 0-1 task 기준으로 데이터셋 재평가
-- [ ] DATASETS-PRIORITY.md 업데이트
+- [ ] DATASETS-PRIORITY.md 업데이트 (Tier 기준)
 - [ ] NeurIPS v1.0 task list 확정
+
+---
+
+## 9. NeurIPS v1.0 Task 권고안
+
+### Core Tasks (Tier 0-1, 검증됨)
+
+| Task ID | Dataset | Task | Tier | 근거 |
+|---------|---------|------|------|------|
+| **BM-CONTENT** | Mr. Bean | Content Score | Tier 0 | Finn 2018 CPM |
+| **BM-ORDER** | Mr. Bean | Ordering Score | Tier 0 | Finn 2018 CPM |
+| **BM-EVENT** | Sherlock | Event Boundary | Tier 0 | Baldassano 2017 |
+
+### Extended Tasks (GLM 검증 후)
+
+| Task ID | Dataset | Task | 현재 Tier | 비고 |
+|---------|---------|------|----------|------|
+| BM-ENGAGE | SONG | Engagement | Tier 2 | GLM 검증 필요 |
+| BM-AROUSAL | Sherlock | Arousal | Tier 2 | External annotation |
+| BM-EMOTION | Emo-FilM | CPM Emotion | Tier 3 | 44 raters |
+
+### Baseline Tasks (Demographics)
+
+모든 데이터셋에서: **BM-SEX**, **BM-AGE**
 
 ---
 
 ## References
 
-- Song et al. (2023) eLife - SONG 데이터셋
-- Chen et al. (2017) Nature Neuroscience - Sherlock
-- Baldassano et al. (2017) Neuron - Event segmentation
-- Morgenroth et al. (2025) Scientific Data - Emo-FiLM
+- **Finn et al. (2018)** Nature Communications - Mr. Bean CPM validation
+- **Chen et al. (2017)** Nature Neuroscience - Sherlock
+- **Baldassano et al. (2017)** Neuron - Event segmentation
+- **Song et al. (2023)** eLife - SONG 데이터셋
+- **Morgenroth et al. (2025)** Scientific Data - Emo-FilM
+- **Nastase et al. (2021)** Scientific Data - Narratives
+- **Ke et al. (2025)** PLOS Comp Bio - Sherlock arousal annotation

@@ -1,18 +1,65 @@
 # BEACON Dataset Priority
 
 > 데이터셋 우선순위 평가 및 NeurIPS v1.0 추천
-> Last Updated: 2025-01-13
+> Last Updated: 2026-01-15
+>
+> **⚠️ 2026-01-15 주요 업데이트**: Task Validation Framework 적용
+> → 상세: [docs/TASK-VALIDATION-FRAMEWORK.md](./docs/TASK-VALIDATION-FRAMEWORK.md)
+
+---
+
+## 🔴 CRITICAL: Task Validation 결과 요약
+
+> **핵심 발견**: 대부분의 데이터셋이 **데이터 기술자(data descriptor)** 논문만 있으며,
+> **개인 수준(individual-level) 예측이 검증된 task는 극히 드뭄**
+
+### Tier 0 Tasks (검증됨, NeurIPS v1.0 Core)
+
+| Dataset | Task | Tier | 검증 논문 | Effect Size |
+|---------|------|------|----------|-------------|
+| **Mr. Bean** | Content Score | **Tier 0** | Finn 2018 Nature Comm | r=0.45 |
+| **Mr. Bean** | Ordering Score | **Tier 0** | Finn 2018 Nature Comm | r=0.40 |
+| **Sherlock** | Event Boundary | **Tier 0** | Baldassano 2017 Neuron | Significant |
+
+### Tier 2 Tasks (GLM 검증 필요)
+
+| Dataset | Task | 문제점 | 조치 필요 |
+|---------|------|--------|----------|
+| **SONG** | Engagement | 집단 수준만 검증, 개인 예측 없음 | GLM → Tier 1 승격 |
+| **Sherlock** | Arousal | External annotation (Ke 2025) | GLM 검증 |
+| **Emo-FilM** | Emotion (CPM) | 데이터 기술자만, 검증 없음 | GLM 검증 |
+| **Narratives** | Comprehension | 데이터 기술자만, 예측 없음 | GLM 검증 |
+
+### Tier 3 Tasks (Baseline용)
+
+모든 데이터셋: **Sex**, **Age** - 표준 demographics baseline
+
+### 🎯 권고: NeurIPS v1.0 Core Tasks 재정의
+
+```
+기존 계획 (수정 전):
+├── SONG: Engagement (Tier 2 → 검증 필요)
+├── Emo-FilM: CPM Emotion (Tier 3 → 검증 필요)
+└── 다수 task 가정
+
+수정된 계획:
+├── 🟢 Core (Tier 0): Mr. Bean (Content, Ordering), Sherlock (Event Boundary)
+├── 🟡 Extended (GLM 후): SONG Engagement, Sherlock Arousal
+└── 🔵 Baseline: Sex/Age (모든 데이터셋)
+```
 
 ---
 
 ## Table of Contents
 
+0. [🔴 Task Validation 결과](#-critical-task-validation-결과-요약) ← **NEW**
 1. [평가 프레임워크](#1-평가-프레임워크)
    - [1.1 평가 기준 (5 Tiers)](#11-평가-기준-5-tiers)
    - [1.2 Tier별 세부 점수](#12-tier별-세부-점수)
    - [1.3 Individual Annotation의 중요성](#13-individual-annotation의-중요성)
+   - [1.4 Task Validation Tier (NEW)](#14-task-validation-tier-new)
 2. [NeurIPS v1.0 추천 (5개 데이터셋)](#2-neurips-v10-추천-5개-데이터셋)
-   - [2.1 선정 결과](#21-선정-결과)
+   - [2.1 선정 결과 (Task Validation 반영)](#21-선정-결과)
    - [2.2 Task Coverage Matrix](#22-task-coverage-matrix)
    - [2.3 Task 상세 정의](#23-task-상세-정의)
    - [2.4 Target Annotation 측정 상세](#24-target-annotation-측정-상세)
@@ -96,19 +143,44 @@
 
 > 📋 상세 정보: [DATASETS-ANNOTATION.md](./DATASETS-ANNOTATION.md)
 
+### 1.4 Task Validation Tier (NEW)
+
+> **2026-01-15 추가**: 교수님 피드백 반영 - 각 task가 과학적으로 검증되었는지 확인 필요
+
+| Validation Tier | 정의 | 신뢰도 | BEACON 사용 |
+|-----------------|------|--------|-------------|
+| **Tier 0** | 원 논문에서 개인 수준 brain-behavior 검증 | ⭐⭐⭐⭐⭐ | Core tasks |
+| **Tier 1** | 후속 연구에서 재현 | ⭐⭐⭐⭐ | Core tasks |
+| **Tier 2** | BEACON GLM으로 검증 필요 | ⭐⭐⭐ | GLM 후 사용 |
+| **Tier 3** | 이론적 근거만 있음 | ⭐⭐ | Baseline only |
+| **Tier 4** | 탐색적, 검증 필요 | ⭐ | v2.0+ |
+
+**핵심 질문**: "이 task가 선행 연구에서 개인 수준 예측으로 검증되었는가?"
+
+**⚠️ 대부분의 naturalistic fMRI 데이터셋은 data descriptor 논문만 있어 Tier 0-1 해당 없음**
+
+> 📋 상세: [docs/TASK-VALIDATION-FRAMEWORK.md](./docs/TASK-VALIDATION-FRAMEWORK.md)
+
 ---
 
 ## 2. NeurIPS v1.0 추천 (5개 데이터셋)
 
 ### 2.1 선정 결과
 
-| 순위 | Dataset | Domain | N | 핵심 Individual Annotation | Score |
-|------|---------|--------|---|---------------------------|-------|
-| 1 | **SONG** | Engagement | 27 | Engagement (continuous), RTV (in-scanner) | 29 |
-| 2 | **Mr. Bean** | Memory | 53 | Content score, Ordering score (recall-based) | 29 |
-| 3 | **Emo-FiLM** | Emotion | 30 | Physio: HR, Resp, EDA (in-scanner, 1000Hz) | 26 |
-| 4 | **Narratives** | Language | 345 | Comprehension quiz, Demographics | 27 |
-| 5 | **Sherlock** | Narrative | 16 | Recall transcript (same subjects) | 24 |
+> **⚠️ 2026-01-15 업데이트**: Task Validation Tier 반영
+
+| 순위 | Dataset | Domain | N | 핵심 Task | Validation | Score |
+|------|---------|--------|---|-----------|------------|-------|
+| 🥇 | **Mr. Bean** | Memory | 53 | Content/Ordering Score | **🟢 Tier 0** | 29 |
+| 🥈 | **Sherlock** | Narrative | 16 | Event Boundary | **🟢 Tier 0** | 24 |
+| 3 | **SONG** | Engagement | 27 | Engagement | 🟡 Tier 2 (GLM 필요) | 29 |
+| 4 | **Emo-FiLM** | Emotion | 30 | CPM Emotion | 🟡 Tier 3 (GLM 필요) | 26 |
+| 5 | **Narratives** | Language | 345 | Comprehension | 🟡 Tier 3 (GLM 필요) | 27 |
+
+**✅ Task Validation 기준 재정렬**:
+- **Mr. Bean**: CPM으로 개인 수준 예측 직접 검증 (Finn 2018) → **1순위**
+- **Sherlock**: Event boundary HMM 검증 (Baldassano 2017) → **2순위**
+- **SONG/Emo-FilM/Narratives**: Data descriptor만, 예측 검증 없음 → **GLM 검증 필요**
 
 ### 2.2 Task Coverage Matrix
 
