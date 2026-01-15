@@ -439,6 +439,54 @@ def load_emofilm_dataset(task: str = "sex"):
     return X_raw, y, subject_ids, films, affine, data_dir, ds
 
 
+def load_emofilm_pt(
+    task: str = "sex",
+    processed_dir: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Load pre-processed Emo-FilM .pt files.
+
+    This is the memory-efficient way to load data for BrainJEPA.
+    ROI extraction is done once during preprocessing.
+
+    Args:
+        task: Task type ('sex' or 'age')
+        processed_dir: Directory containing .pt files. If None, uses default.
+
+    Returns:
+        Dict with train/valid/test splits, each containing (X, y) tensors.
+    """
+    import torch
+
+    if processed_dir is None:
+        processed_dir = f"/scratch/connectome/kimbo/beacon-benchmark/data/processed/emofilm_{task}_1film"
+
+    processed_path = Path(processed_dir)
+
+    if not processed_path.exists():
+        raise FileNotFoundError(
+            f"Pre-processed data not found at {processed_dir}. "
+            f"Run 'python scripts/preprocess_emofilm_for_brainjepa.py --task {task}' first."
+        )
+
+    print(f"Loading pre-processed Emo-FilM from {processed_dir}...")
+
+    splits = {}
+    for split in ["train", "valid", "test"]:
+        x_file = processed_path / f"emofilm450_{split}_x.pt"
+        y_file = processed_path / f"emofilm450_{split}_y.pt"
+
+        if not x_file.exists() or not y_file.exists():
+            raise FileNotFoundError(f"Missing {split} files in {processed_dir}")
+
+        X = torch.load(x_file)
+        y = torch.load(y_file)
+
+        splits[split] = {"X": X, "y": y}
+        print(f"  {split}: X={X.shape}, y={y.shape}")
+
+    return splits
+
+
 def load_emotion_targets(
     ds, films: List[str], target: str, X_raw: List[np.ndarray]
 ) -> np.ndarray:
@@ -583,7 +631,183 @@ def preprocess_for_baselines(X_raw: List) -> np.ndarray:
 
 
 # ============================================================
-# Evaluation
+# Evaluation with Pre-processed .pt Files
+# ============================================================
+
+def run_evaluation_pt(
+    model_name: str,
+    task_type: str,
+    splits: Dict[str, Dict],
+    config: Dict,
+    strategy: str = "scratch",
+    wandb_run=None,
+) -> Dict[str, Any]:
+    """Run evaluation using pre-processed .pt files.
+
+    This is the memory-efficient path for BrainJEPA evaluation.
+
+    Args:
+        model_name: Model name ('brainjepa')
+        task_type: Task type ('sex', 'age')
+        splits: Dict with train/valid/test, each containing X and y tensors
+        config: Model configuration
+        strategy: Training strategy ('scratch', 'ft', 'lpft')
+        wandb_run: W&B run object
+
+    Returns:
+        Dict with evaluation results
+    """
+    import torch
+    import torch.nn as nn
+    from torch.utils.data import DataLoader, TensorDataset
+    from sklearn.metrics import (
+        accuracy_score,
+        balanced_accuracy_score,
+        mean_absolute_error,
+        mean_squared_error,
+        r2_score,
+    )
+
+    is_classification = task_type == "sex"
+
+    print(f"\n{'='*60}")
+    print(f"EVALUATION (PT): {model_name.upper()} - {task_type.upper()} - {strategy.upper()}")
+    print(f"{'='*60}")
+
+    # Get data from splits
+    X_train, y_train = splits["train"]["X"], splits["train"]["y"]
+    X_val, y_val = splits["valid"]["X"], splits["valid"]["y"]
+    X_test, y_test = splits["test"]["X"], splits["test"]["y"]
+
+    print(f"  Train: {X_train.shape[0]} samples")
+    print(f"  Valid: {X_val.shape[0]} samples")
+    print(f"  Test: {X_test.shape[0]} samples")
+
+    # Ensure tensors have correct shape: (N, 450, T) -> (N, 1, 450, T)
+    if X_train.dim() == 3:
+        X_train = X_train.unsqueeze(1)
+        X_val = X_val.unsqueeze(1)
+        X_test = X_test.unsqueeze(1)
+
+    # Device setup
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"  Device: {device}")
+
+    # Create model
+    if model_name != "brainjepa":
+        raise ValueError(f"--use-pt only supports brainjepa, got {model_name}")
+
+    from beacon.models.foundation.brain_jepa import BrainJEPAModel
+
+    model_config = config.copy()
+    batch_size = model_config.get("batch_size", 4)
+    num_epochs = model_config.get("num_epochs", 50)
+    learning_rate = model_config.get("learning_rate", 1e-4)
+    patience = model_config.get("patience", 10)
+
+    # Set strategy-specific options
+    if strategy == "scratch":
+        checkpoint_path = None
+        freeze_encoder = False
+    elif strategy == "ft":
+        checkpoint_path = BRAINJEPA_CHECKPOINT
+        freeze_encoder = False
+    elif strategy == "lpft":
+        checkpoint_path = BRAINJEPA_CHECKPOINT
+        freeze_encoder = True  # Will be unfrozen later
+
+    # Create BrainJEPA model
+    model = BrainJEPAModel(
+        checkpoint_path=checkpoint_path,
+        task_type="classification" if is_classification else "regression",
+        num_classes=2 if is_classification else 1,
+        freeze_encoder=freeze_encoder,
+        learning_rate=learning_rate,
+        batch_size=batch_size,
+        num_epochs=num_epochs,
+        patience=patience,
+        auto_preprocess=False,  # Already have ROI data
+    )
+
+    # Create data loaders
+    train_dataset = TensorDataset(X_train, y_train)
+    val_dataset = TensorDataset(X_val, y_val)
+    test_dataset = TensorDataset(X_test, y_test)
+
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=4)
+    val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, num_workers=4)
+    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, num_workers=4)
+
+    # Build and train model using internal fit logic
+    print("\nTraining model...")
+    start_time = time.time()
+
+    # Convert tensors back to numpy for BrainJEPAModel.fit()
+    model.fit(X_train.numpy(), y_train.numpy())
+
+    train_time = time.time() - start_time
+    print(f"  Training time: {train_time:.1f}s")
+
+    # Evaluate
+    print("\nEvaluating...")
+
+    # Validation
+    y_val_pred = model.predict(X_val.numpy())
+    if is_classification:
+        val_metrics = {
+            "accuracy": accuracy_score(y_val.numpy(), y_val_pred),
+            "balanced_accuracy": balanced_accuracy_score(y_val.numpy(), y_val_pred),
+        }
+        print(f"  Val Bal Acc: {val_metrics['balanced_accuracy']:.4f}")
+    else:
+        val_metrics = {
+            "mae": mean_absolute_error(y_val.numpy(), y_val_pred),
+            "rmse": np.sqrt(mean_squared_error(y_val.numpy(), y_val_pred)),
+            "r2": r2_score(y_val.numpy(), y_val_pred),
+        }
+        print(f"  Val MAE: {val_metrics['mae']:.2f}")
+
+    log_metrics(wandb_run, val_metrics, prefix="val/")
+
+    # Test
+    y_test_pred = model.predict(X_test.numpy())
+    if is_classification:
+        test_metrics = {
+            "accuracy": accuracy_score(y_test.numpy(), y_test_pred),
+            "balanced_accuracy": balanced_accuracy_score(y_test.numpy(), y_test_pred),
+        }
+        print(f"  Test Bal Acc: {test_metrics['balanced_accuracy']:.4f}")
+    else:
+        test_metrics = {
+            "mae": mean_absolute_error(y_test.numpy(), y_test_pred),
+            "rmse": np.sqrt(mean_squared_error(y_test.numpy(), y_test_pred)),
+            "r2": r2_score(y_test.numpy(), y_test_pred),
+        }
+        print(f"  Test MAE: {test_metrics['mae']:.2f}")
+
+    log_metrics(wandb_run, test_metrics, prefix="test/")
+
+    # Summary
+    print(f"\n{'='*60}")
+    print("SUMMARY")
+    print(f"{'='*60}")
+    primary = "balanced_accuracy" if is_classification else "mae"
+    print(f"  Val: {primary} = {val_metrics[primary]:.4f}")
+    print(f"  Test: {primary} = {test_metrics[primary]:.4f}")
+
+    return {
+        "cv_metrics": val_metrics,  # Use val as "CV" equivalent
+        "cv_std": {k: 0.0 for k in val_metrics},  # No CV, so std=0
+        "test_metrics": test_metrics,
+        "fold_results": [val_metrics],
+        "n_train": len(X_train),
+        "n_test": len(X_test),
+        "train_time": train_time,
+    }
+
+
+# ============================================================
+# Evaluation (Original - High Memory)
 # ============================================================
 
 def run_evaluation(
@@ -1047,6 +1271,17 @@ def main():
         choices=["strategy_comparison", "model_comparison", "input_analysis", "ablation"],
         help="W&B group type for organizing related runs (default: strategy_comparison)",
     )
+    parser.add_argument(
+        "--use-pt",
+        action="store_true",
+        help="Use pre-processed .pt files (memory efficient, requires preprocessing first)",
+    )
+    parser.add_argument(
+        "--processed-dir",
+        type=str,
+        default=None,
+        help="Directory containing pre-processed .pt files (only with --use-pt)",
+    )
     args = parser.parse_args()
 
     # Get config
@@ -1078,61 +1313,80 @@ def main():
     print(f"Model: {args.model}")
     print(f"Task: {args.task}")
     print(f"Strategy: {args.strategy}")
+    print(f"Use PT: {args.use_pt}")
     print(f"Config: {config}")
 
     # Check if this is a timeseries task
     is_timeseries_task = args.task.startswith("emotion_ts_")
 
-    # Load data
-    X_raw, y, subject_ids, films, affine, data_dir, ds = load_emofilm_dataset(args.task)
+    # Load data - use pre-processed .pt files if available
+    if args.use_pt and args.task in ["sex", "age"]:
+        # Memory-efficient path: load pre-processed ROI .pt files
+        print("\n[Using pre-processed .pt files]")
+        splits = load_emofilm_pt(task=args.task, processed_dir=args.processed_dir)
 
-    if is_timeseries_task:
-        # Run timeseries evaluation (true Seq2Seq prediction)
-        if args.model == "pca_ridge":
-            print("ERROR: PCA Ridge cannot do timeseries prediction.")
-            print("       Use 'emotion_good' for scalar or 'brainjepa' for timeseries.")
-            sys.exit(1)
-
-        results = run_timeseries_evaluation(
+        # Run evaluation with .pt data
+        results = run_evaluation_pt(
             model_name=args.model,
             task_type=args.task,
-            ds=ds,
-            affine=affine,
+            splits=splits,
             config=config,
             strategy=args.strategy,
-            data_dir=data_dir,
-            hrf_method="convolve",
-            hrf_model="spm",
             wandb_run=wandb_run,
         )
     else:
-        # Scalar tasks (sex, age, emotion_* with mean aggregation)
-        if args.task.startswith("emotion_"):
-            # Deprecated: uses mean of emotion as scalar target
-            print("\nWARNING: Using mean emotion as scalar target (deprecated).")
-            print("         Use 'emotion_ts_*' tasks for true timeseries prediction.")
-            target = args.task.replace("emotion_", "").capitalize()
-            if target == "Valence":
-                target = "Good"  # Use Good as proxy for valence
-            print(f"\nLoading emotion targets: {target}")
-            y_emotion = load_emotion_targets(ds, films, target, X_raw)
-            # Use mean emotion as scalar target
-            y = np.array([np.mean(ye) for ye in y_emotion])
-            print(f"  Mean emotion range: [{y.min():.3f}, {y.max():.3f}]")
+        # Original path: load raw fMRI (high memory)
+        if args.use_pt:
+            print("\nWARNING: --use-pt only supports sex/age tasks. Falling back to raw loading.")
+        X_raw, y, subject_ids, films, affine, data_dir, ds = load_emofilm_dataset(args.task)
 
-        # Run scalar evaluation
-        results = run_evaluation(
-            model_name=args.model,
-            task_type=args.task,
-            X_raw=X_raw,
-            y=y,
-            subject_ids=subject_ids,
-            affine=affine,
-            config=config,
-            strategy=args.strategy,
-            data_dir=data_dir,
-            wandb_run=wandb_run,
-        )
+        if is_timeseries_task:
+            # Run timeseries evaluation (true Seq2Seq prediction)
+            if args.model == "pca_ridge":
+                print("ERROR: PCA Ridge cannot do timeseries prediction.")
+                print("       Use 'emotion_good' for scalar or 'brainjepa' for timeseries.")
+                sys.exit(1)
+
+            results = run_timeseries_evaluation(
+                model_name=args.model,
+                task_type=args.task,
+                ds=ds,
+                affine=affine,
+                config=config,
+                strategy=args.strategy,
+                data_dir=data_dir,
+                hrf_method="convolve",
+                hrf_model="spm",
+                wandb_run=wandb_run,
+            )
+        else:
+            # Scalar tasks (sex, age, emotion_* with mean aggregation)
+            if args.task.startswith("emotion_"):
+                # Deprecated: uses mean of emotion as scalar target
+                print("\nWARNING: Using mean emotion as scalar target (deprecated).")
+                print("         Use 'emotion_ts_*' tasks for true timeseries prediction.")
+                target = args.task.replace("emotion_", "").capitalize()
+                if target == "Valence":
+                    target = "Good"  # Use Good as proxy for valence
+                print(f"\nLoading emotion targets: {target}")
+                y_emotion = load_emotion_targets(ds, films, target, X_raw)
+                # Use mean emotion as scalar target
+                y = np.array([np.mean(ye) for ye in y_emotion])
+                print(f"  Mean emotion range: [{y.min():.3f}, {y.max():.3f}]")
+
+            # Run scalar evaluation
+            results = run_evaluation(
+                model_name=args.model,
+                task_type=args.task,
+                X_raw=X_raw,
+                y=y,
+                subject_ids=subject_ids,
+                affine=affine,
+                config=config,
+                strategy=args.strategy,
+                data_dir=data_dir,
+                wandb_run=wandb_run,
+            )
 
     # Save results
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
