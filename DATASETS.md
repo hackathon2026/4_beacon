@@ -2,7 +2,7 @@
 
 Curated fMRI datasets for brain foundation model benchmarking.
 
-> **Last Updated**: 2026-01-11
+> **Last Updated**: 2026-01-15
 
 ---
 
@@ -24,7 +24,7 @@ Curated fMRI datasets for brain foundation model benchmarking.
 | Natural Dialogue | Audio+Lang | ❌ | Language > Social | Speech production, Temporal | ds004669 | ? | ? | 3T | 438G | - | - | 📦 |
 | **NNDb** | AV+Lang | ✅ | Engagement > Vision | Passive viewing, NIH Toolbox | ds002837 | 86 | ? | 3T | 1.2T | 1.1T | - | ✅ |
 | FilmFestival | AV+Lang | ❌ | Memory > Emotion | Recall, Arousal | ds004042 | ? | ? | 3T | 2M | - | - | 📦 |
-| **Emo-FiLM** | AV+Lang | ✅ | Emotion | CPM 50-item, Physio | ds004892 | 30 | ~2s | 3T | 729G | ✅ | - | ✅ |
+| **Emo-FiLM** | AV+Lang | ✅ | Emotion | CPM 50-item, Physio | ds004892 | 30 | 1.3s | 3T | 729G | ✅ | - | ✅ |
 | **REELMO** | AV+Lang | ❌ | Emotion | 20D Affect, Personality | - | 20 | (TBD) | 3T | 51G | - | - | 📦 |
 | **Game of Thrones** | AV+Lang | ❌ | Social > Vision | Face perception, Person ID, Prosopagnosia | ds004848 | 73 | 2.0s | 3T Prisma | 20G | 138G | **DP 28/73 (38%)** | ✅ |
 | ParanoiaStory | Audio+Lang | ✅ | Emotion > Social | Paranoia trait, Social interpretation, ISC | ds001338 | 22 | 1.0s | 3T Siemens | 101G | 78G | - | ✅ |

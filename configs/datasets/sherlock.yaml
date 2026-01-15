@@ -1,127 +1,114 @@
-# Sherlock Dataset
-# OpenNeuro: https://openneuro.org/datasets/ds001132
-# Reference: Chen et al. (2017) Nature Neuroscience
+# Sherlock Dataset Metadata
+# Source of Truth for BEACON documentation
+# Last Updated: 2026-01-15
 
-dataset_id: sherlock
+id: ds001132
 name: "Sherlock"
-description: "BBC Sherlock movie watching fMRI dataset"
-openneuro_id: ds001132
-status: ready
+short_name: "Sherlock"
+modality: "AV+Lang"
+rest: false
 
-# Subjects
-subjects:
-  total: 16
-  # Note: No demographic info available (no participants.tsv)
-
-# Acquisition
+# Core Metadata
+n: 16
+n_note: "16 subjects (no demographics in participants.tsv)"
 tr: 1.5
-space: MNI152NLin2009cAsym
-resolution: 2mm_isotropic
+scanner: "3T"
+voxel_size: "2mm isotropic"
 
-# Run structure
-parts:
-  part1:
-    task: movie
-    run: 1
-    trs_original: 973
-    trs_cropped: 946  # For scene alignment
-    scenes: 27        # Scenes 1-27
-    duration_min: 24
-  part2:
-    task: movie
-    run: 2
-    trs_original: 1061
-    trs_cropped: 1030  # For scene alignment
-    scenes: 23         # Scenes 28-50
-    duration_min: 26
-  recall:
-    task: recall
-    run: 1
-    trs: variable  # Per-subject free recall
+# Classification
+domains:
+  - Narrative
+  - Memory
+functions:
+  - "Event segmentation"
+  - "Episodic recall"
+  - "Shared memory representations"
 
-# Total scenes
-total_scenes: 50
+# Status
+status: ready
+status_note: "fMRIPrep 완료 (--ignore fieldmaps)"
 
-# Available labels
-labels: []  # No demographic info available
+# Paths
+path: "/storage/connectome/kimbo/Sherlock/"
+path_deriv: "/storage/connectome/kimbo/Sherlock/derivatives/"
+
+# Size
+size_raw: "107G"
+size_deriv: "91G"
+
+# References
+doi: "10.18112/openneuro.ds001132"
+key_papers:
+  # Dataset paper
+  - title: "Shared memories reveal shared structure in neural activity across individuals"
+    authors: "Chen et al."
+    year: 2017
+    journal: "Nature Neuroscience"
+    doi: "10.1038/nn.4450"
+    type: "dataset"
+  # High-impact derivative papers
+  - title: "Discovering event structure in continuous narrative perception and memory"
+    authors: "Baldassano et al."
+    year: 2017
+    journal: "Neuron"
+    doi: "10.1016/j.neuron.2017.06.041"
+    type: "derivative"
+  - title: "Predicting memory from the network structure of naturalistic events"
+    authors: "Lee & Chen"
+    year: 2022
+    journal: "Nature Communications"
+    doi: "10.1038/s41467-022-31965-2"
+    type: "derivative"
+  - title: "Neural representations of naturalistic events are updated as our understanding of the past changes"
+    authors: "Chen Lab"
+    year: 2023
+    journal: "eLife"
+    doi: "10.7554/eLife.79045"
+    type: "derivative"
+  - title: "Predicting affective appraisals from naturalistic viewing of movies with continuous annotations"
+    authors: "Ke et al."
+    year: 2025
+    journal: "PLOS Computational Biology"
+    doi: "10.1371/journal.pcbi.1012994"
+    type: "derivative"
+    note: "External arousal/valence annotation"
 
 # Annotations
 annotations:
-  scene:
-    source: README
-    n_classes: 50
-    note: Scene labels embedded in dataset README
-  arousal:
-    source: external
-    url: github.com/jinke828/AffectPrediction
-    reference: "Ke et al. (2025)"
-    type: timeseries
-  valence:
-    source: external
-    url: github.com/jinke828/AffectPrediction
-    reference: "Ke et al. (2025)"
-    type: timeseries
-    note: Lower predictability than arousal
-  event_boundary:
-    source: scene
-    type: binary
-    note: Derived from scene transitions
+  - name: "Scene labels"
+    source: "README (50 scenes)"
+    resolution: "scene-level"
+  - name: "Arousal/Valence"
+    source: "external (Ke et al. 2025)"
+    resolution: "TR-level"
+    url: "github.com/jinke828/AffectPrediction"
+  - name: "Free recall transcripts"
+    source: "individual"
 
-# Possible tasks
+# Unique aspects
+unique:
+  - "Event segmentation 연구의 gold standard"
+  - "Recall 데이터 포함 (memory encoding/retrieval)"
+  - "외부 arousal/valence annotation 사용 가능"
+
+# BEACON Tasks
 tasks:
-  BM-AROUSAL:
-    type: timeseries_regression
-    target: arousal
-    difficulty: Medium
-    status: ready
-    note: Requires external annotation download
-  BM-EVENT-BOUNDARY:
-    type: event_detection
-    target: scene_boundary
-    difficulty: Easy
-    status: ready
-    note: Primary benchmark for Sherlock
-  BM-VALENCE:
-    type: timeseries_regression
-    target: valence
-    difficulty: Hard
-    status: needs_work
-    note: Low predictability (Ke et al. 2025)
-  BM-SCENE:
-    type: classification
-    target: scene
-    n_classes: 50
-    difficulty: Very Hard
-    status: needs_work
-    note: N=16 too small for 50-class problem
-  BM-RECALL:
-    type: classification
-    target: recall_quality
-    difficulty: Hard
-    status: planned
-    note: Requires behavioral data
+  - "BM-EVENT-BOUNDARY"  # Primary
+  - "BM-AROUSAL"
+  - "BM-VALENCE"
+  # Note: No BM-SEX/AGE (no demographics)
 
-# Special notes
-notes: |
-  IMPORTANT Sherlock-specific considerations:
+# Run structure
+run_structure:
+  part1:
+    trs: 946  # cropped for alignment
+    scenes: "1-27"
+  part2:
+    trs: 1030
+    scenes: "28-50"
 
-  1. NO DEMOGRAPHIC INFO
-     - participants.tsv does not exist
-     - Sex/Age classification tasks are NOT possible
-
-  2. CROPPING REQUIRED
-     - Raw TRs vary per subject
-     - Must crop to part1=946, part2=1030 TRs
-     - Cropping ensures scene timestamp alignment
-
-  3. EXTERNAL ANNOTATIONS
-     - Arousal/Valence ratings from GitHub
-     - Download: github.com/jinke828/AffectPrediction
-     - Place in: {data_dir}/annotation/emotion/
-
-  4. RECOMMENDED BENCHMARK
-     - Primary: BM-EVENT-BOUNDARY (scene boundary detection)
-     - Secondary: BM-AROUSAL (affective tracking)
-
-# Data path (lab server)
-data_dir: /storage/connectome/kimbo/Sherlock
+# Notes
+notes:
+  - "demographics 없음 - Sex/Age task 불가"
+  - "TRs 크롭 필요 (scene alignment)"
+  - "External annotation 다운로드 필요"

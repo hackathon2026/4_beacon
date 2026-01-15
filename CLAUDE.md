@@ -684,6 +684,111 @@ python -m beacon.web.app
 [ ] 테스트 스크립트 작성 및 Job 제출
 ```
 
+## Dataset Documentation Sync (IMPORTANT)
+
+**목적**: 데이터셋 메타데이터의 Single Source of Truth (SSOT)를 유지하여 문서 간 불일치 방지
+
+### 구조
+
+```
+configs/datasets/
+├── _schema.yaml          # 메타데이터 스키마 정의
+├── narratives.yaml       # 각 데이터셋의 SSOT
+├── sherlock.yaml
+├── emofilm.yaml
+├── lepetitprince.yaml
+└── ...
+
+scripts/
+└── sync_dataset_docs.py  # 동기화/검증 스크립트
+```
+
+### YAML 메타데이터 필수 필드
+
+```yaml
+id: ds00XXXX              # OpenNeuro ID
+name: "Dataset Name"      # 전체 이름
+n: 100                    # 피험자 수
+tr: 1.5                   # TR (초)
+scanner: "3T Siemens"     # 스캐너 정보
+domains: [Language]       # 도메인 분류
+status: ready             # ready/in_progress/blocked/raw
+path: "/storage/..."      # 데이터 경로
+
+key_papers:               # 관련 논문 (dataset + derivative)
+  - title: "..."
+    authors: "..."
+    year: 2024
+    journal: "Nature"
+    doi: "10.1038/..."
+    type: "dataset"       # dataset/derivative/extension
+```
+
+### 워크플로우
+
+**새 데이터셋 추가 시:**
+```bash
+# 1. YAML 메타데이터 작성
+cp configs/datasets/_schema.yaml configs/datasets/newdata.yaml
+# 필드 채우기 (특히 key_papers!)
+
+# 2. 일관성 체크
+python scripts/sync_dataset_docs.py --check
+
+# 3. DATASETS.md, 도메인별 md 수동 업데이트
+# (TODO: 자동화 예정)
+
+# 4. Comprehensive report 작성
+cp docs/datasets/_templates/_DATASET-REPORT-TEMPLATE.md docs/datasets/newdata/newdata-report.md
+```
+
+**기존 데이터셋 메타데이터 수정 시:**
+```bash
+# 1. YAML 수정
+vim configs/datasets/emofilm.yaml
+
+# 2. 일관성 체크
+python scripts/sync_dataset_docs.py --check
+
+# 3. 불일치 있으면 관련 문서 수동 업데이트
+#    - DATASETS.md (Master Table)
+#    - DATASETS-0X-domain.md (해당 도메인 파일)
+```
+
+### 스크립트 사용법
+
+```bash
+# 모든 데이터셋 목록
+python scripts/sync_dataset_docs.py --list
+
+# 특정 데이터셋 정보 보기
+python scripts/sync_dataset_docs.py --show narratives
+
+# 일관성 체크 (YAML vs 문서)
+python scripts/sync_dataset_docs.py --check
+python scripts/sync_dataset_docs.py --check --dataset emofilm
+```
+
+### 논문 정보 관리 (key_papers)
+
+각 데이터셋 YAML에 반드시 관련 논문 포함:
+- **dataset**: 원 데이터셋 논문
+- **derivative**: 해당 데이터셋 사용한 후속 연구
+- **extension**: 확장 데이터셋
+
+```yaml
+key_papers:
+  - title: "Original dataset paper"
+    type: "dataset"
+  - title: "Nature paper using this dataset"
+    type: "derivative"
+```
+
+**논문 검색 시 참고:**
+- OpenNeuro 페이지의 "Publications" 섹션
+- Google Scholar에서 데이터셋 ID (dsXXXXXX) 검색
+- 원 논문의 citation 추적
+
 ## Git Workflow
 
 ### Remotes

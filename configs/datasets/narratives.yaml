@@ -1,34 +1,108 @@
-# Narratives Dataset
-# OpenNeuro: https://openneuro.org/datasets/ds002345
-# Reference: Nastase et al. (2021)
+# Narratives Dataset Metadata
+# Source of Truth for BEACON documentation
+# Last Updated: 2026-01-15
 
-dataset_id: narratives
+id: ds002345
 name: "Narratives"
-description: "Multi-story naturalistic fMRI dataset"
-openneuro_id: ds002345
-status: planned  # Not yet implemented
+short_name: "Narratives"
+modality: "Audio+Lang"
+rest: false
 
-# Subjects
-subjects:
-  total: 345
-  stories: 27
-
-# Acquisition
+# Core Metadata
+n: 345
+n_note: "345 subjects, 891 scans across 27 stories"
 tr: 1.5
-duration_hours: 4.6
+scanner: "3T Siemens (Skyra & Prisma)"
+voxel_size: "2mm isotropic"
 
-# Available labels
-labels:
-  - sex
-  - age
+# Classification
+domains:
+  - Language
+  - Narrative
+functions:
+  - "Semantic processing"
+  - "Predictive coding"
+  - "Inter-subject correlation (ISC)"
+
+# Status
+status: ready
+status_note: "fMRIPrep 완료"
+
+# Paths
+path: "/storage/connectome/kimbo/ds002345/"
+path_deriv: "/storage/connectome/kimbo/ds002345/derivatives/"
+
+# Size
+size_raw: "1.1T"
+size_deriv: "962G"
+
+# References
+doi: "10.18112/openneuro.ds002345.v1.1.4"
+key_papers:
+  # Dataset paper
+  - title: "The 'Narratives' fMRI dataset for evaluating models of naturalistic language comprehension"
+    authors: "Nastase et al."
+    year: 2021
+    journal: "Scientific Data"
+    doi: "10.1038/s41597-021-01033-3"
+    type: "dataset"
+  # High-impact derivative papers
+  - title: "Information flow across the cortical timescales hierarchy during narrative construction"
+    authors: "Chang, Nastase & Hasson"
+    year: 2022
+    journal: "PNAS"
+    doi: "10.1073/pnas.2209307119"
+    type: "derivative"
+  - title: "Brain charts for the human lifespan"
+    authors: "Bethlehem et al."
+    year: 2022
+    journal: "Nature"
+    doi: "10.1038/s41586-022-04554-y"
+    type: "derivative"
+  - title: "Evidence of a predictive coding hierarchy in the human brain listening to speech"
+    authors: "Caucheteux, Gramfort & King"
+    year: 2023
+    journal: "Nature Human Behaviour"
+    doi: "10.1038/s41562-022-01516-2"
+    type: "derivative"
+  - title: "Shared computational principles for language processing in humans and deep language models"
+    authors: "Goldstein et al."
+    year: 2022
+    journal: "Nature Neuroscience"
+    doi: "10.1038/s41593-022-01026-4"
+    type: "derivative"
+  - title: "Incremental accumulation of linguistic context in artificial and biological neural networks"
+    authors: "Tikochinski et al."
+    year: 2024
+    journal: "Nature Communications"
+    doi: "10.1038/s41467-024-52312-x"
+    type: "derivative"
 
 # Annotations
 annotations:
-  - word_onset    # Gentle forced-alignment
-  - transcript
-  - surprisal     # GPT-2
+  - name: "Word/phoneme timestamps"
+    source: "Gentle aligner"
+    resolution: "word-level"
+  - name: "Story transcripts"
+    source: "original"
+  - name: "Comprehension scores"
+    source: "individual"
+
+# Unique aspects
+unique:
+  - "BEACON 내 최대 규모 (345명, 891 scans)"
+  - "27개 다양한 스토리 (라디오, 문학, 스토리텔링)"
+  - "ISC 벤치마크에 널리 사용"
+  - "다수의 고영향력 논문에서 활용 (Nature, PNAS 등)"
+
+# BEACON Tasks
+tasks:
+  - "BM-SEX"
+  - "BM-AGE"
+  - "BM-COMPREHENSION"
+  - "BM-ISC"
 
 # Notes
-notes: |
-  Primary dataset for Phase 2.
-  ISC: ~0.55 (EAC left), ~0.49 (EAC right)
+notes:
+  - "Story별 참가자 수가 다름 (6-82명)"
+  - "ISC: ~0.55 (EAC left), ~0.49 (EAC right)"

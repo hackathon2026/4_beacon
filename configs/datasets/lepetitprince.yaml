@@ -1,33 +1,102 @@
-# Le Petit Prince Dataset
-# OpenNeuro: https://openneuro.org/datasets/ds003643
+# Le Petit Prince Dataset Metadata
+# Source of Truth for BEACON documentation
+# Last Updated: 2026-01-15
 
-dataset_id: lepetitprince
+id: ds003643
 name: "Le Petit Prince"
-description: "Multilingual naturalistic fMRI - audio story listening"
-openneuro_id: ds003643
-status: ready
+short_name: "Le Petit Prince"
+modality: "Audio+Lang"
+rest: false
 
-# Subjects
-subjects:
-  EN: 49
-  CN: 37
-  FR: 26
-  total: 112
-
-# Acquisition
+# Core Metadata
+n: 112
+n_note: "CN: 35, EN: 49, FR: 28 (participants.tsv 기준, 폴더는 118개)"
 tr: 2.0
-runs: 9  # run-04 to run-12
-space: MNI152NLin2009cAsym
+scanner: "3T"
+voxel_size: "varies by language group"
 
-# Available labels
-labels:
-  - sex   # M/F
-  - age   # years
+# Classification
+domains:
+  - Language
+functions:
+  - "Semantic processing"
+  - "Syntactic parsing"
+  - "Cross-linguistic comparison"
 
-# Annotations (for timeseries tasks)
+# Status
+status: ready
+status_note: "Already preprocessed (제공자 전처리)"
+
+# Paths
+path: "/storage/connectome/kimbo/ds003643/"
+path_deriv: "/storage/connectome/kimbo/ds003643/derivatives/"
+
+# Size
+size_raw: "460G"
+size_deriv: "314G"
+
+# References
+doi: "10.18112/openneuro.ds003643.v1.1.0"
+key_papers:
+  # Dataset paper
+  - title: "Le Petit Prince multilingual naturalistic fMRI corpus"
+    authors: "Li et al."
+    year: 2022
+    journal: "Scientific Data"
+    doi: "10.1038/s41597-022-01625-7"
+    type: "dataset"
+  # Extensions
+  - title: "Le Petit Prince Hong Kong (LPPHK): Naturalistic fMRI and EEG data from older Cantonese speakers"
+    authors: "Multiple authors"
+    year: 2024
+    journal: "Scientific Data"
+    doi: "10.1038/s41597-024-03745-8"
+    type: "extension"
+  - title: "Le Petit Prince Multi-talker: Naturalistic 7T fMRI and EEG dataset"
+    authors: "Ma et al."
+    year: 2025
+    journal: "Scientific Data"
+    doi: "10.1038/s41597-025-05158-7"
+    type: "extension"
+  # Derivative
+  - title: "A neural speech decoding framework leveraging deep learning and speech synthesis"
+    authors: "Défossez et al."
+    year: 2023
+    journal: "Nature Machine Intelligence"
+    doi: "10.1038/s42256-023-00714-5"
+    type: "derivative"
+
+# Annotations
 annotations:
-  - prosody      # pitch, intensity, rms
-  - word_info    # frequency, surprisal
+  - name: "Prosody (f0, intensity)"
+    source: "extracted"
+    resolution: "10ms"
+  - name: "Word timestamps"
+    source: "forced alignment"
+    resolution: "word-level"
+  - name: "Surprisal"
+    source: "GPT-2"
+    resolution: "word-level"
+  - name: "BERT/GloVe embeddings"
+    source: "model"
+    resolution: "word-level"
 
-# Data path (lab server)
-data_dir: /storage/connectome/kimbo/ds003643
+# Unique aspects
+unique:
+  - "3개 언어 (Chinese, English, French)"
+  - "Cross-linguistic 비교 가능"
+  - "풍부한 언어적 annotation (prosody, surprisal, embeddings)"
+  - "Extension datasets 존재 (LPP Hong Kong, LPP Multi-talker 7T)"
+
+# BEACON Tasks
+tasks:
+  - "BM-SEX"
+  - "BM-AGE"
+  - "BM-PROSODY-F0"
+  - "BM-PROSODY-INTENSITY"
+  - "BM-SURPRISAL"
+
+# Notes
+notes:
+  - "폴더에 118개 sub-* 있으나 participants.tsv 기준 112명만 유효"
+  - "언어별로 촬영 파라미터 약간 다름"
